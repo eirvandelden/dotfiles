@@ -112,6 +112,16 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     # The real round trip, a worker's hc send reaching the coordinator, rests on the sandbox live check (plan Proof).
   end
 
+  def test_plan_handoff_through_the_dispatcher_launches_a_worker_told_to_report_plan_ready
+    _, stderr, status = dispatch("hand-off-plan", "plan", SLUG)
+
+    assert(status.success?, stderr)
+    opening = herdr_app_only_opening
+    assert_includes(opening["argv"], worktree_path(SLUG))
+    assert_match(/hc send t10\b/, prompt_of(opening))
+    assert_includes(prompt_of(opening), "Plan ready:")
+  end
+
   def test_plan_opens_in_plan_mode
     _, stderr, status = hand_off("plan", SLUG)
 

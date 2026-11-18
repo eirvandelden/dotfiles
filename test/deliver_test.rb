@@ -10,13 +10,14 @@ require_relative "isolated_git"
 # script are stubs; see delivery_harness.rb for their formats.
 #
 # Interface these tests pin, beyond the plan: review-report-fresh is found through
-# $WORKTREE_TOOLS_DIR; the pane script is $HERDR_SCRIPTS_DIR/open-pr-dash.sh, called as
+# $WORKTREE_TOOLS_DIR; the pane script is $HERDR_APP_SCRIPTS_DIR/open-pr-dash.sh, called as
 # `open-pr-dash.sh <slug> <pr-url>`; refusals go to stderr with exit 1; the PR URL goes to stdout.
 class DeliverTest < Minitest::Test
   include DeliveryHarness
   include HerdrAppHarness
 
   SLUG = "my-change".freeze
+  HC_ENV = { "HC_TERMINAL_ID" => "t10", "HERDR_APP_COORDINATOR" => nil }.freeze
   OPEN_FINDING = "- [ ] Important: Widget leaks memory — `lib/widget.rb:1` →".freeze
   REMOVAL_SUBJECT = "Remove change artifacts for #{SLUG}".freeze
 
@@ -37,7 +38,7 @@ class DeliverTest < Minitest::Test
   def test_a_closed_review_ends_in_a_draft_pr_without_the_change_folder
     commit_change_work(template: "## Summary\n\nPlaceholder\n")
 
-    stdout, stderr, status = deliver(herdr: true)
+    stdout, stderr, status = deliver(env: HC_ENV)
 
     assert(status.success?, stderr)
     refute(File.exist?(File.join(@repo, "docs/changes", SLUG)))
@@ -605,7 +606,7 @@ class DeliverTest < Minitest::Test
   end
 
   def deliver(*arguments, herdr: false, scripts: @dash_scripts, env: {})
-    env = { "HERDR_SCRIPTS_DIR" => scripts, "DASH_LOG" => dash_log }.merge(env)
+    env = { "HERDR_APP_SCRIPTS_DIR" => scripts, "DASH_LOG" => dash_log }.merge(env)
     env["PATH"] = "#{@extra_path}:#{@stub_bin}:#{ENV.fetch('PATH')}" if @extra_path
     run_script(DELIVER, *arguments, herdr: herdr, env: env)
   end
