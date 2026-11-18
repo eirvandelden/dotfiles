@@ -170,16 +170,10 @@ module WorktreeTools
       status.success?
     end
 
-    # The herdr plugin scripts prefer HERDR_BIN_PATH over PATH; worktree-create and worktree-viewer match them.
-    #: -> String
-    def herdr_bin
-      ENV["HERDR_BIN_PATH"].to_s.empty? ? "herdr" : ENV["HERDR_BIN_PATH"]
-    end
-
-    # True in a herdr-app terminal that is not inside a herdr TUI pane. Herdr wins when both are set.
+    # True inside an hc terminal.
     #: -> bool
     def herdr_app_env?
-      ENV["HERDR_ENV"] != "1" && !ENV["HC_TERMINAL_ID"].to_s.empty?
+      !ENV["HC_TERMINAL_ID"].to_s.empty?
     end
 
     # HERDR_APP_PANE names the herdr-app-pane CLI, so a test can stub it; else herdr-app-pane from PATH.
