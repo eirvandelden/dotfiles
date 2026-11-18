@@ -8,7 +8,7 @@ class ArtifactChainSkillsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   SKILLS = File.join(ROOT, "agents/.agents/skills")
 
-  LIVE_PATHS = %w[claude agents codex herdr git bin agents.md agents/.agents/PLAYBOOK.md SKILLS-INDEX.md].freeze
+  LIVE_PATHS = %w[claude agents codex herdr-app git bin agents.md agents/.agents/PLAYBOOK.md SKILLS-INDEX.md].freeze
   STAGE_SHAPED_SPEC = [
     /`spec`/,
     /(?<!ai-native-workflow\/)\bspec\.md/,
@@ -98,20 +98,19 @@ class ArtifactChainSkillsTest < Minitest::Test
     backend = section(skill("plan"), "### Choosing a backend", "### Pane hand-off")
     pane = section(skill("plan"), "### Pane hand-off", "### `here` backend")
 
-    assert_match(/no argument[^\n]*HC_TERMINAL_ID[^\n]*HERDR_ENV[^\n]*main checkout[^\n]*pane hand-off/i, backend)
+    assert_match(/no argument[^\n]*HC_TERMINAL_ID[^\n]*main checkout[^\n]*pane hand-off/i, backend)
     assert_match(/git-common-dir/, backend)
     assert_match(/--path-format=absolute[^\n]*--git-dir[^\n]*--path-format=absolute[^\n]*--git-common-dir/, backend)
     assert_match(/one line[^\n]*(which|why)/i, backend)
-    assert_match(/herdr-app only/i, pane)
     assert_match(/not in plan mode/i, pane)
     assert_match(/mkdir -p[^\n]*herdr-app[^\n]*mktemp[^\n]*<slug>-brainstorm-XXXXXX/, pane)
     assert_match(/Decisions[^\n]*Rejected[^\n]*Constraints[^\n]*Open questions/, pane)
     assert_match(/hand-off-plan plan <slug> --brainstorm <file>/, pane)
   end
 
-  def test_a_plain_worktree_first_invocation_still_opens_a_pane
-    assert_match(/Inside herdr, a pane rooted in the new worktree opens below/, skill("worktree-first"))
-    assert_match(/plain invocation[^.]*pane/i, skill("worktree-first"))
+  def test_a_plain_worktree_first_invocation_still_opens_a_terminal
+    assert_match(/Inside herdr-app, a terminal rooted in the new worktree opens below/, skill("worktree-first"))
+    assert_match(/plain invocation[^.]*terminal/i, skill("worktree-first"))
   end
 
   def test_plan_runs_the_brainstorming_interview

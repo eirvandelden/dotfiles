@@ -65,9 +65,8 @@ class DeliveryContractTest < Minitest::Test
   def test_plan_records_its_pane_on_accept
     section = section_of(skill("plan"), "#### 7. Accept")
 
-    assert_includes(section, "herdr pane current")
-    assert_includes(section, "terminal_id")
-    assert_includes(section, "plan-pane-<slug>")
+    assert_includes(section, "HC_TERMINAL_ID")
+    assert_includes(section, "herdr-app/plan-pane-<slug>")
   end
 
   def test_the_coordinator_delivers_then_ships_without_merging
