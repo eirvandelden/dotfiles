@@ -31,7 +31,7 @@ All configuration is managed through a dotfiles repository at `~/Developer/dotfi
 
 Each top-level directory in the dotfiles repo is a Stow package. See `references/repository-layout.md` for the current package list and the cross-platform package-manager breakdown.
 
-See `references/herdr-app-cores.md` for the herdr-app core, the TUI migration and the move of the work spaces.
+See `references/herdr-app-cores.md` for the herdr-app core and the change spaces.
 
 See `references/herdr-app-look.md` for the herdr-app Solunized themes, the right sidebar and the sandbox look check.
 
