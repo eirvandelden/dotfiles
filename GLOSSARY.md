@@ -4,7 +4,6 @@
 - **Agent record** — `<state>/herdr-app/agents/<core>/<terminal>.json`: the agent session that last started in one terminal of one core, with its kind, session id, folder, transcript path, permission flags, `recorded_at` and `resumed_at`. Avoid: pane record, session file.
 - **Bare shell** — a live terminal with no agent status, whose foreground process is its own login shell (`foreground.pid == pid`, `argv[0]` a shell). Its folder does not matter: the resume line changes folder.
 - **App space** — the space whose first terminal was spawned in an app's main checkout; the coordinator runs there.
-- **Base** — the merge-base of `HEAD` and the base branch, as a commit; `HEAD` when no base branch exists. The viewer diffs against it.
 - **Binstub** — the RubyGems Ruby script `lefthook` on `PATH`, which boots Ruby and then starts the native lefthook. Avoid: shim.
 - **Brainstorm file** — the Markdown file a coordinator writes, one per hand-off, at `<git-common-dir>/herdr-app/<slug>-brainstorm-<random>.md`, with `Decisions`, `Rejected`, `Constraints` and `Open questions`. `hand-off-plan.sh plan --brainstorm <file>` names it in the plan worker's prompt. Avoid: brief.
 - **Busy agent** — a terminal in a change space, other than the caller, whose `app` is `claude-code` or `codex` and whose `status` is `working`.
@@ -17,12 +16,10 @@
 - **Changed file** — a path that differs from the base, in the working tree, or is untracked, with status `M`, `A`, `D` or `?`.
 - **Codex field** — the `plan.md` header field `Codex: yes|no` of an autonomous plan. One answer decides all Codex use in the delivery: the plan critique, the preflight's Codex check and the code review. `Codex review:` is its legacy name. Yes only when every value is yes; missing or disagreeing values mean no.
 - **Column config** — the temporary yazi config folder `yazi-column` builds for one run: links to every entry of the shared yazi config except `yazi.toml`, plus that `yazi.toml` with `ratio = [0, 1, 0]` in its `[mgr]` table. It exists only while yazi runs.
-- **Coordinator** — the terminal a stage worker reports to. In herdr-app it is `HERDR_APP_COORDINATOR`, set by a dispatcher from `COORDINATOR`, else the caller's own `HC_TERMINAL_ID`.
+- **Coordinator** — the terminal a stage worker reports to. A dispatcher passes `COORDINATOR` on as `HERDR_APP_COORDINATOR`; without it, the caller's own `HC_TERMINAL_ID`.
 - **Core** — one herdr-core session, such as `default`, with its own terminals and spaces. Avoid: server.
 - **Covering test** — the test that still proves the behaviour of a deleted test.
-- **Dist tables** — `solunized-light.toml` and `solunized-dark.toml` in `<solunized checkout>/dist/herdr/`.
 - **Dist themes** — `solunized-{light,dark}-blue.json` in `<solunized checkout>/dist/herdr-app/`, copied into the herdr-app package.
-- **Drift** — the Solunized block is not byte-equal to the light dist table, one empty line, then the dark dist table.
 - **Files split** — the pane `; f` opens to the right of the focused pane, running `yazi-column`: yazi with only the current column. Avoid: viewer, file viewer, panel.
 - **Files tab** — the tab named Files that `; shift-f` opens, running plain `yazi` with the shared yazi config.
 - **Fixture copy** — one test's own copy of the original, with every git path repointed into the copy.
@@ -31,7 +28,6 @@
 - **herdr-app** — the Herdr desktop app (`/Applications/Herdr.app`), a window onto herdr-core. Avoid: Herdr UI, herdr GUI.
 - **hc address** — the id the own core's `hc` uses for a space, tab, pane or terminal, never prefixed, such as `t25`: the part of a herdr-app address after its last `/`. Avoid: local id.
 - **herdr-app address** — the id `herdr-app ls` and `herdr-app do` use for a space, tab, pane or terminal; outside the `default` core it carries a `<machine>/` prefix, such as `<machine>/t25`. Avoid: global id.
-- **herdr TUI** — `herdr`, the terminal workspace manager with its own sessions and workspaces.
 - **Hook lineage** — the parent chain from the hook process up to the pane's foreground agent. Only hook runners (`sh`, `bash`, `zsh`, `dash`, `env`, `ruby`, `rv`) may stand between them.
 - **Host module** — a module that herdr-app gives a mod at run time (`herdr`, `gpui-kit`); node cannot resolve it.
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
@@ -46,13 +42,11 @@
 - **Mod copy** — a scratch folder that holds one mod's `main.js` as `main.mjs`, plus one module stub per host module, so node can import it.
 - **Module stub** — a package a test writes into a scratch `node_modules` folder in place of a host module; a PATH stub for imports.
 - **Native lefthook** — the Go executable: `libexec/lefthook-<os>-<arch>/lefthook` inside a gem, or a stand-alone executable such as CI's `/usr/local/bin/lefthook`. Avoid: binary.
-- **Notice** — a one-line message of the viewer, "No changed files" or "Not a git repository", that closes on any key.
 - **Origin repo** — the `owner/name` that the `origin` remote names, only when its URL is on github.com. Avoid: upstream, current repo.
 - **Original** — the directory a git fixture's build block fills once per process; no test gets its path. Avoid: template, seed.
 - **Own core** — the core the agent's terminal runs in: `HC_SESSION`, `default` when unset. Its machine is null for `default` and the core's name otherwise.
 - **Own space** — the space that holds a terminal of the own core: the one listed space on the own core's machine whose hc address is that terminal's `herdr.space` label. Avoid: current space, focused space.
-- **Pairing** — one herdr TUI pane next to the herdr-app pane built for it, with the session it resumed, if any.
-- **Pane backend** — the tool where the pipeline opens its panes: herdr TUI or herdr-app, picked from the environment.
+- **Pane backend** — the backend that hands a stage to a fresh stage terminal, picked when `HC_TERMINAL_ID` is set.
 - **Pane hand-off** — the `plan` skill's backend that starts a fresh plan worker pane in its own worktree through `hand-off-plan`. It is not the **Pane backend**, which names the tool.
 - **Path import** — an import whose specifier is a file path (`./`, `../` or `/`), not a module name. herdr-app refuses one from a stowed mod, because its real path leaves the mod folder.
 - **PATH stub** — an executable that a test writes into its own bin directory to stand in for a tool.
@@ -71,12 +65,10 @@
 - **Retire log** — `<git-common-dir>/finish-retire.log`, one line per late outcome.
 - **Retirement** — the finish step that removes one merged change's worktree, its local branch and its change space. Avoid: cleanup, teardown.
 - **Reviewed commit** — the short SHA in the last `## Round <n> — <time> — <sha>` heading of `review.md`. The heading may end in `(claude)` or `(codex)`.
-- **Root** — the git toplevel of the focused pane's directory, where the viewer looks for changed files.
-- **Row** — the stage panes of one change, side by side in its change space, or beside the coordinator when no change space can be made; the slug names it.
-- **Row record** — `<git-common-dir>/<tool>/stage-panes-<slug>`: the stage panes of one row, one per line, in the order they opened. herdr-app lines are hc terminal addresses.
+- **Row** — the stage terminals of one change, side by side in its change space, or beside the coordinator when no change space can be made; the slug names it.
+- **Row record** — `<git-common-dir>/herdr-app/stage-panes-<slug>`: the stage terminals of one row, one terminal address per line, in the order they opened.
 - **Run root** — the one `dotfiles-test*` directory the Runner makes per run, the `TMPDIR` of every test file, removed at the end of the run.
 - **Runner** — `bin/test`, from PR #229, which runs test files in parallel and fails when one fails.
-- **Running agent** — a herdr TUI pane that `herdr agent list` lists now, with its kind (`claude` or `codex`), session id and folder.
 - **Scope** — which secrets `unlock` and `secrets` load: `personal`, `work` or `both`.
 - **Scope menu** — the numbered list "cancel, personal, work, both" that a bare `unlock` or `secrets` shows on a terminal.
 - **Shared config** — the dotfiles `lefthook.yml`, which a repo config names under `remotes:`.
@@ -85,17 +77,17 @@
 - **Sheet margin** — the childless rows `sheet-left-margin`, `sheet-right-margin` and `work-bottom` that show `chrome` around the sheet; the `right` layout's `sheet_margin` option sets them. Avoid: gutter, padding.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
-- **Solunized block** — the lines of `herdr/.config/herdr/config.toml` between `# BEGIN solunized` and `# END solunized`, markers excluded.
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
 - **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `; space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
-- **Stage pane** — a pane the pipeline opens for one change: a stage worker, a reviewer or gh-dash.
-- **Stale space** — a space on this computer left from the 2026-10-30 import, whose agents were lost on 2026-11-05.
+- **Stage terminal** — a terminal that `hand-off-plan` or `start-review` opened for one change and listed in its row record. Avoid: stage block. The `herdr-app-pane` code still says "stage pane".
 - **Starter config** — the documented `lefthook.yml` with the `remotes:` block that a personal repository copies. Avoid: template.
 - **Stowed mod** — a mod folder under `~/.config/herdr-app/mods/` whose files are links into the repository, as `stow --no-folding` makes them.
+- **Terminal** — one `hc` terminal in a core, as `hc ls` lists it.
+- **Terminal address** — the id `hc` gives a terminal, such as `t6g`. Inside the terminal, `$HC_TERMINAL_ID` holds it. A row record holds terminal addresses. Avoid: pane id, block id.
+- **Terminal name** — the name `hc ls` shows for a terminal: 1 to 32 characters of `a-z 0-9 - _`, unique among live terminals.
 - **Test file** — one `test/*_test.rb`, run as its own process.
 - **Theme pair** — `{light, dark}`: two herdr-app theme names, one per appearance.
 - **Transcript** — the session log at the hook payload's `transcript_path`. Its mtime is the session's last write.
-- **View** — how the viewer previews a file, `default` or `alternate`. Default: markdown rendered, an untracked file as content, anything else as a diff.
 - **Work repository** — a repository whose change scope is `work`: its origin matches an entry of `~/.claude/consent-guard-allowed-remotes.txt`. Avoid: employer repo.
-- **Workspace** — a herdr TUI workspace, the source of one space.
 - **Worktree prompt** — the pane that `; w n` splits below the focused pane: it reads a branch name, runs `worktree-create --no-space`, opens the change space with a focus request, shows any error until a key press, and closes itself. Avoid: dialog (the shipped mod), panel.
+- **Worktree terminal** — the shell terminal that `worktree-pane open` opens for a worktree, through `herdr-app-pane open <path> --worktree`. No row record lists it.
