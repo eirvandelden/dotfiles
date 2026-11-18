@@ -6,7 +6,7 @@ require "tmpdir"
 require_relative "isolated_git"
 
 # Phase 4 of herdr-app, the look: the sidebar on the right of the right layout, the Solunized blue themes
-# and the herdr TUI's cards on a frame.
+# and cards on a frame.
 class HerdrAppLookTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
   PACKAGE = File.join(REPO_ROOT, "herdr-app/.config/herdr-app")
