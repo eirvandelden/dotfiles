@@ -224,7 +224,7 @@ end
 
 #: -> [bool, String]?
 def node_runtime
-  version_runtime(".node-version", "node", [ "node", "--version" ], /\Av/)
+  version_runtime(".node-version", "node", [ "node", "--version" ], /\A(?:node-|v)/)
 end
 
 #: -> [bool, String]?
