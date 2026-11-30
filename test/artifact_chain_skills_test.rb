@@ -100,10 +100,11 @@ class ArtifactChainSkillsTest < Minitest::Test
 
     assert_match(/no argument[^\n]*HC_TERMINAL_ID[^\n]*HERDR_ENV[^\n]*main checkout[^\n]*pane hand-off/i, backend)
     assert_match(/git-common-dir/, backend)
+    assert_match(/--path-format=absolute[^\n]*--git-dir[^\n]*--path-format=absolute[^\n]*--git-common-dir/, backend)
     assert_match(/one line[^\n]*(which|why)/i, backend)
     assert_match(/herdr-app only/i, pane)
     assert_match(/not in plan mode/i, pane)
-    assert_match(/mktemp[^\n]*<slug>-brainstorm-XXXXXX/, pane)
+    assert_match(/mkdir -p[^\n]*herdr-app[^\n]*mktemp[^\n]*<slug>-brainstorm-XXXXXX/, pane)
     assert_match(/Decisions[^\n]*Rejected[^\n]*Constraints[^\n]*Open questions/, pane)
     assert_match(/hand-off-plan plan <slug> --brainstorm <file>/, pane)
   end
