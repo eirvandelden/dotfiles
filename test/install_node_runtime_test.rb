@@ -85,9 +85,10 @@ class InstallNodeRuntimeTest < Minitest::Test
   def test_refuses_a_real_directory
     FileUtils.mkdir_p(File.join(prefix, "bin"))
 
-    status, = run_install
+    status, _out, err = run_install
 
     refute_predicate(status, :success?)
+    assert_includes(err, prefix)
     assert_predicate(File.lstat(prefix), :directory?)
     assert_empty(Dir.children(File.join(prefix, "bin")))
   end
@@ -97,18 +98,20 @@ class InstallNodeRuntimeTest < Minitest::Test
     FileUtils.mkdir_p(other)
     File.symlink(other, prefix)
 
-    status, = run_install
+    status, _out, err = run_install
 
     refute_predicate(status, :success?)
+    assert_includes(err, prefix)
     assert_equal(other, File.readlink(prefix))
   end
 
   def test_refuses_a_dangling_link
     File.symlink(File.join(@tmp, "gone"), prefix)
 
-    status, = run_install
+    status, _out, err = run_install
 
     refute_predicate(status, :success?)
+    assert_includes(err, prefix)
     assert_equal(File.join(@tmp, "gone"), File.readlink(prefix))
   end
 
