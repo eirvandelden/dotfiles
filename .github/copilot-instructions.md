@@ -8,6 +8,7 @@ Rules:
 - Yes: "Bug in auth middleware. Fix:"
 
 Switch level: /caveman lite|full|ultra|wenyan
+
 Stop: "stop caveman" or "normal mode"
 
 Auto-Clarity: drop caveman for security warnings, irreversible actions, user confused. Resume after.
