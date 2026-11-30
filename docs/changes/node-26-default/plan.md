@@ -62,9 +62,15 @@ Not affected: no new terms.
 flowchart LR
   A[node/.node-version = 26] --> B[install_node_runtime]
   B --> C{~/.nodes/node-26 resolves to brew node?}
-  C -- yes --> D[log already installed]
-  C -- no --> E[brew install node if missing]
-  E --> F[ln -s brew prefix to ~/.nodes/node-26]
+  C -- yes --> M{major matches brew?}
+  M -- yes --> D[log already installed]
+  M -- no --> X[die]
+  C -- no --> K{path exists?}
+  K -- yes --> X
+  K -- no --> E[brew install node if missing]
+  E --> M2{major matches brew?}
+  M2 -- no --> X
+  M2 -- yes --> F[ln -s brew prefix to ~/.nodes/node-26]
 ```
 
 ### Signatures
@@ -73,8 +79,8 @@ Bash, not Ruby: no RBS. Functions in `install/utils.sh`:
 
 - `node_prefix_for <version>`: unchanged, prints `~/.nodes/node-<version>`.
 - `node_is_installed <prefix>`: true only when `<prefix>` is a symlink that resolves to `$(brew --prefix node)` and `<prefix>/bin/node` runs.
-- `install_node_runtime [version_file]`: requires `brew`; runs `brew install node` when the formula is missing, and dies if that fails; then links the brew prefix to the node prefix; never calls `node-build`.
-- Link handling: a missing path gets a new link. A correct link is left alone. A real directory, a link to anywhere else and a dangling link each make the task die with a message naming the path; it never overwrites, and never links inside a directory or keg.
+- `install_node_runtime [version_file]`: requires `brew`; runs `brew install node` when the formula is missing (only after the link and conflict checks), and dies if that fails; then links the brew prefix to the node prefix; never calls `node-build`.
+- Link handling: a missing path gets a new link. A correct link is left alone once its major matches brew's Node; a correct link for another major dies. A real directory, a link to anywhere else and a dangling link each make the task die with a message naming the path; it never overwrites, and never links inside a directory or keg.
 
 Not checked: bash project, Steep does not apply.
 
@@ -137,7 +143,8 @@ chnode matches `26` as a substring of each `~/.nodes` name; the last match wins 
 - Skill says brew → check: `grep -n brew agents/.agents/skills/dotfiles-maintenance/SKILL.md` shows the Node line.
 
 Per changed file, the unit tests expected, named as behaviour:
-- `install/utils.sh`: `install_node_runtime links brew node when missing`, `leaves a correct link alone`, `never calls node-build`, `dies when brew is missing`, `installs the formula before linking`, `stops when brew install fails`, `refuses a real directory, a link elsewhere and a dangling link`.
+
+- `install/utils.sh`: `install_node_runtime links brew node when missing`, `leaves a correct link alone`, `never calls node-build`, `dies when brew is missing`, `installs the formula before linking`, `stops when brew install fails`, `refuses a real directory, a link elsewhere and a dangling link`, `a conflict does not install the formula`, `refuses a link to brew node for another major`.
 
 Test setup: temporary `HOME`; a fake `brew` script on `PATH` that prints a fake prefix holding a stub `bin/node`; a `node-build` stub that fails the test when called.
 
