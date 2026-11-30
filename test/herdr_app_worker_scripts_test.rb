@@ -154,6 +154,58 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     reports.each { |report| assert(File.zero?(report), "#{report} is not an empty file") }
   end
 
+  def test_plan_hand_off_passes_focus
+    _, stderr, status = hand_off("plan", SLUG)
+
+    assert(status.success?, stderr)
+    assert_equal("p61", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
+    assert_equal([ { "pane" => "p11" }, { "pane" => "p61" } ], herdr_app_actions("pane.focus"))
+  end
+
+  def test_auto_plan_and_implement_do_not_pass_focus
+    hand_off("plan", SLUG, "--auto")
+    hand_off("implement", SLUG)
+
+    assert_equal("p11", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
+    refute_includes(herdr_app_actions("pane.focus"), { "pane" => "p61" })
+    refute_includes(herdr_app_actions("pane.focus"), { "pane" => "p62" })
+  end
+
+  def test_brainstorm_file_is_named_in_the_prompt
+    file = brainstorm_file("## Decisions\n- Use Y.\n")
+
+    _, stderr, status = hand_off("plan", SLUG, "--brainstorm", file)
+    hand_off("plan", SLUG)
+    with, without = herdr_app_splits.map { |request| prompt_of(request) }
+
+    assert(status.success?, stderr)
+    assert_includes(with, file)
+    assert_match(/treat its Decisions as agreed/, with)
+    refute_match(/already decided|as agreed|brainstorm-/, without)
+  end
+
+  def test_brainstorm_flag_works_in_either_order_with_auto
+    file = brainstorm_file("## Decisions\n- Use Y.\n")
+
+    _, stderr, status = hand_off("plan", SLUG, "--brainstorm", file, "--auto")
+
+    assert(status.success?, stderr)
+    assert_includes(prompt_of(herdr_app_only_split), file)
+  end
+
+  def test_brainstorm_errors_create_no_worktree
+    empty = brainstorm_file("")
+    [ %w[plan --brainstorm /no/such/file], [ "plan", "--brainstorm", empty ], %w[plan --brainstorm],
+      [ "implement", "--brainstorm", brainstorm_file("x\n") ], %w[plan --bogus] ].each do |stage, *options|
+      _, stderr, status = hand_off(stage, SLUG, *options)
+
+      assert_equal(1, status.exitstatus, options.inspect)
+      refute_empty(stderr)
+    end
+    refute_path_exists(File.join(@repo, ".worktrees", SLUG))
+    assert_empty(herdr_app_calls)
+  end
+
   def test_start_review_opens_a_review_pane_in_the_row
     worktree = linked_worktree("handed-over")
     add_row_pane("t20", "p20", cwd: worktree)
@@ -220,6 +272,12 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
 
   def dispatch(name, *arguments, chdir: @repo)
     Open3.capture3(environment({}), File.join(DISPATCHERS, name), *arguments, chdir: chdir)
+  end
+
+  def brainstorm_file(content)
+    path = File.join(@copy, "brainstorm-#{File.basename(Dir.mktmpdir(nil, @copy))}.md")
+    File.write(path, content)
+    path
   end
 
   def prompt_of(request)
