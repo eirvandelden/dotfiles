@@ -50,7 +50,7 @@ module PanesTestSupport
   end
 
   def splits
-    actions("pane.split")
+    HerdrAppHarness.splits(calls, @world)
   end
 
   def closed_panes
@@ -154,6 +154,7 @@ class HerdrAppPanesOpenTest < Minitest::Test
     add_agent("t21", "p21", "idle")
     @world["refuse_split"] = { "p21" => "pane p21 is zoomed" }
     write_record("t21")
+    calls.clear
 
     opened = panes.open(@cwd, command: [ "claude" ], row: ROW)
 
@@ -278,7 +279,7 @@ class HerdrAppPanesOpenTest < Minitest::Test
   def test_open_with_focus_focuses_the_new_pane_once_its_agent_is_up
     panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row, focus: true)
 
-    assert_equal([ { "pane" => "p11" }, { "pane" => "p61" } ], actions("pane.focus"))
+    assert_equal([ { "pane" => "p10" }, { "pane" => "p11" }, { "pane" => "p61" } ], actions("pane.focus"))
     assert_equal("p61", @world[HerdrAppHarness::FOCUS_KEY])
   end
 
@@ -288,7 +289,7 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_raises(HerdrAppPane::Refusal) { panes.open(@cwd, command: [ "claude" ], placement: :new_row, focus: true) }
 
     assert_equal(%w[p61], closed_panes)
-    assert_equal([ { "pane" => "p11" } ], actions("pane.focus"))
+    assert_equal([ { "pane" => "p10" }, { "pane" => "p11" } ], actions("pane.focus"))
     assert_equal("p11", @world[HerdrAppHarness::FOCUS_KEY])
   end
 
@@ -304,11 +305,18 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_includes(listed_panes, "p61")
   end
 
+  def test_open_spawns_the_terminal_in_the_folder_so_the_panels_follow_it
+    opened = panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row)
+
+    assert_equal([ @cwd ], actions("terminal.open").map { |request| request["folder"] })
+    assert_equal(@cwd, @world.fetch("terminals").fetch(opened).first["cwd"])
+  end
+
   def test_open_without_focus_makes_the_same_window_calls
     panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row)
 
-    assert_equal([ "hc get t10", "herdr-app ls", "herdr-app status", "herdr-app do pane.split", "herdr-app status",
-                   "herdr-app do pane.focus", "hc get t61" ], calls.map { |call| call.first(3).join(" ") })
+    assert_equal([ "hc get t10", "herdr-app ls", "herdr-app status", "herdr-app status", "herdr-app do pane.focus",
+                   "herdr-app do terminal.open", "herdr-app status", "herdr-app do pane.focus", "hc get t61" ], calls.map { |call| call.first(3).join(" ") })
   end
 
   def test_open_with_focus_refuses_a_non_stage_placement
@@ -322,7 +330,7 @@ class HerdrAppPanesOpenTest < Minitest::Test
   def test_open_gives_focus_back_when_the_split_took_it
     panes.open(@cwd, command: [ "claude" ])
 
-    assert_equal([ { "pane" => "p11" } ], actions("pane.focus"))
+    assert_equal([ { "pane" => "p10" }, { "pane" => "p11" } ], actions("pane.focus"))
     assert_equal("p11", @world[HerdrAppHarness::FOCUS_KEY])
   end
 

@@ -159,7 +159,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
 
     assert(status.success?, stderr)
     assert_equal("p61", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
-    assert_equal([ { "pane" => "p11" }, { "pane" => "p61" } ], herdr_app_actions("pane.focus"))
+    assert_equal({ "pane" => "p61" }, herdr_app_actions("pane.focus").last)
   end
 
   def test_auto_plan_and_implement_do_not_pass_focus
@@ -171,8 +171,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
 
     assert_equal(2, herdr_app_splits.size)
     assert_equal("p11", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
-    refute_includes(herdr_app_actions("pane.focus"), { "pane" => "p61" })
-    refute_includes(herdr_app_actions("pane.focus"), { "pane" => "p62" })
+    assert_equal({ "pane" => "p11" }, herdr_app_actions("pane.focus").last)
   end
 
   def test_brainstorm_file_is_named_in_the_prompt

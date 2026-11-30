@@ -37,11 +37,11 @@ class HerdrAppWindowTest < Minitest::Test
   end
 
   def test_split_answers_an_hc_terminal_address_in_the_default_core
-    assert_equal({ "pane" => "p61", "terminal" => "t61" }, window("default").split("p20", "right", [ "zsh" ]))
+    assert_equal({ "pane" => "p61", "terminal" => "t61" }, window("default").split("p20", "right", [ "zsh" ], "/tmp"))
   end
 
   def test_split_answers_an_hc_terminal_address_in_the_work_core
-    assert_equal({ "pane" => "work/p61", "terminal" => "t61" }, window("work").split("work/p20", "right", [ "zsh" ]))
+    assert_equal({ "pane" => "work/p61", "terminal" => "t61" }, window("work").split("work/p20", "right", [ "zsh" ], "/tmp"))
   end
 
   private
