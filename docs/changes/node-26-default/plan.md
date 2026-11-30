@@ -106,6 +106,7 @@ None.
 - `node/.node-version` — `25.9.0` becomes `26`.
 - `install/utils.sh` — `node_is_installed`, `install_node_runtime` use brew.
 - `install/tasks/31_install_default_node.sh` — header comment names brew.
+- `lefthook-local.yml` — `verify-node-version` accepts a major (`26`) that prefixes the running version (`26.13.1`).
 - `packages.conf` — `node` added to the brew formulae.
 - `agents/.agents/skills/dotfiles-maintenance/SKILL.md` — one line: new Nodes via brew.
 - `test/install_node_runtime_test.rb` — new, with a fake `brew` and a temporary `HOME`.

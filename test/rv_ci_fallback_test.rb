@@ -66,6 +66,40 @@ class RvCiFallbackTest < Minitest::Test
     assert_match(/node resolves outside chnode-managed path/, error.message)
   end
 
+  def test_verify_node_version_accepts_a_major_in_the_version_file
+    write_version_file(".node-version", "26")
+    node_path = write_executable("node", "#!/bin/sh\necho v26.13.1\n")
+
+    run_shell(pre_push_command("verify-node-version"), chdir: @tmpdir, env: path_env_for(node_path))
+  end
+
+  def test_verify_node_version_accepts_an_exact_version
+    write_version_file(".node-version", "25.9.0")
+    node_path = write_executable("node", "#!/bin/sh\necho v25.9.0\n")
+
+    run_shell(pre_push_command("verify-node-version"), chdir: @tmpdir, env: path_env_for(node_path))
+  end
+
+  def test_verify_node_version_rejects_another_major
+    write_version_file(".node-version", "24")
+    node_path = write_executable("node", "#!/bin/sh\necho v26.13.1\n")
+
+    error = assert_raises(Minitest::Assertion) do
+      run_shell(pre_push_command("verify-node-version"), chdir: @tmpdir, env: path_env_for(node_path))
+    end
+
+    assert_match(/Node version mismatch/, error.message)
+  end
+
+  def test_verify_node_version_rejects_a_longer_major_prefix
+    write_version_file(".node-version", "2")
+    node_path = write_executable("node", "#!/bin/sh\necho v26.13.1\n")
+
+    assert_raises(Minitest::Assertion) do
+      run_shell(pre_push_command("verify-node-version"), chdir: @tmpdir, env: path_env_for(node_path))
+    end
+  end
+
   def test_environment_skips_chnode_prompt_hook_when_chnode_is_unavailable
     output = capture_command(
       "zsh", "-f", "-c", <<~SH, chdir: @tmpdir
