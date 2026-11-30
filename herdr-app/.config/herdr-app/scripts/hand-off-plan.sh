@@ -139,8 +139,8 @@ if [ "$brainstorm_given" = 1 ]; then
     echo "--brainstorm belongs to the plan stage only." >&2
     exit 1
   fi
-  if [ ! -s "$brainstorm" ]; then
-    echo "The brainstorm file \"$brainstorm\" is missing or empty." >&2
+  if [ ! -f "$brainstorm" ] || [ ! -s "$brainstorm" ]; then
+    echo "The brainstorm file \"$brainstorm\" is missing, empty or not a regular file." >&2
     exit 1
   fi
   brainstorm=$(realpath "$brainstorm")

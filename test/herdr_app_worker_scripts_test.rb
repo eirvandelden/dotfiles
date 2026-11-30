@@ -163,8 +163,8 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   end
 
   def test_auto_plan_and_implement_do_not_pass_focus
-    [ [ "plan", SLUG, "--auto" ], [ "implement", SLUG ] ].each do |*arguments|
-      _, stderr, status = hand_off(*arguments.first)
+    [ [ "plan", SLUG, "--auto" ], [ "implement", SLUG ] ].each do |arguments|
+      _, stderr, status = hand_off(*arguments)
 
       assert(status.success?, stderr)
     end
@@ -201,7 +201,8 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     empty = brainstorm_file("")
     [ %w[plan --brainstorm /no/such/file], [ "plan", "--brainstorm", empty ], %w[plan --brainstorm],
       [ "implement", "--brainstorm", brainstorm_file("x\n") ], %w[plan --bogus],
-      [ "plan", "--brainstorm", "" ], [ "implement", "--brainstorm", "" ] ].each do |stage, *options|
+      [ "plan", "--brainstorm", "" ], [ "implement", "--brainstorm", "" ],
+      [ "plan", "--brainstorm", @copy ] ].each do |stage, *options|
       _, stderr, status = hand_off(stage, SLUG, *options)
 
       assert_equal(1, status.exitstatus, options.inspect)
