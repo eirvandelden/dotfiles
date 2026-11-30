@@ -37,6 +37,14 @@ module HerdrAppHarness
   CLEARED_ENV = %w[HC_TERMINAL_ID HC_TERMINAL_SOCKET HC_SESSION HC_SCOPE HERDR_APP_COORDINATOR HERDR_APP_HOME]
                 .to_h { |name| [ name, nil ] }.freeze
   FOCUS_KEY = "focused_pane".freeze
+
+  # The terminal.open calls among calls, as pane.split requests: the anchor the World recorded, in order.
+  def self.splits(calls, world)
+    opens = calls.select { |call| call.first(3) == [ "herdr-app", "do", "terminal.open" ] }.map { |call| JSON.parse(call[3]) }
+    opens.zip(world.fetch("split_anchors", [])).map do |request, anchor|
+      request.merge("pane" => anchor, "direction" => request["place"])
+    end
+  end
   SPACE = "sp1".freeze
   TAB = "tb1".freeze
   COORDINATOR = "t10".freeze
@@ -121,7 +129,7 @@ module HerdrAppHarness
 
   # The state of one herdr-app window and the answers it gives. A failure set under world["fail"]["herdr-app ls"]
   # (or "herdr-app do", "hc get", ...) makes that command print the message on stderr and exit 1. A pane listed
-  # in world["refuse_split"] refuses a split with its message. A terminal's hc answers play in order; the last repeats.
+  # in world["refuse_split"] refuses a split with its message, one in world["refuse_focus"] a focus. A terminal's hc answers play in order; the last repeats.
   class World
     attr_reader :state
 
@@ -176,6 +184,7 @@ module HerdrAppHarness
     def action(name, request)
       case name
       when "pane.split" then split(request)
+      when "terminal.open" then open_terminal(request)
       when "pane.close" then close(request["pane"])
       when "pane.focus" then focus(request["pane"])
       when "tab.new" then tab_new(request)
@@ -183,8 +192,14 @@ module HerdrAppHarness
       end
     end
 
+    # terminal.open splits the focused pane, like pane.split of that pane, and spawns the terminal in its folder.
+    def open_terminal(request)
+      split(request.merge("pane" => state[FOCUS_KEY], "direction" => request["place"]))
+    end
+
     def split(request)
       anchor = request["pane"]
+      state["split_anchors"] = state.fetch("split_anchors", []) + [ anchor ]
       refusal = state.fetch("refuse_split", {})[anchor]
       return error(refusal) if refusal
 
@@ -193,7 +208,7 @@ module HerdrAppHarness
 
       pane, terminal = take_ids(space)
       tab["terminals"] << Fixtures.terminal_row(terminal, pane)
-      state["terminals"][terminal] = new_answers(space, tab, terminal)
+      state["terminals"][terminal] = new_answers(space, tab, terminal, folder: request["folder"])
       state[FOCUS_KEY] = pane if state["split_takes_focus"]
       ok("pane" => pane, "terminal" => terminal)
     end
@@ -243,6 +258,9 @@ module HerdrAppHarness
     end
 
     def focus(pane)
+      refusal = state.fetch("refuse_focus", {})[pane]
+      return error(refusal) if refusal
+
       return error("no pane \"#{pane}\"") unless locate(pane).last
 
       state[FOCUS_KEY] = pane
@@ -388,9 +406,10 @@ module HerdrAppHarness
     File.exist?(path) ? File.readlines(path, chomp: true).map { |line| JSON.parse(line) } : []
   end
 
-  # The requests of the pane.split calls, in order.
+  # The requests of the splits, in order, as pane.split would have taken them: "pane" is the anchor that was
+  # split (the focused pane when terminal.open ran), "direction" the placement.
   def herdr_app_splits
-    herdr_app_actions("pane.split")
+    HerdrAppHarness.splits(herdr_app_calls, herdr_app_world)
   end
 
   # The request of the one pane.split call; fails when there were none or several.

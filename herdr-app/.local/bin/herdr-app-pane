@@ -7,7 +7,7 @@ library = File.expand_path("../share/herdr-app-pane", File.dirname(File.realpath
 require File.join(library, "panes")
 require File.join(library, "tabs")
 
-USAGE = "usage: herdr-app-pane open <cwd> [--row <slug>] [--new-row | --unlisted | --worktree] [-- <command>...] " \
+USAGE = "usage: herdr-app-pane open <cwd> [--row <slug>] [--new-row | --unlisted | --worktree] [--focus] [-- <command>...] " \
         "| close [<terminal>] | close-idle <slug> | close-at <cwd> " \
         "| tab <cwd> [--name <name>] [-- <command>...]".freeze
 PLACEMENT_FLAGS = { "--new-row" => :new_row, "--unlisted" => :unlisted, "--worktree" => :worktree }.freeze
@@ -29,16 +29,20 @@ end
 #: (Array[String] options) -> Hash[Symbol, untyped]
 def open_options(options)
   row = nil
+  focus = false
   placements = []
   until options.empty?
     option = options.shift
     next placements << PLACEMENT_FLAGS.fetch(option) if PLACEMENT_FLAGS.key?(option)
+    next focus = true if option == "--focus"
 
     usage! unless option == "--row" && options.first && !options.first.start_with?("-")
     row = options.shift
   end
   usage! if placements.size > 1
-  { row: row, placement: placements.first || :column }
+  placement = placements.first || :column
+  usage! if focus && !%i[column new_row].include?(placement)
+  { row: row, placement: placement, focus: focus }
 end
 
 # Answers the cwd and the keywords of Tabs#open.

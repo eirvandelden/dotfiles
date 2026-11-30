@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# hand-off-plan.sh <stage> <change-slug> [--auto]
+# hand-off-plan.sh <stage> <change-slug> [--auto] [--brainstorm <file>]
 #
 # Hands a stage (plan or implement) of docs/changes/<change-slug> to a fresh Claude worker in
 # herdr-app. The plan stage opens in a pane below the coordinator, a new row; implement opens as
 # the next column of the change's row, right of its last pane (herdr-app-pane open --row).
 # The coordinator is HERDR_APP_COORDINATOR (the dispatcher sets it from COORDINATOR), else this terminal.
+# An interactive plan stage (no --auto) asks herdr-app-pane for --focus: its pane holds focus once the agent is
+# up, so the Files and Changes panels show the worktree. --brainstorm <file> (plan only) names a Markdown file
+# of decisions the coordinator already settled; the worker treats them as agreed and interviews only the rest.
 # The worktree is created first and the worker starts inside it, already past worktree-first. The prompt
 # is claude's first argument, so nothing is typed into the pane afterwards.
 # Every stage but implement, once accepted, starts the next one in the chain itself.
@@ -28,14 +31,29 @@ pane_cli="${HERDR_APP_PANE:-$(cd "$scripts_dir/../../../.local/bin" && pwd -P)/h
 stage="${1:-}"
 slug="${2:-}"
 auto=0
-case "${3:-}" in
-  "") ;;
-  --auto) auto=1 ;;
-  *)
-    echo "Usage: hand-off-plan.sh <stage> <change-slug> [--auto]. The only option is --auto." >&2
-    exit 1
-    ;;
-esac
+brainstorm=""
+brainstorm_given=0
+usage="Usage: hand-off-plan.sh <stage> <change-slug> [--auto] [--brainstorm <file>]. The only options are --auto and --brainstorm."
+shift $(( $# < 2 ? $# : 2 ))
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --auto) auto=1 ;;
+    --brainstorm)
+      if [ $# -lt 2 ]; then
+        echo "$usage" >&2
+        exit 1
+      fi
+      brainstorm="$2"
+      brainstorm_given=1
+      shift
+      ;;
+    *)
+      echo "$usage" >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
 
 accepted_then_push="Once the plan is accepted — Etienne approves ExitPlanMode, or says the literal word \"accepted\" \
 or \"agreed\" — the skill writes plan.md with Status: accepted and commits it with commit-plan. Then push \
@@ -114,6 +132,23 @@ if [[ "$slug" == --* ]]; then
   exit 1
 fi
 
+# The brainstorm file is checked before any worktree exists, and named by its real path.
+brainstorm_instruction=""
+if [ "$brainstorm_given" = 1 ]; then
+  if [ "$stage" != "plan" ]; then
+    echo "--brainstorm belongs to the plan stage only." >&2
+    exit 1
+  fi
+  if [ ! -f "$brainstorm" ] || [ ! -s "$brainstorm" ]; then
+    echo "The brainstorm file \"$brainstorm\" is missing, empty or not a regular file." >&2
+    exit 1
+  fi
+  brainstorm=$(realpath "$brainstorm")
+  brainstorm_instruction=" Etienne already decided the points in $brainstorm with your coordinator. Read it \
+first, treat its Decisions as agreed and do not ask them again; interview only the Open questions and \
+anything it leaves out. If you cannot read it, say so in your first message and interview in full."
+fi
+
 # The worker starts in its own worktree off the main checkout, not the caller's worktree:
 # worktree-first skips itself when it is already inside a linked worktree, which would put a
 # second agent on the caller's own branch and directory.
@@ -163,6 +198,8 @@ position="in the next column of its row"
 if [ "$stage" = "plan" ]; then
   placement=(--new-row)
   position="in a pane below"
+  # Interactive only: an autonomous plan worker never takes focus from its coordinator.
+  [ "$auto" = 1 ] || placement+=(--focus)
 fi
 
 intro="You are taking over the $stage stage of docs/changes/$slug, in your own git worktree at \
@@ -192,7 +229,7 @@ followed by the account file path with hc send $coordinator, then close your own
 Unless plan.md records Delivery: autonomous, do the following."
 fi
 
-prompt="$intro $role_instruction Read the applicable agents.md and \
+prompt="$intro $role_instruction$brainstorm_instruction Read the applicable agents.md and \
 CLAUDE.md first. $acceptance_instruction$chain_instruction$auto_instruction$plan_branch $report_instruction $report. Then \
 report back to the agent that handed this over, in herdr-app terminal $coordinator: run hc send $coordinator with \
 the single line $ready_word followed by that file path, as one quoted argument. Quote the path yourself. \

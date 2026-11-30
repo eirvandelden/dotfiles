@@ -94,6 +94,21 @@ class ArtifactChainSkillsTest < Minitest::Test
     assert_includes(skill("worktree-first"), "--no-pane")
   end
 
+  def test_plan_skill_defaults_to_the_pane_hand_off_in_herdr_app
+    backend = section(skill("plan"), "### Choosing a backend", "### Pane hand-off")
+    pane = section(skill("plan"), "### Pane hand-off", "### `here` backend")
+
+    assert_match(/no argument[^\n]*HC_TERMINAL_ID[^\n]*HERDR_ENV[^\n]*main checkout[^\n]*pane hand-off/i, backend)
+    assert_match(/git-common-dir/, backend)
+    assert_match(/--path-format=absolute[^\n]*--git-dir[^\n]*--path-format=absolute[^\n]*--git-common-dir/, backend)
+    assert_match(/one line[^\n]*(which|why)/i, backend)
+    assert_match(/herdr-app only/i, pane)
+    assert_match(/not in plan mode/i, pane)
+    assert_match(/mkdir -p[^\n]*herdr-app[^\n]*mktemp[^\n]*<slug>-brainstorm-XXXXXX/, pane)
+    assert_match(/Decisions[^\n]*Rejected[^\n]*Constraints[^\n]*Open questions/, pane)
+    assert_match(/hand-off-plan plan <slug> --brainstorm <file>/, pane)
+  end
+
   def test_a_plain_worktree_first_invocation_still_opens_a_pane
     assert_match(/Inside herdr, a pane rooted in the new worktree opens below/, skill("worktree-first"))
     assert_match(/\bRex\b/, skill("worktree-first"))

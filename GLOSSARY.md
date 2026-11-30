@@ -5,6 +5,7 @@
 - **Bare shell** — a live terminal with no agent status, whose foreground process is its own login shell (`foreground.pid == pid`, `argv[0]` a shell). Its folder does not matter: the resume line changes folder.
 - **Base** — the merge-base of `HEAD` and the base branch, as a commit; `HEAD` when no base branch exists. The viewer diffs against it.
 - **Binstub** — the RubyGems Ruby script `lefthook` on `PATH`, which boots Ruby and then starts the native lefthook. Avoid: shim.
+- **Brainstorm file** — the Markdown file a coordinator writes, one per hand-off, at `<git-common-dir>/herdr-app/<slug>-brainstorm-<random>.md`, with `Decisions`, `Rejected`, `Constraints` and `Open questions`. `hand-off-plan.sh plan --brainstorm <file>` names it in the plan worker's prompt. Avoid: brief.
 - **Chained test** — one test that runs the steps of several former tests in one repository and keeps every former assertion.
 - **Change artefact** — `plan.md` or `review.md` in a change folder. Avoid: change document. The old spelling "artifacts" stays only inside the existing removal subject `Remove change artifacts for <slug>`, which `restore` matches.
 - **Change folder** — `docs/changes/<slug>/`, as `plan/scripts/change-folder` prints it.
@@ -17,6 +18,7 @@
 - **Dist themes** — `solunized-{light,dark}-{blue,orange}.json` in `<solunized checkout>/dist/herdr-app/`, copied into the herdr-app package.
 - **Drift** — the Solunized block is not byte-equal to the light dist table, one empty line, then the dark dist table.
 - **Fixture copy** — one test's own copy of the original, with every git path repointed into the copy.
+- **Focus request** — `focus: true` on `Panes#open`, or `--focus` on `herdr-app-pane open`: the new stage pane holds focus once its agent is up. Without it, `open` restores the previously focused pane.
 - **Git fixture** — the git repositories that one test file builds once and then copies for each test. Avoid: template, shared repo.
 - **Hand pick** — a herdr-app theme that is not an owned theme, picked in the theme menu or with `app.theme`.
 - **herdr-app** — the Herdr desktop app (`/Applications/Herdr.app`), a window onto herdr-core. Avoid: Herdr UI, herdr GUI.
@@ -41,6 +43,7 @@
 - **Owned theme** — one of the four names of the personal pair and the work pair.
 - **Pairing** — one herdr TUI pane next to the herdr-app pane built for it, with the session it resumed, if any.
 - **Pane backend** — the tool where the pipeline opens its panes: herdr TUI, herdr-app or Rex, picked from the environment.
+- **Pane hand-off** — the `plan` skill's backend that starts a fresh plan worker pane in its own worktree through `hand-off-plan`. It is not the **Pane backend**, which names the tool.
 - **Pane state** — the most urgent `program_status` state of a Rex pane: `blocked`, `error`, `done`, `working` or `idle`. A pane with no record is `shell`.
 - **Path import** — an import whose specifier is a file path (`./`, `../` or `/`), not a module name. herdr-app refuses one from a stowed mod, because its real path leaves the mod folder.
 - **PATH stub** — an executable that a test writes into its own bin directory to stand in for a tool.

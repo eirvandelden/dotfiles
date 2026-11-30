@@ -57,6 +57,34 @@ class HerdrAppPaneCliTest < Minitest::Test
     assert_equal([ %w[p10 right] ], herdr_app_splits.map { |request| request.values_at("pane", "direction") })
   end
 
+  def test_focus_with_worktree_is_a_usage_error
+    [ %w[--worktree --focus], %w[--focus --unlisted] ].each do |options|
+      _, stderr, status = pane_cli("open", @repo, *options)
+
+      assert_equal(1, status.exitstatus, options.inspect)
+      assert_match(/usage/i, stderr, options.inspect)
+    end
+    assert_empty(herdr_app_calls)
+  end
+
+  def test_focus_reaches_open_and_the_new_pane_holds_focus
+    stdout, stderr, status = pane_cli("open", @repo, "--new-row", "--focus", "--", "claude")
+
+    assert(status.success?, stderr)
+    assert_equal("t61\n", stdout)
+    assert_equal("p61", herdr_app_world[FOCUS_KEY])
+  end
+
+  def test_refused_focus_prints_the_terminal_and_exits_zero
+    herdr_app_world_change { |world| world["refuse_focus"] = { "p61" => "pane p61 is busy" } }
+
+    stdout, stderr, status = pane_cli("open", @repo, "--new-row", "--focus", "--", "claude")
+
+    assert(status.success?, stderr)
+    assert_equal("t61\n", stdout)
+    assert_match(/busy/, stderr)
+  end
+
   def test_close_defaults_to_the_own_terminal
     herdr_app_world_change do |world|
       add_terminal(world, agent_row("t61", "p61", "working"), terminal("t61", cwd: @repo, status: agent("working")))
