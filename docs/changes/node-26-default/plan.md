@@ -72,7 +72,7 @@ flowchart LR
 Bash, not Ruby: no RBS. Functions in `install/utils.sh`:
 
 - `node_prefix_for <version>`: unchanged, prints `~/.nodes/node-<version>`.
-- `node_is_installed <version> <prefix>`: true only when `<prefix>` is a symlink that resolves to `$(brew --prefix node)` and `<prefix>/bin/node` runs.
+- `node_is_installed <prefix>`: true only when `<prefix>` is a symlink that resolves to `$(brew --prefix node)` and `<prefix>/bin/node` runs.
 - `install_node_runtime [version_file]`: requires `brew`; runs `brew install node` when the formula is missing, and dies if that fails; then links the brew prefix to the node prefix; never calls `node-build`.
 - Link handling: a missing path gets a new link. A correct link is left alone. A real directory, a link to anywhere else and a dangling link each make the task die with a message naming the path; it never overwrites, and never links inside a directory or keg.
 
