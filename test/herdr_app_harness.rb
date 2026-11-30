@@ -121,7 +121,7 @@ module HerdrAppHarness
 
   # The state of one herdr-app window and the answers it gives. A failure set under world["fail"]["herdr-app ls"]
   # (or "herdr-app do", "hc get", ...) makes that command print the message on stderr and exit 1. A pane listed
-  # in world["refuse_split"] refuses a split with its message. A terminal's hc answers play in order; the last repeats.
+  # in world["refuse_split"] refuses a split with its message, one in world["refuse_focus"] a focus. A terminal's hc answers play in order; the last repeats.
   class World
     attr_reader :state
 
@@ -243,6 +243,9 @@ module HerdrAppHarness
     end
 
     def focus(pane)
+      refusal = state.fetch("refuse_focus", {})[pane]
+      return error(refusal) if refusal
+
       return error("no pane \"#{pane}\"") unless locate(pane).last
 
       state[FOCUS_KEY] = pane

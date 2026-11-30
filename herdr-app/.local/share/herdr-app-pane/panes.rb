@@ -159,15 +159,18 @@ module HerdrAppPane
     # the coordinator; unlisted: placed like column, never recorded; worktree: below the coordinator, nil when a
     # pane of the space already shows cwd. Focus goes back where it was. A column or new_row pane is recorded and
     # waits until hc shows an agent; with none by HERDR_APP_READY_TIMEOUT seconds it closes and raises Refusal.
-    #: (String cwd, ?command: Array[String], ?row: String?, ?placement: Symbol) -> String?
-    def open(cwd, command: [], row: nil, placement: :column)
+    # focus: true (column or new_row only) then moves focus to the new pane; a refused focus warns, the pane stays.
+    #: (String cwd, ?command: Array[String], ?row: String?, ?placement: Symbol, ?focus: bool) -> String?
+    def open(cwd, command: [], row: nil, placement: :column, focus: false)
       raise ArgumentError, "unknown placement #{placement}" unless PLACEMENTS.include?(placement)
+      raise ArgumentError, "focus needs a column or new_row placement" if focus && !STAGES.include?(placement)
 
       panes = @window.space_of(@coordinator)
       return if placement == :worktree && shown?(panes, cwd)
 
       opened = split(anchors(panes, row, placement), direction(placement), rooted(cwd, command))
       settle(opened, row && record(row)) if STAGES.include?(placement)
+      focus_pane(opened.fetch("pane")) if focus
       opened.fetch("terminal")
     end
 
@@ -292,6 +295,16 @@ module HerdrAppPane
     def pane_of(panes, terminal)
       panes.find { |entry| entry["terminal"] == terminal }&.fetch("pane") ||
         raise(Refusal, "herdr-app lists no pane for #{terminal} in its space")
+    end
+
+    # Best effort: a refusal warns and answers false.
+    #: (String pane) -> bool
+    def focus_pane(pane)
+      @window.focus(pane)
+      true
+    rescue Refusal => error
+      warn("herdr-app-pane: #{error.message}")
+      false
     end
 
     # Best effort: a refusal warns and answers false.
