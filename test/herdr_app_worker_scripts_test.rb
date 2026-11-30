@@ -196,7 +196,8 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   def test_brainstorm_errors_create_no_worktree
     empty = brainstorm_file("")
     [ %w[plan --brainstorm /no/such/file], [ "plan", "--brainstorm", empty ], %w[plan --brainstorm],
-      [ "implement", "--brainstorm", brainstorm_file("x\n") ], %w[plan --bogus] ].each do |stage, *options|
+      [ "implement", "--brainstorm", brainstorm_file("x\n") ], %w[plan --bogus],
+      [ "plan", "--brainstorm", "" ], [ "implement", "--brainstorm", "" ] ].each do |stage, *options|
       _, stderr, status = hand_off(stage, SLUG, *options)
 
       assert_equal(1, status.exitstatus, options.inspect)

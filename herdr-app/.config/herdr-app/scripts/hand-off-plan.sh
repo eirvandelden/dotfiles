@@ -32,6 +32,7 @@ stage="${1:-}"
 slug="${2:-}"
 auto=0
 brainstorm=""
+brainstorm_given=0
 usage="Usage: hand-off-plan.sh <stage> <change-slug> [--auto] [--brainstorm <file>]. The only options are --auto and --brainstorm."
 shift $(( $# < 2 ? $# : 2 ))
 while [ $# -gt 0 ]; do
@@ -43,6 +44,7 @@ while [ $# -gt 0 ]; do
         exit 1
       fi
       brainstorm="$2"
+      brainstorm_given=1
       shift
       ;;
     *)
@@ -132,7 +134,7 @@ fi
 
 # The brainstorm file is checked before any worktree exists, and named by its real path.
 brainstorm_instruction=""
-if [ -n "$brainstorm" ]; then
+if [ "$brainstorm_given" = 1 ]; then
   if [ "$stage" != "plan" ]; then
     echo "--brainstorm belongs to the plan stage only." >&2
     exit 1
