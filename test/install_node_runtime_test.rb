@@ -1,0 +1,144 @@
+#!/usr/bin/env ruby
+require "minitest/autorun"
+require "fileutils"
+require "open3"
+require "tmpdir"
+require_relative "isolated_git"
+
+# install_node_runtime links Homebrew's Node into ~/.nodes/node-<version>. These tests source the real
+# install/utils.sh against a scratch $HOME, a fake `brew` and a `node-build` that fails when called.
+class InstallNodeRuntimeTest < Minitest::Test
+  REPO_ROOT = File.expand_path("..", __dir__)
+  UTILS = File.join(REPO_ROOT, "install/utils.sh")
+
+  def setup
+    @tmp = File.realpath(Dir.mktmpdir("node-runtime"))
+    @home = File.join(@tmp, "home")
+    @keg = File.join(@tmp, "keg")
+    @bin = File.join(@tmp, "bin")
+    @calls = File.join(@tmp, "calls.log")
+    [ File.join(@home, ".nodes"), File.join(@keg, "bin"), @bin ].each { |dir| FileUtils.mkdir_p(dir) }
+    File.write(File.join(@home, ".node-version"), "26\n")
+    write_script(File.join(@keg, "bin/node"), "echo v26.13.1")
+    write_script(File.join(@bin, "node-build"), 'echo "node-build $*" >> "$CALLS"; exit 1')
+    write_brew(installed: true, install_ok: true)
+  end
+
+  def teardown
+    FileUtils.remove_entry(@tmp)
+  end
+
+  def test_links_brew_node_when_missing
+    status, = run_install
+
+    assert_predicate(status, :success?)
+    assert_equal(@keg, File.realpath(prefix))
+    assert_predicate(File.lstat(prefix), :symlink?)
+  end
+
+  def test_leaves_a_correct_link_alone
+    File.symlink(@keg, prefix)
+    before = File.lstat(prefix).ino
+
+    status, out = run_install
+
+    assert_predicate(status, :success?)
+    assert_includes(out, "already installed")
+    assert_equal(before, File.lstat(prefix).ino)
+  end
+
+  def test_never_calls_node_build
+    run_install
+
+    refute_includes(calls, "node-build")
+    assert_equal([ "bin" ], Dir.children(@keg))
+  end
+
+  def test_installs_formula_before_linking
+    write_brew(installed: false, install_ok: true)
+
+    status, = run_install
+
+    assert_predicate(status, :success?)
+    assert_includes(calls, "brew install node")
+    assert_equal(@keg, File.realpath(prefix))
+  end
+
+  def test_stops_when_brew_install_fails
+    write_brew(installed: false, install_ok: false)
+
+    status, = run_install
+
+    refute_predicate(status, :success?)
+    refute_path_exists(prefix)
+  end
+
+  def test_dies_when_brew_is_missing
+    File.delete(File.join(@bin, "brew"))
+
+    status, _out, err = run_install(path: "#{@bin}:/usr/bin:/bin")
+
+    refute_predicate(status, :success?)
+    assert_match(/brew/, err)
+  end
+
+  def test_refuses_a_real_directory
+    FileUtils.mkdir_p(File.join(prefix, "bin"))
+
+    status, = run_install
+
+    refute_predicate(status, :success?)
+    assert_predicate(File.lstat(prefix), :directory?)
+    assert_empty(Dir.children(File.join(prefix, "bin")))
+  end
+
+  def test_refuses_a_link_elsewhere
+    other = File.join(@tmp, "other")
+    FileUtils.mkdir_p(other)
+    File.symlink(other, prefix)
+
+    status, = run_install
+
+    refute_predicate(status, :success?)
+    assert_equal(other, File.readlink(prefix))
+  end
+
+  def test_refuses_a_dangling_link
+    File.symlink(File.join(@tmp, "gone"), prefix)
+
+    status, = run_install
+
+    refute_predicate(status, :success?)
+    assert_equal(File.join(@tmp, "gone"), File.readlink(prefix))
+  end
+
+  private
+
+  def prefix = File.join(@home, ".nodes/node-26")
+
+  def calls = File.exist?(@calls) ? File.read(@calls) : ""
+
+  def run_install(path: "#{@bin}:#{ENV.fetch("PATH")}")
+    env = { "HOME" => @home, "PATH" => path, "CALLS" => @calls, "KEG" => @keg, "STATE" => File.join(@tmp, "state") }
+    script = %(source "#{UTILS}"; install_node_runtime "#{@home}/.node-version")
+    out, err, status = Open3.capture3(env, "bash", "-c", script)
+    [ status, out, err ]
+  end
+
+  def write_brew(installed:, install_ok:)
+    FileUtils.rm_f(File.join(@tmp, "state"))
+    FileUtils.touch(File.join(@tmp, "state")) if installed
+    write_script(File.join(@bin, "brew"), <<~SH)
+      case "$1 $2" in
+        "--prefix node") echo "$KEG" ;;
+        "list --formula") [ -e "$STATE" ] ;;
+        "install node") echo "brew install node" >> "$CALLS"; #{install_ok ? 'touch "$STATE"' : "exit 1"} ;;
+      esac
+    SH
+  end
+
+  def write_script(path, body)
+    File.write(path, "#!/bin/sh\n#{body}\n")
+    File.chmod(0o755, path)
+  end
+end
