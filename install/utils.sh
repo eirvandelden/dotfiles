@@ -544,6 +544,10 @@ install_node_runtime() {
     return 0
   fi
 
+  if [[ -L "$prefix" && "$(readlink "$prefix")" == "$(brew --prefix node)" ]]; then
+    die "node: ${prefix} links to brew's node, but the formula is not installed; run \`brew install node\`"
+  fi
+
   if [[ -e "$prefix" || -L "$prefix" ]]; then
     die "node: ${prefix} exists and is not a link to brew's node; remove it first"
   fi

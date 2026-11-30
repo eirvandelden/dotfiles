@@ -115,6 +115,19 @@ class InstallNodeRuntimeTest < Minitest::Test
     assert_equal(File.join(@tmp, "gone"), File.readlink(prefix))
   end
 
+  def test_names_the_missing_formula_for_a_link_to_brews_prefix
+    write_brew(installed: false, install_ok: true)
+    File.symlink(@keg, prefix)
+    FileUtils.rm_rf(@keg)
+
+    status, _out, err = run_install
+
+    refute_predicate(status, :success?)
+    assert_includes(err, "brew install node")
+    refute_includes(err, "not a link to brew's node")
+    refute_includes(calls, "brew install")
+  end
+
   def test_refuses_a_version_brew_does_not_provide
     File.write(File.join(@home, ".node-version"), "24\n")
     other = File.join(@home, ".nodes/node-24")
