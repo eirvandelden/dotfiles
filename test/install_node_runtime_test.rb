@@ -136,6 +136,16 @@ class InstallNodeRuntimeTest < Minitest::Test
     assert_equal(@keg, File.realpath(File.join(@home, ".nodes/node-26.13.1")))
   end
 
+  def test_a_conflict_does_not_install_the_formula
+    write_brew(installed: false, install_ok: true)
+    FileUtils.mkdir_p(prefix)
+
+    status, = run_install
+
+    refute_predicate(status, :success?)
+    refute_includes(calls, "brew install")
+  end
+
   private
 
   def prefix = File.join(@home, ".nodes/node-26")

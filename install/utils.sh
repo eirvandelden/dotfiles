@@ -538,8 +538,6 @@ install_node_runtime() {
   version="$(read_version_file "$version_file")"
   prefix="$(node_prefix_for "$version")"
 
-  node_ensure_brew_formula
-
   if node_is_installed "$prefix"; then
     log "node: already installed: ${version} (${prefix})"
     return 0
@@ -549,6 +547,7 @@ install_node_runtime() {
     die "node: ${prefix} exists and is not a link to brew's node; remove it first"
   fi
 
+  node_ensure_brew_formula
   node_major_matches_brew "$version" || die "node: requested ${version}, but brew provides $("$(brew --prefix node)/bin/node" --version)"
 
   log "node: linking brew's node as ${version} (prefix: ${prefix})"
