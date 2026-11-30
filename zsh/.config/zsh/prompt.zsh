@@ -8,9 +8,14 @@ BOX_ICON="📦"
 QUESTION_ICON="❓"
 PROMPT_CHAR="🐿"
 
+# The prompt character. A function so the prompt string reads it through a call.
+prompt_char() {
+  echo "$PROMPT_CHAR"
+}
+
 # Git info
 git_info() {
-  local branch status out
+  local branch out
   branch=$(git symbolic-ref --short HEAD 2>/dev/null)
   [[ -n "$branch" ]] && out="on $GIT_ICON $branch"
 
@@ -54,13 +59,15 @@ preexec() {
 # ── Battery (macOS; shows only if < 30 %) ────────────────────────────────
 battery_info() {
   # macOS: pmset -g batt | awk '{print $3}' returns "84%;"
-  local pct=$(pmset -g batt 2>/dev/null | awk '/%/{gsub(/%;/, ""); print $3}')
+  local pct
+  pct=$(pmset -g batt 2>/dev/null | awk '/%/{gsub(/%;/, ""); print $3}')
   [[ -z "$pct" ]] && return      # not a laptop / can't query
   (( pct < 30 )) && echo "%F{red}🔋${pct%%%}%f"
 }
 
 precmd() {
-  local now=$(_get_timestamp)
+  local now
+  now=$(_get_timestamp)
   if [[ -n ${TIMER[cmd]} ]]; then
     local elapsed_ms=$((now - TIMER[cmd]))
     if ((elapsed_ms > 500)); then
@@ -72,6 +79,6 @@ precmd() {
   fi
 
   # 🔥 ALWAYS (re)set the prompt **after** everything else
-  PROMPT=$'\n%F{green}%1~%f %F{yellow}$(git_info)%f %F{red}$(ruby_info)%f %F{242}$(node_info)%f $(battery_info) ${TIMER[last]}\n${PROMPT_CHAR} '
+  PROMPT=$'\n%F{green}%1~%f %F{yellow}$(git_info)%f %F{red}$(ruby_info)%f %F{242}$(node_info)%f $(battery_info) ${TIMER[last]}\n$(prompt_char) '
   PS1="$PROMPT"
 }
