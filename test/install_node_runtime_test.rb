@@ -112,6 +112,27 @@ class InstallNodeRuntimeTest < Minitest::Test
     assert_equal(File.join(@tmp, "gone"), File.readlink(prefix))
   end
 
+  def test_refuses_a_version_brew_does_not_provide
+    File.write(File.join(@home, ".node-version"), "24\n")
+    other = File.join(@home, ".nodes/node-24")
+
+    status, _out, err = run_install
+
+    refute_predicate(status, :success?)
+    refute_path_exists(other)
+    assert_match(/24/, err)
+    assert_match(/v26\.13\.1/, err)
+  end
+
+  def test_accepts_a_full_version_in_brews_major
+    File.write(File.join(@home, ".node-version"), "26.13.1\n")
+
+    status, = run_install
+
+    assert_predicate(status, :success?)
+    assert_equal(@keg, File.realpath(File.join(@home, ".nodes/node-26.13.1")))
+  end
+
   private
 
   def prefix = File.join(@home, ".nodes/node-26")

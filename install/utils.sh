@@ -517,6 +517,13 @@ node_is_installed() {
   "${prefix}/bin/node" --version >/dev/null 2>&1
 }
 
+node_major_matches_brew() {
+  local requested="${1#v}" brew_version
+  brew_version="$("$(brew --prefix node)/bin/node" --version)" || return 1
+  brew_version="${brew_version#v}"
+  [[ "${requested%%.*}" == "${brew_version%%.*}" ]]
+}
+
 node_ensure_brew_formula() {
   brew list --formula node >/dev/null 2>&1 && return 0
   log "node: installing the brew formula"
@@ -541,6 +548,8 @@ install_node_runtime() {
   if [[ -e "$prefix" || -L "$prefix" ]]; then
     die "node: ${prefix} exists and is not a link to brew's node; remove it first"
   fi
+
+  node_major_matches_brew "$version" || die "node: requested ${version}, but brew provides $("$(brew --prefix node)/bin/node" --version)"
 
   log "node: linking brew's node as ${version} (prefix: ${prefix})"
   mkdir -p "$(dirname "$prefix")"
