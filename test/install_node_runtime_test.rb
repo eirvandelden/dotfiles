@@ -146,6 +146,18 @@ class InstallNodeRuntimeTest < Minitest::Test
     refute_includes(calls, "brew install")
   end
 
+  def test_refuses_a_link_to_brew_node_for_another_major
+    File.write(File.join(@home, ".node-version"), "24\n")
+    link = File.join(@home, ".nodes/node-24")
+    File.symlink(@keg, link)
+
+    status, out, err = run_install
+
+    refute_predicate(status, :success?)
+    refute_includes(out, "already installed")
+    assert_match(/v26\.13\.1/, err)
+  end
+
   private
 
   def prefix = File.join(@home, ".nodes/node-26")

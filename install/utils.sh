@@ -539,6 +539,7 @@ install_node_runtime() {
   prefix="$(node_prefix_for "$version")"
 
   if node_is_installed "$prefix"; then
+    node_major_matches_brew "$version" || die "node: requested ${version}, but brew provides $("$(brew --prefix node)/bin/node" --version)"
     log "node: already installed: ${version} (${prefix})"
     return 0
   fi
