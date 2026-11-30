@@ -511,27 +511,40 @@ node_prefix_for() {
 }
 
 node_is_installed() {
-  local version="$1"
-  local prefix="$2"
-  [[ -x "${prefix}/bin/node" ]] || return 1
-  "${prefix}/bin/node" --version 2>/dev/null | tr -d 'v' | grep -qx "${version}"
+  local prefix="$1"
+  [[ -L "$prefix" ]] || return 1
+  [[ "$(readlink "$prefix")" == "$(brew --prefix node)" ]] || return 1
+  "${prefix}/bin/node" --version >/dev/null 2>&1
+}
+
+node_ensure_brew_formula() {
+  brew list --formula node >/dev/null 2>&1 && return 0
+  log "node: installing the brew formula"
+  brew install node || die "brew install node failed"
 }
 
 install_node_runtime() {
   local version_file="${1:-node/.node-version}"
-  require_cmd node-build
+  require_cmd brew
 
   local version prefix
   version="$(read_version_file "$version_file")"
   prefix="$(node_prefix_for "$version")"
 
-  if node_is_installed "$version" "$prefix"; then
+  node_ensure_brew_formula
+
+  if node_is_installed "$prefix"; then
     log "node: already installed: ${version} (${prefix})"
     return 0
   fi
 
-  log "node: installing ${version} (prefix: ${prefix})"
-  node-build "$version" "$prefix"
+  if [[ -e "$prefix" || -L "$prefix" ]]; then
+    die "node: ${prefix} exists and is not a link to brew's node; remove it first"
+  fi
+
+  log "node: linking brew's node as ${version} (prefix: ${prefix})"
+  mkdir -p "$(dirname "$prefix")"
+  ln -s "$(brew --prefix node)" "$prefix"
 
   log "node: installed: ${version} (${prefix})"
 }

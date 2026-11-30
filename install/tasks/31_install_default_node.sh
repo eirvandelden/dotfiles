@@ -14,7 +14,7 @@
 #
 # Notes:
 # - This task (re-)loads `packages.conf` via `00_common.sh` to keep tasks consistent.
-# - Requires `node-build` to be available on PATH (typically installed via the Brew step).
+# - Requires `brew`. Links the Homebrew `node` formula into `~/.nodes/node-<version>`; it never builds with `node-build`.
 # - This task does not install global npm packages. Use the dedicated npm task for that.
 
 set -euo pipefail
