@@ -8,11 +8,6 @@ BOX_ICON="📦"
 QUESTION_ICON="❓"
 PROMPT_CHAR="🐿"
 
-# The prompt character. A function so the prompt string reads it through a call.
-prompt_char() {
-  echo "$PROMPT_CHAR"
-}
-
 # Git info
 git_info() {
   local branch out
@@ -79,6 +74,6 @@ precmd() {
   fi
 
   # 🔥 ALWAYS (re)set the prompt **after** everything else
-  PROMPT=$'\n%F{green}%1~%f %F{yellow}$(git_info)%f %F{red}$(ruby_info)%f %F{242}$(node_info)%f $(battery_info) ${TIMER[last]}\n$(prompt_char) '
+  PROMPT=$'\n%F{green}%1~%f %F{yellow}$(git_info)%f %F{red}$(ruby_info)%f %F{242}$(node_info)%f $(battery_info) ${TIMER[last]}\n'"${PROMPT_CHAR} "
   PS1="$PROMPT"
 }
