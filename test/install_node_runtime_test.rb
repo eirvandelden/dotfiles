@@ -128,6 +128,18 @@ class InstallNodeRuntimeTest < Minitest::Test
     refute_includes(calls, "brew install")
   end
 
+  def test_names_reinstall_for_a_link_to_brews_node_that_does_not_run
+    write_script(File.join(@keg, "bin/node"), "exit 134")
+    File.symlink(@keg, prefix)
+
+    status, _out, err = run_install
+
+    refute_predicate(status, :success?)
+    assert_includes(err, "brew reinstall node")
+    refute_includes(calls, "brew install")
+    refute_includes(calls, "brew reinstall")
+  end
+
   def test_refuses_a_version_brew_does_not_provide
     File.write(File.join(@home, ".node-version"), "24\n")
     other = File.join(@home, ".nodes/node-24")
