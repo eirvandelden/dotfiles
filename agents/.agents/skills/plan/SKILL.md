@@ -20,6 +20,7 @@ Every change gets one. A one-line plan for a one-line fix is still a plan — wr
 
 ### Choosing a backend
 
+- No argument, `HC_TERMINAL_ID` set, `HERDR_ENV` not `1`, and this session in the main checkout (`git rev-parse --git-dir` equals `--git-common-dir`): the pane hand-off, below. This mirrors the `hand-off-plan` dispatcher, where `HERDR_ENV=1` wins. Say in one line which backend you chose and why.
 - No argument: work in this session. The interview and the draft run in plan mode.
 - `pane`, or from a coordinator that must stay free: pane backend, below.
 - `here`, or `HERDR_ENV`, `HC_TERMINAL_ID` and `REX_SESSION` unset: work in this session. Outside herdr, herdr-app and Rex this is the only option — say so in one line before starting, so the pane behaviour isn't silently missed.
@@ -31,6 +32,8 @@ Every change gets one. A one-line plan for a one-line fix is still a plan — wr
 ```
 
 Run it from anywhere inside the repository. The script creates `.worktrees/<slug>` if it does not exist yet, opens a pane below the caller as a new row, and starts a fresh Opus agent there in plan mode (`--permission-mode plan`), rooted in that worktree, told to invoke this skill's `here` backend for `docs/changes/<slug>` — there is no `plan.md` yet, so its interview is what creates it. Tell the user which worker took the plan stage and where its report will land, then carry on: the interview that follows is that pane's own.
+
+In herdr-app the pane hand-off carries a brainstorm file, so the worker does not re-ask what the brainstorm settled (herdr-app only: the herdr TUI and Rex scripts reject `--brainstorm`). The coordinator is not in plan mode for this hand-off. It writes the file first, with the sections `Decisions`, `Rejected`, `Constraints` and `Open questions`. Create one file per hand-off: `mktemp "$(git rev-parse --path-format=absolute --git-common-dir)/herdr-app/<slug>-brainstorm-XXXXXX"`, then rename it to end in `.md`. Then run `~/.agents/bin/hand-off-plan plan <slug> --brainstorm <file>`. Without a brainstorm the worker interviews in full, and the script is run without the option. The worker pane takes focus once its agent is up, so the Files and Changes panels show the worktree.
 
 `<slug>` must equal the branch name — the naming rule forbids a prefixed branch, and the script only reuses an existing `.worktrees/<slug>` when it is already checked out on that branch, refusing otherwise.
 
