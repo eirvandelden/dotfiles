@@ -50,7 +50,7 @@ In herdr-app, Etienne starts a chat in the main checkout and brainstorms there. 
 - `--brainstorm` with a missing or empty file, or with `implement`, exits 1 before any worktree exists.
 - `plan` started in herdr-app (`HC_TERMINAL_ID` set, `HERDR_ENV` not `1`) on the main checkout, with no argument, uses the pane hand-off.
 - Each hand-off writes its own brainstorm file, so two hand-offs for one slug never overwrite each other.
-- In the live window, after an interactive plan hand-off, Files and Changes show the worktree on the personal core and on the work core.
+- In the live window on the personal core, the focus request moves focus to the new pane, so Files and Changes follow it. Reading the panels on both cores is left to Etienne.
 
 ## Flagged concerns
 
@@ -63,6 +63,7 @@ In herdr-app, Etienne starts a chat in the main checkout and brainstorms there. 
 - Hand off by default in herdr-app — "needs no new habit from Etienne".
 - Autonomous delivery with a Codex review of the diff — Etienne chose both.
 - Design A: focus after the agent is up, a refused focus only warns — failure never leaves a stray focus.
+- The live check proves the focus move only; Etienne reads the panels and the work core himself — opening the panels from a script takes over the window Etienne is working in, and the second review round asked for the proof or an amended line.
 - Panels follow focus, no mod fork — keeps herdr updates working; the fork stays an option if the panels still annoy Etienne.
 
 ## Open questions
@@ -209,7 +210,7 @@ With `focus: false` the window calls match today's exactly. With `focus: true` t
 - `--brainstorm` names the file in the prompt → `test/herdr_app_worker_scripts_test.rb` `test_brainstorm_file_is_named_in_the_prompt`
 - A missing or empty brainstorm file, or `--brainstorm` with `implement`, exits 1 before a worktree exists → `test/herdr_app_worker_scripts_test.rb` `test_brainstorm_errors_create_no_worktree`
 - Pane hand-off is the default in herdr-app on the main checkout, with the dispatcher's precedence and a unique brainstorm file per hand-off → `test/artifact_chain_skills_test.rb` `test_plan_skill_defaults_to_the_pane_hand_off_in_herdr_app`
-- Files and Changes show the worktree after an interactive hand-off, on both cores → check: in herdr-app run `hand-off-plan plan <slug>` on the personal core, then on the work core, and read the Files and Changes panel titles and rows with `herdr-app shot`
+- The worker pane holds focus after a focus request, so the panels follow it → check: in herdr-app on the personal core, run `herdr-app-pane open <worktree> --new-row --focus` with a short-lived agent and read `focused_pane` from `herdr-app status`; reading the panels and the work core is left to Etienne (see Decisions)
 - Invariant: `focus: false` makes the same window calls as today, enforced by the single `if focus` branch → `test/herdr_app_panes_test.rb` `test_open_without_focus_makes_the_same_window_calls` (asserts the full call sequence, not only focus actions)
 - Invariant: focus with a non-stage placement is rejected before any call, enforced in `open` and the CLI → `test/herdr_app_panes_test.rb` `test_open_with_focus_refuses_a_non_stage_placement`
 
