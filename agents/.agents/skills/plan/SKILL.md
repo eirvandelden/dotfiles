@@ -22,10 +22,10 @@ Every change gets one. A one-line plan for a one-line fix is still a plan — wr
 
 - No argument, `HC_TERMINAL_ID` set, `HERDR_ENV` not `1`, and this session in the main checkout (`git rev-parse --path-format=absolute --git-dir` equals `git rev-parse --path-format=absolute --git-common-dir`; both absolute, because from a subdirectory the plain forms differ in shape): the pane hand-off, below. This mirrors the `hand-off-plan` dispatcher, where `HERDR_ENV=1` wins. Say in one line which backend you chose and why.
 - No argument: work in this session. The interview and the draft run in plan mode.
-- `pane`, or from a coordinator that must stay free: pane backend, below.
+- `pane`, or from a coordinator that must stay free: pane hand-off, below.
 - `here`, or `HERDR_ENV`, `HC_TERMINAL_ID` and `REX_SESSION` unset: work in this session. Outside herdr, herdr-app and Rex this is the only option — say so in one line before starting, so the pane behaviour isn't silently missed.
 
-### Pane backend
+### Pane hand-off
 
 ```bash
 ~/.agents/bin/hand-off-plan plan <slug>
@@ -50,7 +50,7 @@ Claude runs this in plan mode: this is where the repository gets read and the ap
 - Derive the branch/folder name the same way `worktree-first` does: with an issue, `<issue-number>-<issue-title-in-kebab-case>`, the name GitHub's "Create a branch" button would generate; without one, the kebab-case slug. No prefix either way.
 - Check where this session already is:
   - Inside a linked worktree whose branch already matches that name: write here.
-  - Anywhere else (the main checkout, or a worktree on a different branch): invoke `worktree-first` in its no-pane mode (`--no-pane`) with the derived name before writing anything. It creates `.worktrees/<name>` off `origin/main`, opens no pane, and this skill continues inside it. The pane backend is the only plan path that opens a pane.
+  - Anywhere else (the main checkout, or a worktree on a different branch): invoke `worktree-first` in its no-pane mode (`--no-pane`) with the derived name before writing anything. It creates `.worktrees/<name>` off `origin/main`, opens no pane, and this skill continues inside it. The pane hand-off is the only plan path that opens a pane.
 - Never create the branch or the folder from the main checkout.
 
 #### 2. Interview

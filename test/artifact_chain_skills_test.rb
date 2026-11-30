@@ -95,8 +95,8 @@ class ArtifactChainSkillsTest < Minitest::Test
   end
 
   def test_plan_skill_defaults_to_the_pane_hand_off_in_herdr_app
-    backend = section(skill("plan"), "### Choosing a backend", "### Pane backend")
-    pane = section(skill("plan"), "### Pane backend", "### `here` backend")
+    backend = section(skill("plan"), "### Choosing a backend", "### Pane hand-off")
+    pane = section(skill("plan"), "### Pane hand-off", "### `here` backend")
 
     assert_match(/no argument[^\n]*HC_TERMINAL_ID[^\n]*HERDR_ENV[^\n]*main checkout[^\n]*pane hand-off/i, backend)
     assert_match(/git-common-dir/, backend)
