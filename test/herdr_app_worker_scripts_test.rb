@@ -163,9 +163,13 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   end
 
   def test_auto_plan_and_implement_do_not_pass_focus
-    hand_off("plan", SLUG, "--auto")
-    hand_off("implement", SLUG)
+    [ [ "plan", SLUG, "--auto" ], [ "implement", SLUG ] ].each do |*arguments|
+      _, stderr, status = hand_off(*arguments.first)
 
+      assert(status.success?, stderr)
+    end
+
+    assert_equal(2, herdr_app_splits.size)
     assert_equal("p11", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
     refute_includes(herdr_app_actions("pane.focus"), { "pane" => "p61" })
     refute_includes(herdr_app_actions("pane.focus"), { "pane" => "p62" })
