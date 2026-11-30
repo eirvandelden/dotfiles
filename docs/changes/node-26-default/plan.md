@@ -80,7 +80,7 @@ Bash, not Ruby: no RBS. Functions in `install/utils.sh`:
 - `node_prefix_for <version>`: unchanged, prints `~/.nodes/node-<version>`.
 - `node_is_installed <prefix>`: true only when `<prefix>` is a symlink that resolves to `$(brew --prefix node)` and `<prefix>/bin/node` runs.
 - `install_node_runtime [version_file]`: requires `brew`; runs `brew install node` when the formula is missing (only after the link and conflict checks), and dies if that fails; then links the brew prefix to the node prefix; never calls `node-build`.
-- Link handling: a missing path gets a new link. A correct link is left alone once its major matches brew's Node; a correct link for another major dies. A link to brew's own prefix whose formula is gone dies with a message that says to run `brew install node`. A real directory, a link to anywhere else and a dangling link each make the task die with a message naming the path; it never overwrites, and never links inside a directory or keg.
+- Link handling: a missing path gets a new link. A correct link is left alone once its major matches brew's Node; a correct link for another major dies. A link to brew's own prefix that does not run dies with a message that says to run `brew install node` when the formula is missing, or `brew reinstall node` when it is installed. A real directory, a link to anywhere else and a dangling link each make the task die with a message naming the path; it never overwrites, and never links inside a directory or keg.
 
 Not checked: bash project, Steep does not apply.
 
@@ -144,7 +144,7 @@ chnode matches `26` as a substring of each `~/.nodes` name; the last match wins 
 
 Per changed file, the unit tests expected, named as behaviour:
 
-- `install/utils.sh`: `install_node_runtime links brew node when missing`, `leaves a correct link alone`, `never calls node-build`, `dies when brew is missing`, `installs the formula before linking`, `stops when brew install fails`, `refuses a real directory, a link elsewhere and a dangling link`, `a conflict does not install the formula`, `refuses a link to brew node for another major`, `names the missing formula for a link to brew's prefix`.
+- `install/utils.sh`: `install_node_runtime links brew node when missing`, `leaves a correct link alone`, `never calls node-build`, `dies when brew is missing`, `installs the formula before linking`, `stops when brew install fails`, `refuses a real directory, a link elsewhere and a dangling link`, `a conflict does not install the formula`, `refuses a link to brew node for another major`, `names the missing formula for a link to brew's prefix`, `names reinstall for a link to brew's node that does not run`.
 
 Test setup: temporary `HOME`; a fake `brew` script on `PATH` that prints a fake prefix holding a stub `bin/node`; a `node-build` stub that fails the test when called.
 
