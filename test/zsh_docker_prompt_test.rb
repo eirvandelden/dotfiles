@@ -3,6 +3,7 @@ require "minitest/autorun"
 require "fileutils"
 require "open3"
 require "tmpdir"
+require_relative "isolated_git"
 
 # Pins the behaviour of zsh/.config/zsh/functions/docker.zsh and zsh/.config/zsh/prompt.zsh.
 class ZshDockerPromptTest < Minitest::Test
