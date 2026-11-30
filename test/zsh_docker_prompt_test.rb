@@ -61,7 +61,7 @@ class ZshDockerPromptTest < Minitest::Test
     path = File.join(@tmpdir, "bin/docker")
     File.write(path, <<~SH)
       #!/bin/sh
-      if [ "$1" = ps ]; then printf '%b'#{ps_output.inspect}; exit 0; fi
+      if [ "$1" = ps ]; then printf '%b' #{ps_output.inspect}; exit 0; fi
       echo "$*" >> #{@log}
     SH
     File.chmod(0o755, path)
