@@ -320,9 +320,7 @@ module HerdrAppPane
       return if placement == :worktree && shown?(panes, cwd)
 
       opened = split(anchors(panes, row, placement), direction(placement), rooted(cwd, command), cwd)
-      settle(opened, row && record(row)) if STAGES.include?(placement)
-      focus_pane(opened.fetch("pane")) if focus
-      opened.fetch("terminal")
+      finish_open(opened, row, placement) { |pane| focus_pane(pane) if focus }
     end
 
     #: (Hash[String, untyped] space, String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
@@ -330,9 +328,7 @@ module HerdrAppPane
       return if placement == :worktree
 
       opened = split(space_anchors(space, row), direction(placement), rooted(cwd, command), cwd)
-      settle(opened, row && record(row)) if STAGES.include?(placement)
-      show_and_focus(space, opened.fetch("pane")) if focus
-      opened.fetch("terminal")
+      finish_open(opened, row, placement) { |pane| show_and_focus(space, pane) if focus }
     end
 
     # The first terminal of a space the window just made is the pane that was asked for.
@@ -340,8 +336,14 @@ module HerdrAppPane
     def open_made(space, row, placement, focus)
       first = space.fetch("terminals").first
       opened = { "pane" => first.fetch("pane"), "terminal" => first.fetch("terminal") }
+      finish_open(opened, row, placement) { |pane| show_and_focus(space, pane) if focus }
+    end
+
+    # Settles a stage pane, hands the pane to the block for focus, then answers the terminal.
+    #: (Hash[String, String] opened, String? row, Symbol placement) { (String) -> void } -> String
+    def finish_open(opened, row, placement)
       settle(opened, row && record(row)) if STAGES.include?(placement)
-      show_and_focus(space, opened.fetch("pane")) if focus
+      yield opened.fetch("pane")
       opened.fetch("terminal")
     end
 
@@ -354,9 +356,7 @@ module HerdrAppPane
     #: (Hash[String, untyped] space, String? row) -> Array[String]
     def space_anchors(space, row)
       rows = space.fetch("terminals")
-      listed = rows.to_h { |entry| [ entry["terminal"], entry["pane"] ] }
-      row_end = row && record(row).terminals.reverse.filter_map { |terminal| listed[terminal] }.first
-      [ row_end, rows.first&.fetch("pane") ].compact.uniq
+      [ row_end(rows, row), rows.first&.fetch("pane") ].compact.uniq
     end
 
     #: (Hash[String, untyped] space, String pane) -> void
@@ -401,9 +401,16 @@ module HerdrAppPane
       coordinator = pane_of(panes, @coordinator)
       return [ coordinator ] unless row && %i[column unlisted].include?(placement)
 
-      listed = panes.to_h { |entry| [ entry["terminal"], entry["pane"] ] }
-      row_end = record(row).terminals.reverse.filter_map { |terminal| listed[terminal] }.first
-      [ row_end, coordinator ].compact.uniq
+      [ row_end(panes, row), coordinator ].compact.uniq
+    end
+
+    # The pane of the row's last recorded terminal that is still listed, else nil.
+    #: (Array[Hash[String, untyped]] entries, String? row) -> String?
+    def row_end(entries, row)
+      return unless row
+
+      listed = entries.to_h { |entry| [ entry["terminal"], entry["pane"] ] }
+      record(row).terminals.reverse.filter_map { |terminal| listed[terminal] }.first
     end
 
     #: (Symbol placement) -> String
