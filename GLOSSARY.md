@@ -3,10 +3,12 @@
 - **Agent list** — a herdr-app popup that lists the running agents of one status and shows the one picked: `; d` opens the done list (`agents-done`), `; b` the blocked list (`agents-blocked`).
 - **Agent record** — `<state>/herdr-app/agents/<core>/<terminal>.json`: the agent session that last started in one terminal of one core, with its kind, session id, folder, transcript path, permission flags, `recorded_at` and `resumed_at`. Avoid: pane record, session file.
 - **Bare shell** — a live terminal with no agent status, whose foreground process is its own login shell (`foreground.pid == pid`, `argv[0]` a shell). Its folder does not matter: the resume line changes folder.
+- **App space** — the space whose first terminal was spawned in an app's main checkout; the coordinator runs there.
 - **Base** — the merge-base of `HEAD` and the base branch, as a commit; `HEAD` when no base branch exists. The viewer diffs against it.
 - **Binstub** — the RubyGems Ruby script `lefthook` on `PATH`, which boots Ruby and then starts the native lefthook. Avoid: shim.
 - **Brainstorm file** — the Markdown file a coordinator writes, one per hand-off, at `<git-common-dir>/herdr-app/<slug>-brainstorm-<random>.md`, with `Decisions`, `Rejected`, `Constraints` and `Open questions`. `hand-off-plan.sh plan --brainstorm <file>` names it in the plan worker's prompt. Avoid: brief.
 - **Chained test** — one test that runs the steps of several former tests in one repository and keeps every former assertion.
+- **Change space** — the one space on the own machine whose first terminal was spawned in a change's worktree; herdr-app nests it under the app space. Avoid: worktree space.
 - **Change artefact** — `plan.md` or `review.md` in a change folder. Avoid: change document. The old spelling "artifacts" stays only inside the existing removal subject `Remove change artifacts for <slug>`, which `restore` matches.
 - **Change folder** — `docs/changes/<slug>/`, as `plan/scripts/change-folder` prints it.
 - **Change scope** — `personal` or `work`, as `agents/.agents/skills/finish/scripts/change-scope` prints it from the origin URL. It is not the glossary's **Scope**, which names the secrets `unlock` loads. Never write bare "scope" for this concept. Avoid: work scope, repo scope.
@@ -57,7 +59,7 @@
 - **Resume line** — the shell-quoted command that restore types into a bare shell: `cd <cwd> && claude --resume <id> [flags]` or `cd <cwd> && codex resume <id> [flags]`.
 - **Reviewed commit** — the short SHA in the last `## Round <n> — <time> — <sha>` heading of `review.md`. The heading may end in `(claude)` or `(codex)`.
 - **Root** — the git toplevel of the focused pane's directory, where the viewer looks for changed files.
-- **Row** — the stage panes of one change, side by side; the slug names it.
+- **Row** — the stage panes of one change, side by side in its change space, or beside the coordinator when no change space can be made; the slug names it.
 - **Row record** — `<git-common-dir>/<tool>/stage-panes-<slug>`: the stage panes of one row, one per line, in the order they opened. herdr-app lines are hc terminal addresses.
 - **Run root** — the one `dotfiles-test*` directory the Runner makes per run, the `TMPDIR` of every test file, removed at the end of the run.
 - **Runner** — `bin/test`, from PR #229, which runs test files in parallel and fails when one fails.
