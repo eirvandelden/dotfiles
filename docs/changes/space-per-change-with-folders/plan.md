@@ -265,6 +265,11 @@ S is the number of spaces on the own machine, P the polls before the new space i
 - The change-space path applies only with a row or `--worktree`; without a row `open` keeps today's placement, so a review on `main` still opens right of the coordinator.
 - `close-at` exits 1 when the change space does not close, and the sweep keeps that worktree (it checks `worktree-pane close`'s exit status, which it ignores today). This follows herdr's own worktree action, which refuses `git worktree remove` while the space's terminals still run.
 - The install task fails with `herdr-app check`'s error when the linked mod does not load; it skips the check with one line when herdr-app is not installed.
+- Implementation, 2026-12-01: `Window#close_space` raises Refusal when `space.close` is refused, so the reason reaches the CLI line; it answers false only when the terminals outlive the wait.
+- Implementation: a `--worktree` space takes the worktree folder's name, so `worktree-create spike` makes a space named `spike`.
+- Implementation: the waits are `HERDR_APP_SPACE_TIMEOUT` (space.new listing, default 10 s) and `HERDR_APP_SPACE_CLOSE_TIMEOUT` (default 10 s); tests set short values.
+- Implementation: in a change space every placement anchors right of the row's last live pane, else the space's first pane; only the direction differs (`new_row` splits down).
+- Implementation: the test `close_idle closes nothing when the own space is ambiguous` is gone. `close_idle` now reads `own_terminals`, which needs no own-space label, so the case cannot arise.
 
 ## Integration points
 

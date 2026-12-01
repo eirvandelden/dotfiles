@@ -1,6 +1,6 @@
 # herdr-app look: Solunized themes and the right sidebar
 
-The `right` layout puts the sidebar on the right, with the stock `spaces` and `agents` lists. Panes are cards on a frame, as in the herdr TUI. The accent is blue.
+The `right` layout puts the sidebar on the right, with the `space-folders` and `agents` lists. Panes are cards on a frame, as in the herdr TUI. The accent is blue.
 
 ## The themes
 
