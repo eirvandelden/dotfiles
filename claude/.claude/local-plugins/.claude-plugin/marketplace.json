@@ -1,0 +1,12 @@
+{
+  "name": "local-plugins",
+  "description": "Personal local Claude Code plugins, managed in dotfiles",
+  "owner": { "name": "Etienne van Delden" },
+  "plugins": [
+    {
+      "name": "solargraph-lsp",
+      "source": "./plugins/solargraph-lsp",
+      "description": "Solargraph language server for Ruby, so DragonRuby projects get dragonruby-yard-doc types"
+    }
+  ]
+}

@@ -196,11 +196,18 @@
     "caveman@caveman": false,
     "agile@agile": false,
     "superpowers-ruby@superpowers-ruby": false,
-    "ruby-lsp@claude-plugins-official": true,
+    "ruby-lsp@claude-plugins-official": false,
+    "solargraph-lsp@local-plugins": true,
     "lua-lsp@claude-plugins-official": true,
     "aikido@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
+    "local-plugins": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/etienne.vandelden/.claude/local-plugins"
+      }
+    },
     "caveman": {
       "source": {
         "source": "github",

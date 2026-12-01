@@ -1,0 +1,18 @@
+{
+  "name": "solargraph-lsp",
+  "version": "1.0.0",
+  "author": { "name": "Etienne van Delden" },
+  "description": "Solargraph language server for Ruby, so DragonRuby projects get dragonruby-yard-doc types",
+  "lspServers": {
+    "solargraph": {
+      "command": "solargraph",
+      "args": ["stdio"],
+      "extensionToLanguage": {
+        ".rb": "ruby",
+        ".rake": "ruby",
+        ".gemspec": "ruby",
+        ".ru": "ruby"
+      }
+    }
+  }
+}
