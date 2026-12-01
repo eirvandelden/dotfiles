@@ -14,13 +14,16 @@ require_relative "isolated_git"
 module PanesTestSupport
   include HerdrAppHarness::Fixtures
 
-  READY_VARIABLES = %w[HERDR_APP_READY_POLL HERDR_APP_READY_TIMEOUT SHELL].freeze
+  READY_VARIABLES = %w[HERDR_APP_READY_POLL HERDR_APP_READY_TIMEOUT HERDR_APP_SPACE_TIMEOUT HERDR_APP_SPACE_CLOSE_TIMEOUT
+                       SHELL].freeze
   ROW = "some-change".freeze
 
   def setup
     @saved_env = ENV.to_h.slice(*READY_VARIABLES)
     ENV["HERDR_APP_READY_POLL"] = "0"
     ENV["HERDR_APP_READY_TIMEOUT"] = "1"
+    ENV["HERDR_APP_SPACE_TIMEOUT"] = "0.2"
+    ENV["HERDR_APP_SPACE_CLOSE_TIMEOUT"] = "0.2"
     @common_dir = Dir.mktmpdir("common-dir")
     @main = Dir.mktmpdir("main-checkout")
     @cwd = Dir.mktmpdir("worktree")
@@ -92,6 +95,20 @@ module PanesTestSupport
     @world["spaces"].last.merge!("id" => "sp0", "machine" => nil)
   end
 
+  # A change space sp7 on this computer: one tab, an agent in each of the given [terminal, pane, status] triples,
+  # all spawned in folder (default: the worktree @cwd).
+  def add_change_space(*triples, folder: @cwd, id: "sp7")
+    rows = triples.map { |address, pane, status| agent_row(address, pane, status || "idle") }
+    @world["spaces"] << space(id, tab("tb#{id}", *rows), name: ROW)
+    triples.each do |address, _pane, status|
+      @world["terminals"][address] = [ terminal(address, cwd: folder, status: agent(status || "idle"), space: id, tab: "tb#{id}") ]
+    end
+  end
+
+  def selected_space
+    @world["selected_space"]
+  end
+
   def record_path(row = ROW)
     File.join(@common_dir, "herdr-app", "stage-panes-#{row}")
   end
@@ -120,12 +137,9 @@ class HerdrAppPanesOpenTest < Minitest::Test
   def test_open_never_anchors_on_a_terminal_of_another_space
     work = space("sp0", tab("tb0", agent_row("t10", "p90"), terminal_row("t11", "p91")), name: "api", machine: "work")
     @world["spaces"].unshift(work)
-    write_record("t11")
-
-    panes.open(@cwd, command: [ "claude" ], row: ROW)
     panes.open(@cwd, command: [ "claude" ], placement: :new_row)
 
-    assert_equal(%w[p11 p10], splits.map { |request| request["pane"] })
+    assert_equal(%w[p10], splits.map { |request| request["pane"] })
   end
 
   def test_open_refuses_an_hc_address_listed_twice_on_the_own_machine
@@ -145,38 +159,112 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_equal(%w[p10], splits.map { |request| request["pane"] })
   end
 
-  def test_open_falls_back_to_the_coordinator_when_the_row_end_is_gone_or_refuses
+  def test_open_falls_back_to_the_first_pane_of_the_change_space_when_the_row_end_is_gone_or_refuses
+    add_change_space(%w[t30 p30], %w[t31 p31])
     write_record("t29")
     panes.open(@cwd, command: [ "claude" ], row: ROW)
-    assert_equal([ %w[p10 right] ], splits.map { |request| request.values_at("pane", "direction") })
+    assert_equal([ %w[p30 right] ], splits.map { |request| request.values_at("pane", "direction") })
 
-    @world = default_world(cwd: @main)
-    add_agent("t21", "p21", "idle")
-    @world["refuse_split"] = { "p21" => "pane p21 is zoomed" }
-    write_record("t21")
+    @world["refuse_split"] = { "p31" => "pane p31 is zoomed" }
+    write_record("t31")
     calls.clear
 
     opened = panes.open(@cwd, command: [ "claude" ], row: ROW)
 
-    assert_equal(%w[p10 right], splits.last.values_at("pane", "direction"))
-    assert_equal("t61", opened)
+    assert_equal(%w[p31 p30], @world["split_anchors"].last(2))
+    assert_equal("t62", opened)
   end
 
-  def test_open_places_a_column_right_of_the_rows_last_live_pane
-    add_agent("t20", "p20", "idle")
-    add_agent("t21", "p21", "working")
-    write_record("t20", "t21", "t22")
+  def test_a_stage_splits_into_the_change_space_right_of_the_row
+    add_change_space(%w[t30 p30], %w[t31 p31 working], %w[t32 p32 working])
+    write_record("t31", "t32", "t33")
 
-    panes.open(@cwd, command: [ "claude" ], row: ROW)
+    opened = panes.open(@cwd, command: [ "claude" ], row: ROW)
 
-    assert_equal([ %w[p21 right] ], splits.map { |request| request.values_at("pane", "direction") })
+    assert_equal("t61", opened)
+    assert_equal([ %w[p32 right] ], splits.map { |request| request.values_at("pane", "direction") })
+    assert_empty(actions("space.new"))
+    assert_equal(%w[p10 p11], @world["spaces"].first["tabs"].flat_map { |tab| tab["terminals"] }.map { |row| row["pane"] })
+    assert_equal("p11", @world[HerdrAppHarness::FOCUS_KEY])
+    assert_equal("sp1", selected_space)
+    assert_equal(%w[t31 t32 t33 t61], record)
+  end
+
+  def test_a_stage_makes_the_change_space_again_when_it_is_gone
+    opened = panes.open(@cwd, command: [ "claude" ], row: ROW)
+
+    assert_equal("t61", opened)
+    request = actions("space.new").fetch(0)
+    assert_equal([ ROW, @cwd, false ], request.values_at("name", "folder", "focus"))
+    assert_equal("claude", request["argv"].last)
+    assert_empty(splits)
+    assert_equal(%w[t61], @world["spaces"].last["tabs"].flat_map { |tab| tab["terminals"] }.map { |row| row["terminal"] })
+    assert_equal("sp1", selected_space)
+    assert_equal("p11", @world[HerdrAppHarness::FOCUS_KEY])
+  end
+
+  def test_a_refused_space_new_falls_back_to_the_row_beside_the_coordinator
+    @world["refuse_space_new"] = "space.new is not available"
+
+    opened = nil
+    _, stderr = capture_io { opened = panes.open(@cwd, command: [ "claude" ], row: ROW) }
+
+    assert_equal("t61", opened)
+    assert_match(/#{Regexp.escape(@cwd)}/, stderr)
+    assert_equal([ %w[p10 right] ], splits.map { |request| request.values_at("pane", "direction") })
+    assert_equal(%w[t61], record)
+  end
+
+  def test_an_unlisted_change_space_falls_back_and_names_the_worktree
+    @world["space_new_unlisted"] = true
+
+    opened = nil
+    _, stderr = capture_io { opened = panes.open(@cwd, command: [ "claude" ], row: ROW) }
+
+    assert_equal("t61", opened)
+    assert_match(/#{Regexp.escape(@cwd)}/, stderr)
+    assert_equal([ %w[p10 right] ], splits.map { |request| request.values_at("pane", "direction") })
+  end
+
+  def test_a_new_change_space_records_its_first_terminal_before_the_agent_wait
+    @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
+    seen = []
+    recorded = -> { File.exist?(record_path) ? record : [] }
+    watching = Class.new(HerdrAppPane::Window) do
+      define_method(:await_agent) do |address, seconds|
+        seen << recorded.call
+        super(address, seconds)
+      end
+    end
+    line = HerdrAppHarness::FakeCommandLine.new(@world, calls)
+    subject = HerdrAppPane::Panes.new(own: "t10", coordinator: nil, common_dir: @common_dir, window: watching.new(line))
+
+    assert_raises(HerdrAppPane::Refusal) { subject.open(@cwd, command: [ "claude" ], row: ROW) }
+
+    assert_equal([ %w[t61] ], seen)
+  end
+
+  def test_open_without_a_row_splits_beside_the_coordinator_and_makes_no_space
+    opened = panes.open(@cwd, command: [ "claude" ])
+
+    assert_equal("t61", opened)
+    assert_equal([ %w[p10 right] ], splits.map { |request| request.values_at("pane", "direction") })
+    assert_empty(actions("space.new"))
+  end
+
+  def test_a_new_change_space_is_shown_and_focused_on_request
+    panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row, focus: true)
+
+    assert_equal([ { "id" => "sp61" } ], actions("space.select"))
+    assert_equal([ { "pane" => "p61" } ], actions("pane.focus"))
+    assert_equal("sp61", selected_space)
+    assert_equal("p61", @world[HerdrAppHarness::FOCUS_KEY])
   end
 
   def test_open_new_row_splits_down_from_the_coordinator
     add_agent("t21", "p21", "idle")
-    write_record("t21")
 
-    panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row)
+    panes.open(@cwd, command: [ "claude" ], placement: :new_row)
 
     assert_equal([ %w[p10 down] ], splits.map { |request| request.values_at("pane", "direction") })
   end
@@ -203,7 +291,7 @@ class HerdrAppPanesOpenTest < Minitest::Test
     refute_path_exists(marker)
   end
 
-  def test_worktree_open_runs_a_login_shell
+  def test_worktree_open_makes_a_change_space_with_a_login_shell
     shell_log = File.join(@main, "shell.log")
     ENV["SHELL"] = shell_stub(shell_log)
     @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
@@ -211,19 +299,22 @@ class HerdrAppPanesOpenTest < Minitest::Test
     opened = panes.open(@cwd, placement: :worktree)
 
     assert_equal("t61", opened)
-    assert_equal(1, splits.size, splits.inspect)
-    request = splits.first
-    assert_equal(%w[p10 down], request.values_at("pane", "direction"))
-    _, status = Open3.capture2e({ "SHELL" => ENV.fetch("SHELL") }, *request["argv"])
+    assert_empty(splits)
+    request = actions("space.new").fetch(0)
+    assert_equal([ @cwd, false ], request.values_at("folder", "focus"))
+    _, status = Open3.capture2({ "SHELL" => ENV.fetch("SHELL") }, *request["argv"])
     assert(status.success?)
     assert_equal([ "-l", File.realpath(@cwd) ], File.readlines(shell_log, chomp: true))
+    assert_empty(actions("pane.close"))
+    assert_equal("sp1", selected_space)
   end
 
-  def test_open_worktree_answers_nil_when_a_pane_already_shows_cwd
-    add_shell("t12", "p12", cwd: @main, foreground_cwd: @cwd)
+  def test_worktree_open_does_nothing_when_the_space_exists
+    add_change_space(%w[t30 p30])
 
     assert_nil(panes.open(@cwd, placement: :worktree))
     assert_empty(splits)
+    assert_empty(actions("space.new"))
   end
 
   def test_open_appends_started_column_and_new_row_panes_to_the_row_record
@@ -240,7 +331,8 @@ class HerdrAppPanesOpenTest < Minitest::Test
     panes.open(@main, command: %w[gh dash], row: ROW, placement: :unlisted)
     panes.open(@cwd, row: ROW, placement: :worktree)
 
-    assert_equal(2, splits.size)
+    assert_equal(1, splits.size)
+    assert_equal(1, actions("space.new").size)
     assert_equal(%w[t11], record)
   end
 
@@ -277,7 +369,7 @@ class HerdrAppPanesOpenTest < Minitest::Test
   end
 
   def test_open_with_focus_focuses_the_new_pane_once_its_agent_is_up
-    panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row, focus: true)
+    panes.open(@cwd, command: [ "claude" ], placement: :new_row, focus: true)
 
     assert_equal([ { "pane" => "p10" }, { "pane" => "p11" }, { "pane" => "p61" } ], actions("pane.focus"))
     assert_equal("p61", @world[HerdrAppHarness::FOCUS_KEY])
@@ -308,12 +400,12 @@ class HerdrAppPanesOpenTest < Minitest::Test
   def test_open_spawns_the_terminal_in_the_folder_so_the_panels_follow_it
     opened = panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row)
 
-    assert_equal([ @cwd ], actions("terminal.open").map { |request| request["folder"] })
+    assert_equal([ @cwd ], actions("space.new").map { |request| request["folder"] })
     assert_equal(@cwd, @world.fetch("terminals").fetch(opened).first["cwd"])
   end
 
   def test_open_without_focus_makes_the_same_window_calls
-    panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row)
+    panes.open(@cwd, command: [ "claude" ], placement: :new_row)
 
     assert_equal([ "hc get t10", "herdr-app ls", "herdr-app status", "herdr-app status", "herdr-app do pane.focus",
                    "herdr-app do terminal.open", "herdr-app status", "herdr-app do pane.focus", "hc get t61" ], calls.map { |call| call.first(3).join(" ") })
@@ -385,16 +477,17 @@ class HerdrAppPanesCloseIdleTest < Minitest::Test
     assert_empty(closed_panes)
   end
 
-  def test_close_idle_closes_nothing_when_the_own_space_is_ambiguous
-    list_hc_address_twice_on_the_own_machine
-    write_record("t20")
-    closed = nil
+  def test_close_idle_closes_idle_stage_panes_in_the_change_space
+    add_change_space(%w[t30 p30], %w[t31 p31 idle], %w[t32 p32 done], %w[t33 p33 working], %w[t34 p34], %w[t35 p35])
+    write_record("t30", "t31", "t32", "t33")
+    File.write(File.join(@common_dir, "herdr-app", "plan-pane-#{ROW}"), "t30\n")
 
-    _, stderr = capture_io { closed = panes.close_idle(ROW) }
+    assert_equal(2, panes(own: "t35", coordinator: "t30").close_idle(ROW))
 
-    assert_equal(0, closed)
-    assert_match(/sp0/, stderr)
-    assert_empty(closed_panes)
+    assert_equal(%w[p31 p32], closed_panes.sort)
+    assert_includes(listed_panes, "p30")
+    assert_includes(listed_panes, "p34")
+    assert_includes(listed_panes, "p35")
   end
 
   def test_close_idle_leaves_working_blocked_and_unreadable_panes_open
@@ -468,6 +561,52 @@ class HerdrAppPanesCloseAtTest < Minitest::Test
     assert_equal(1, panes.close_at(@cwd))
     assert_equal(%w[p12], closed_panes)
   end
+
+  def test_close_at_closes_the_change_space_and_waits_for_its_terminals
+    add_change_space(%w[t30 p30], %w[t31 p31])
+
+    assert_equal(2, panes.close_at(@cwd))
+
+    assert_equal([ { "id" => "sp7", "confirmed" => true } ], actions("space.close"))
+    assert_empty(closed_panes)
+    assert_equal(%w[sp1], @world["spaces"].map { |space| space["id"] })
+  end
+
+  def test_close_at_refuses_when_the_terminals_outlive_the_timeout
+    add_change_space(%w[t30 p30])
+    @world["terminals_outlive_close"] = true
+
+    error = assert_raises(HerdrAppPane::Refusal) { panes.close_at(@cwd) }
+
+    assert_match(/#{Regexp.escape(@cwd)}/, error.message)
+  end
+
+  def test_close_at_refuses_when_the_close_is_refused
+    add_change_space(%w[t30 p30])
+    @world["refuse_space_close"] = "space sp7 holds a running terminal"
+
+    error = assert_raises(HerdrAppPane::Refusal) { panes.close_at(@cwd) }
+
+    assert_match(/running terminal/, error.message)
+  end
+
+  def test_close_at_keeps_a_space_that_holds_the_coordinator
+    add_change_space(%w[t30 p30], %w[t31 p31])
+
+    error = assert_raises(HerdrAppPane::Refusal) { panes(own: "t31", coordinator: "t30").close_at(@cwd) }
+
+    assert_match(/#{Regexp.escape(@cwd)}/, error.message)
+    assert_empty(actions("space.close"))
+    assert_equal(%w[sp1 sp7], @world["spaces"].map { |space| space["id"] })
+  end
+
+  def test_close_at_keeps_a_space_that_holds_the_own_terminal
+    add_change_space(%w[t30 p30], %w[t31 p31])
+
+    assert_raises(HerdrAppPane::Refusal) { panes(own: "t31").close_at(@cwd) }
+
+    assert_empty(actions("space.close"))
+  end
 end
 
 # Panes from a terminal of the work core: work_world lists the work space as work/sp3 with work/ ids, and hc
@@ -533,6 +672,9 @@ class HerdrAppPanesWorkCoreTest < Minitest::Test
   end
 
   def test_close_at_from_a_work_terminal_closes_work_shells_at_cwd_only
+    @world["terminals"]["work/t20"] = [ terminal("t20", cwd: @main, status: agent("done"), space: "sp3", tab: "tb3") ]
+    @world["terminals"]["work/t30"] = [ terminal("t30", cwd: @main, status: agent, space: "sp2", tab: "tb2") ]
+
     closed = work_panes.close_at(@cwd)
 
     assert_equal(1, closed)

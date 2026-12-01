@@ -21,6 +21,11 @@ require "tmpdir"
 # - A refusal → {"error":"..."} on stdout, exit 1.
 # - `herdr-app do tab.new '{"space","folder","name","argv","focus"}'` → {"pane","terminal"}, confirmed live on
 #   2026-11-19 in the default core and in a work core; `focus: false` leaves focus where it was.
+# - `herdr-app do space.new '{"name","folder","argv","focus"}'` → {"ok":true}, no space id; the space lists with one
+#   terminal spawned in folder. world["refuse_space_new"] (a message) refuses it; world["space_new_unlisted"] accepts
+#   it and lists nothing. `space.select '{"id"}'` sets world["selected_space"]. `space.close '{"id","confirmed"}'`
+#   removes the space and exits its terminals; world["refuse_space_close"] refuses it, world["terminals_outlive_close"]
+#   removes the space but leaves its terminals live.
 # - Address rule: `herdr-app ls` and `do` use herdr-app addresses, which carry a `<machine>/` prefix outside the
 #   default core (`work/t25`); `hc` uses the bare hc address (`t25`) of its own core. The World keeps hc answers
 #   under the herdr-app address and looks them up under `<HC_SESSION>/<address>` outside `default`.
@@ -93,7 +98,7 @@ module HerdrAppHarness
         "terminals" => { COORDINATOR => [ terminal(COORDINATOR, cwd: cwd, status: agent) ],
                          "t11" => [ terminal("t11", cwd: cwd) ] },
         "new_terminal" => [ terminal("new", cwd: cwd, status: agent("working")) ],
-        "split_takes_focus" => true, "refuse_split" => {}, "fail" => {}, "next_id" => FIRST_NEW_ID
+        "selected_space" => SPACE, "split_takes_focus" => true, "refuse_split" => {}, "fail" => {}, "next_id" => FIRST_NEW_ID
       }
     end
 
@@ -188,6 +193,9 @@ module HerdrAppHarness
       when "pane.close" then close(request["pane"])
       when "pane.focus" then focus(request["pane"])
       when "tab.new" then tab_new(request)
+      when "space.new" then space_new(request)
+      when "space.select" then space_select(request)
+      when "space.close" then space_close(request)
       else error("unknown action #{name}")
       end
     end
@@ -225,6 +233,47 @@ module HerdrAppHarness
       return ok("pane" => pane) if state["tab_new_without_terminal"]
 
       ok("pane" => pane, "terminal" => terminal)
+    end
+
+    def space_new(request)
+      refusal = state["refuse_space_new"]
+      return error(refusal) if refusal
+      return ok("ok" => true) if state["space_new_unlisted"]
+
+      machine = @core == "default" ? nil : @core
+      space = Fixtures.space("#{machine ? "#{machine}/" : ''}sp#{state['next_id']}", name: request["name"], machine: machine)
+      pane, terminal = take_ids(space)
+      tab = { "id" => "#{prefix(space)}tb#{pane.split('/').last}", "terminals" => [ Fixtures.terminal_row(terminal, pane) ] }
+      space["tabs"] << tab
+      state["spaces"] << space
+      state["terminals"][terminal] = new_answers(space, tab, terminal, folder: request["folder"])
+      state["selected_space"] = space["id"] unless request["focus"] == false
+      ok("ok" => true)
+    end
+
+    def space_select(request)
+      return error("no space \"#{request['id']}\"") unless state["spaces"].any? { |space| space["id"] == request["id"] }
+
+      state["selected_space"] = request["id"]
+      ok("ok" => true)
+    end
+
+    def space_close(request)
+      refusal = state["refuse_space_close"]
+      return error(refusal) if refusal
+
+      space = state["spaces"].find { |candidate| candidate["id"] == request["id"] }
+      return error("no space \"#{request['id']}\"") unless space
+
+      exit_terminals(space) unless state["terminals_outlive_close"]
+      state["spaces"].delete(space)
+      ok("ok" => true)
+    end
+
+    def exit_terminals(space)
+      space["tabs"].flat_map { |tab| tab["terminals"] }.each do |row|
+        state["terminals"][row["terminal"]] = state["terminals"].fetch(row["terminal"], []).map { |answer| answer.merge("state" => "exited") }
+      end
     end
 
     def new_answers(space, tab, terminal, folder: nil)
@@ -417,6 +466,24 @@ module HerdrAppHarness
     splits = herdr_app_splits
     assert_equal(1, splits.size, splits.inspect)
     splits.first
+  end
+
+  # The panes opened, in order: a space.new request with "direction" => "new space", or a split as pane.split took it.
+  def herdr_app_openings
+    splits = herdr_app_splits.dup
+    herdr_app_calls.filter_map do |call|
+      case call.first(3)
+      when %w[herdr-app do space.new] then JSON.parse(call[3]).merge("direction" => "new space")
+      when %w[herdr-app do terminal.open] then splits.shift
+      end
+    end
+  end
+
+  # The one opening; fails when there were none or several.
+  def herdr_app_only_opening
+    openings = herdr_app_openings
+    assert_equal(1, openings.size, openings.inspect)
+    openings.first
   end
 
   def herdr_app_actions(name)
