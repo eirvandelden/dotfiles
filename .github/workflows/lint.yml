@@ -1,0 +1,61 @@
+---
+name: Lint
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rubocop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      # rubocop/.rubocop.yml loads these plugins. Latest releases, unpinned like the
+      # RUBY_GEMS list in packages.conf and the Dotfiles tests workflow.
+      - run: >-
+          gem install --no-document rubocop rubocop-rails-omakase rubocop-capybara rubocop-minitest
+          rubocop-obsession rubocop-packaging rubocop-performance rubocop-rails rubocop-rspec rubocop-rbs_inline
+      - name: Run rubocop
+        run: rubocop -c rubocop/.rubocop.yml --force-exclusion
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+      # Same commands as the shellcheck and shellcheck-zsh jobs in lefthook.yml, over the whole tree.
+      - name: Run shellcheck on sh and bash files
+        run: git ls-files -z '*.sh' '*.bash' | xargs -0 --no-run-if-empty shellcheck -x -S warning
+      - name: Run shellcheck on zsh files
+        run: git ls-files -z '*.zsh' | xargs -0 --no-run-if-empty shellcheck -S warning -s bash
+
+  yamllint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install yamllint
+        run: command -v yamllint >/dev/null || { sudo apt-get update && sudo apt-get install -y yamllint; }
+      - name: Run yamllint
+        run: git ls-files -z '*.yml' '*.yaml' | xargs -0 --no-run-if-empty yamllint -c yamllint/.config/yamllint/config
+
+  markdownlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install markdownlint-cli
+        run: npm install -g markdownlint-cli@0.48.0
+      # Unlike lefthook's no-hardwrap job, which always exits 0, a violation fails this job.
+      - name: Run no-hardwrap
+        run: >-
+          git ls-files -z '*.md' '*.markdown' | xargs -0 --no-run-if-empty markdownlint
+          --config markdownlint/.config/markdownlint/no-hardwrap.json
+          --rules markdownlint/.config/markdownlint/no-hardwrap.cjs
