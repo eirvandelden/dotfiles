@@ -28,7 +28,7 @@ The package neither stows nor seeds `~/.config/herdr-space-folders.json`; the mo
 
 ## Retire the work core
 
-The `work` core and its machine are retired. The move command recreates the spaces of a machine on this computer. It is temporary: the change `space-per-change-with-folders` removes it. Etienne runs these steps from a plain terminal, never from an agent shell:
+The `work` core and its machine are retired. The move command recreates the spaces of a machine on this computer. It is temporary: a later change removes it. Etienne runs these steps from a plain terminal, never from an agent shell:
 
 1. Pull `main` in the main checkout. Restow the `herdr-app` package with `-t "$HOME"`. Find dangling links under `~/.config/herdr-app` and `~/.local/share/herdr-app-migrate` and trash them.
 2. `herdr-app do layout.switch --name right`.
