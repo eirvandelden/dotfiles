@@ -713,12 +713,19 @@ herdr_app_mod_sync() {
 }
 
 herdr_app_mod_check() {
-  # Usage: herdr_app_mod_check <name> <link>
+  # Usage: herdr_app_mod_check <name> <link> <clone dir> <pulled|cloned>
   if ! command -v herdr-app >/dev/null 2>&1; then
     log "herdr-app mod: herdr-app is not installed, skipping the check of $1."
     return 0
   fi
-  herdr-app check "$2" || die "herdr-app mod: herdr-app check failed for $1"
+  herdr-app check "$2" || herdr_app_mod_check_failed "$1" "$3" "$4"
+}
+
+herdr_app_mod_check_failed() {
+  # Usage: herdr_app_mod_check_failed <name> <clone dir> <pulled|cloned>
+  local advice="Remove the link and the clone $2 to undo it."
+  [[ "$3" == "pulled" ]] && advice="Roll back with: git -C $2 reset --hard ORIG_HEAD"
+  die "herdr-app mod: herdr-app check failed for $1. The link now points at the failed version, so a restart can load it. $advice If a restart loaded it, ctrl-shift-l switches the layout back."
 }
 
 install_herdr_app_mods() {
@@ -731,7 +738,7 @@ install_herdr_app_mods() {
   local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
   local mods_dir="${HERDR_APP_MODS_DIR:-$HOME/.local/share/herdr-app-mods}"
   local links_dir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"
-  local entry name rest repo path link
+  local entry name rest repo path link synced
   for entry in "$@"; do
     [[ -z "$entry" ]] && continue
     [[ "$entry" == *=*/*:* ]] || die "herdr-app mod: expected <name>=<owner>/<repo>:<path>, got: $entry"
@@ -743,12 +750,14 @@ install_herdr_app_mods() {
 
     herdr_app_mod_link_ok "$link" "$mods_dir" || die "herdr-app mod: $link is not a link into $mods_dir; leaving it alone"
 
+    synced=cloned
+    [[ -d "$mods_dir/$repo/.git" ]] && synced=pulled
     log "herdr-app mod: syncing $name from $repo"
     herdr_app_mod_sync "$mods_dir/$repo" "$base/$repo"
     [[ -d "$mods_dir/$repo/$path" ]] || die "herdr-app mod: $repo has no folder $path"
     mkdir -p "$links_dir"
     ln -sfn "$mods_dir/$repo/$path" "$link"
-    herdr_app_mod_check "$name" "$link"
+    herdr_app_mod_check "$name" "$link" "$mods_dir/$repo" "$synced"
   done
 
   log "herdr-app mod: restart herdr-app from a plain terminal to load a changed mod."
