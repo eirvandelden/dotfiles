@@ -122,6 +122,7 @@ main() {
   run_task "52_install_herdr_plugins.sh" "$root"
   run_task "53_configure_rex_defaults.sh" "$root"
   run_task "54_prepare_state_dirs.sh" "$root"
+  run_task "55_install_herdr_app_mods.sh" "$root"
 
   log "Setup complete! You may want to restart your shell (or reboot)."
 }

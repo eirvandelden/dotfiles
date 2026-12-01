@@ -690,6 +690,71 @@ install_herdr_plugins() {
 }
 
 ###############################################################################
+# herdr-app mods
+###############################################################################
+
+herdr_app_mod_link_ok() {
+  # Usage: herdr_app_mod_link_ok <link> <mods dir>
+  # True when <link> is free, or is already a link into <mods dir>. Anything else is not ours to replace.
+  local link="$1" mods_dir="$2"
+  [[ -e "$link" || -L "$link" ]] || return 0
+  [[ -L "$link" && "$(readlink "$link")" == "$mods_dir"/* ]]
+}
+
+herdr_app_mod_sync() {
+  # Usage: herdr_app_mod_sync <repo dir> <repo url>   (clones, else fast-forwards)
+  local repo_dir="$1" url="$2"
+  if [[ -d "$repo_dir/.git" ]]; then
+    git -C "$repo_dir" pull --quiet --ff-only
+  else
+    mkdir -p "$(dirname "$repo_dir")"
+    git clone --quiet "$url" "$repo_dir"
+  fi
+}
+
+herdr_app_mod_check() {
+  # Usage: herdr_app_mod_check <name> <link>
+  if ! command -v herdr-app >/dev/null 2>&1; then
+    log "herdr-app mod: herdr-app is not installed, skipping the check of $1."
+    return 0
+  fi
+  herdr-app check "$2" || die "herdr-app mod: herdr-app check failed for $1"
+}
+
+install_herdr_app_mods() {
+  # Usage: install_herdr_app_mods "${HERDR_APP_MODS[@]}"   (items are <name>=<owner>/<repo>:<path in repo>)
+  # HERDR_APP_MODS_GIT_BASE (default https://github.com) and HERDR_APP_MODS_DIR (default
+  # ~/.local/share/herdr-app-mods) let a test use a local repository. Links go in $HERDR_APP_HOME/mods
+  # (default ~/.config/herdr-app/mods).
+  require_cmd git
+
+  local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
+  local mods_dir="${HERDR_APP_MODS_DIR:-$HOME/.local/share/herdr-app-mods}"
+  local links_dir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"
+  local entry name rest repo path link
+  for entry in "$@"; do
+    [[ -z "$entry" ]] && continue
+    [[ "$entry" == *=*/*:* ]] || die "herdr-app mod: expected <name>=<owner>/<repo>:<path>, got: $entry"
+    name="${entry%%=*}"
+    rest="${entry#*=}"
+    repo="${rest%%:*}"
+    path="${rest#*:}"
+    link="$links_dir/$name"
+
+    herdr_app_mod_link_ok "$link" "$mods_dir" || die "herdr-app mod: $link is not a link into $mods_dir; leaving it alone"
+
+    log "herdr-app mod: syncing $name from $repo"
+    herdr_app_mod_sync "$mods_dir/$repo" "$base/$repo"
+    [[ -d "$mods_dir/$repo/$path" ]] || die "herdr-app mod: $repo has no folder $path"
+    mkdir -p "$links_dir"
+    ln -sfn "$mods_dir/$repo/$path" "$link"
+    herdr_app_mod_check "$name" "$link"
+  done
+
+  log "herdr-app mod: restart herdr-app from a plain terminal to load a changed mod."
+}
+
+###############################################################################
 # Stow configuration
 ###############################################################################
 
