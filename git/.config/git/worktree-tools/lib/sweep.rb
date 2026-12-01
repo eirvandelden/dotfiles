@@ -90,7 +90,7 @@ module WorktreeTools
     end
 
     def remove_worktree(dir, branch, state)
-      return warn("#{@program}: #{dir}: its herdr-app space did not close, worktree kept") unless close_pane(dir)
+      return warn("#{@program}: #{dir}: pane close failed, worktree kept") unless close_pane(dir)
 
       run_worktree_remove(dir)
       git_showing_errors(*artefact_exclusion, "worktree", "remove", dir)
