@@ -4,9 +4,11 @@ Author: Etienne van Delden de la Haije. Status: accepted (2026-12-01). Type: fea
 
 Depends on: the work-core retirement change (its own plan and slug), merged first. The coordinator terminal t1cq sends this plan's pane a message when that pull request merges; only then does implement start.
 
+Rebased 2026-12-01 onto the merged retirement (PR #307): layout `cores` is now `right` (`layouts/right.json`, stock `spaces` block), and `spaces-cores`, the personal label and the orange work mark are already gone. The references below follow that; the agreed behaviour is unchanged.
+
 ## Problem
 
-In herdr-app every stage pane of a change (plan, implement, review, gh-dash) opens as a row inside the app's one space, beside the coordinator. A busy app space fills with the rows of several changes, and a change has no place of its own in the spaces list. The spaces list is one flat list: apps cannot be grouped by category (work, personal apps, homelab, D&D). The list is `spaces-cores`, a local clone of the stock `spaces` mod with a "personal" label and an orange work mark, which Etienne wants to leave for the stock behaviour. Third-party herdr-app mods have no install path: the only way today is to copy them into the package and track them by hand.
+In herdr-app every stage pane of a change (plan, implement, review, gh-dash) opens as a row inside the app's one space, beside the coordinator. A busy app space fills with the rows of several changes, and a change has no place of its own in the spaces list. The spaces list is one flat list: apps cannot be grouped by category (work, personal apps, homelab, D&D). The list is the stock `spaces` mod (the work-core retirement already replaced the `spaces-cores` clone). Third-party herdr-app mods have no install path: the only way today is to copy them into the package and track them by hand.
 
 ## Proposed outcome
 
@@ -16,7 +18,7 @@ Each change's worktree opens as its own space, named after the change slug and n
 
 - Etienne, working in herdr-app with a coordinator claude in each app space.
 - `herdr-app-pane` (`herdr-app/.local/bin/herdr-app-pane` and `herdr-app/.local/share/herdr-app-pane/`), its callers `hand-off-plan.sh`, `start-review.sh`, `open-pr-dash.sh` (`herdr-app/.config/herdr-app/scripts/`), `git/.config/git/worktree-tools/worktree-pane`, and `deliver` (`close-idle`).
-- The herdr-app package: `layouts/cores.json`, `keys.json`, `mods/spaces-cores/` (removed).
+- The herdr-app package: `layouts/right.json`, `keys.json`.
 - The installer: `packages.conf`, `install/utils.sh`, `install.sh`, a new install task.
 - Docs: `agents/.agents/skills/dotfiles-maintenance/references/herdr-app-cores.md`, `herdr-app-look.md`, `GLOSSARY.md`.
 
@@ -35,15 +37,15 @@ Each change's worktree opens as its own space, named after the change slug and n
 
 1. A `HERDR_APP_MODS` list in `packages.conf`, entries `<name>=<owner>/<repo>:<path in repo>`, first entry `space-folders=jankeesvw/herdr-space-folders:mods/space-folders`.
 2. An install task that, per entry, clones the repo into `~/.local/share/herdr-app-mods/<owner>/<repo>` or fast-forwards it, links `~/.config/herdr-app/mods/<name>` to the mod folder, runs `herdr-app check` on the link when herdr-app is installed, and says a herdr-app restart loads a changed mod.
-3. Remove `mods/spaces-cores/`; the `cores` layout's `spaces` block uses `space-folders`.
-4. A `layout:cores` section in `keys.json` that binds `cmd-alt-]`/`[`, `ctrl-alt-cmd-]`/`[` and `; ]`/`; [` to `space-folders.next`/`space-folders.prev`.
+3. The `right` layout's `spaces` block uses `space-folders` (the retirement already removed `mods/spaces-cores/` and renamed layout `cores` to `right`).
+4. A `layout:right` section in `keys.json` that binds `cmd-alt-]`/`[`, `ctrl-alt-cmd-]`/`[` and `; ]`/`; [` to `space-folders.next`/`space-folders.prev`.
 5. `herdr-app-pane open` puts stage panes in the change space: it makes the space with the stage agent as first terminal when none exists, else splits into it right of the row's last live pane.
 6. An interactive plan hand-off shows the change space and focuses the plan pane once claude is up. Nothing else takes focus.
 7. `herdr-app-pane open --worktree` (worktree-create without `--no-pane`) makes a change space with a login shell, or nothing when one exists.
 8. `herdr-app-pane close-at` (the worktree sweep, through `worktree-pane close`) closes the change space and waits up to 10 s for its terminals; it exits 1 when the space does not close, and the sweep then keeps that worktree. `worktree-remove` only cleans up dev setup and closes nothing: unchanged.
 9. `herdr-app-pane close-idle` (deliver) finds the row's panes in whatever space holds them.
 10. Fallback: when `space.new` is refused or the space is not listed in time, warn and open the row beside the coordinator, as today.
-11. Docs: herdr-app-cores.md describes change spaces, the mod install and the four folders (work, personal-apps, homelab, D&D) to create by hand; the work-mark section and glossary entry go; Row's definition follows the change space.
+11. Docs: herdr-app-cores.md describes change spaces, the mod install and the four folders (work, personal-apps, homelab, D&D) to create by hand; Row's definition follows the change space.
 
 ## Out of scope
 
@@ -58,8 +60,8 @@ Each change's worktree opens as its own space, named after the change slug and n
 ## Acceptance criteria
 
 - Running the install task on a Mac without space-folders clones it and links `~/.config/herdr-app/mods/space-folders` to its `mods/space-folders`; running it again fast-forwards the clone and keeps the link.
-- The cores layout shows the space-folders list; the package holds no `spaces-cores`, no "personal" label and no orange work mark.
-- `; ]` on the cores layout shows the space below in the list as drawn, folders included.
+- The right layout shows the space-folders list.
+- `; ]` on the right layout shows the space below in the list as drawn, folders included.
 - Handing off the plan of `fix-typo` from the Dotfiles app space opens a space named `fix-typo` whose first terminal is the plan agent in `.worktrees/fix-typo`; it shows nested under Dotfiles, comes in front, and the plan pane has focus.
 - Starting implement for `fix-typo` opens its pane right of the row's last live pane in the `fix-typo` space; the Dotfiles space gets no pane, and focus stays where it was.
 - After every pane of `fix-typo` closed, starting review makes the `fix-typo` space again with the reviewer as first terminal.
@@ -95,7 +97,7 @@ Each change's worktree opens as its own space, named after the change slug and n
 - Show the change space for an interactive plan; an --auto plan, implement and review never take focus — Etienne answers the plan pane next.
 - Close the change space before the worktree sweep or worktree-remove removes the worktree, in place of today's close-at of shells — herdr's worktree mod closes the space (confirmed, waiting for its terminals) before `git worktree remove`.
 - worktree-create without --no-pane opens a change space with a login shell as first terminal, unless a space for the worktree exists; never takes focus — same model as the pipeline.
-- Rebind only the existing space keys (cmd-alt-]/[, ctrl-alt-cmd-]/[, ; ]/; [) to space-folders.next/prev in a `layout:cores` section — no key changes for Etienne.
+- Rebind only the existing space keys (cmd-alt-]/[, ctrl-alt-cmd-]/[, ; ]/; [) to space-folders.next/prev in a `layout:right` section (the layout was `cores` when this was agreed) — no key changes for Etienne.
 - When the change space cannot be made or found, warn and fall back to a row beside the coordinator in its space — a stage that does not start blocks the pipeline more than a pane in the wrong place.
 - Delivery: autonomous. Codex review: no — one review, fewer tokens.
 - Accept now; the coordinator waits for the work-core retirement PR to merge before it starts implement — one less step for Etienne.
@@ -279,9 +281,8 @@ S is the number of spaces on the own machine, P the polls before the new space i
 - `git/.config/git/worktree-tools/worktree-pane`, `git/.config/git/worktree-tools/README.md` — comment and doc text for the change space; worktree-pane passes close-at's exit status on.
 - `git/.config/git/worktree-tools/lib/sweep.rb` — `remove_worktree` keeps the worktree, with a warning, when `close_pane` fails.
 - `test/worktree_sweep_test.rb` — the sweep keeps a worktree whose space did not close.
-- `herdr-app/.config/herdr-app/mods/spaces-cores/` — removed.
-- `herdr-app/.config/herdr-app/layouts/cores.json` — spaces block mod `space-folders`.
-- `herdr-app/.config/herdr-app/keys.json` — `layout:cores` section.
+- `herdr-app/.config/herdr-app/layouts/right.json` — spaces block mod `space-folders`.
+- `herdr-app/.config/herdr-app/keys.json` — `layout:right` section.
 - `packages.conf` — `HERDR_APP_MODS`.
 - `install/utils.sh` — `install_herdr_app_mods`.
 - `install/tasks/55_install_herdr_app_mods.sh` (new) and `install.sh` — run it after stow.
@@ -298,14 +299,14 @@ S is the number of spaces on the own machine, P the polls before the new space i
 4. `Panes#open` into a found or new change space, focus, fallback; then `close_idle`, `close_at`.
 5. Scripts and worktree-pane comments; start-review toplevel.
 6. `install_herdr_app_mods`, the task, `HERDR_APP_MODS`, `install.sh`, with its test.
-7. Remove `spaces-cores`, switch `cores.json`, add `layout:cores` keys; adjust package, look and keys tests.
+7. Switch `right.json` to `space-folders`, add `layout:right` keys; adjust package, look and keys tests.
 8. Docs and glossary.
 9. Full suite, linters; run the install task once; restart herdr-app from a plain terminal (Etienne); exercise a hand-off in the real app.
 
 ## Risks
 
 - `space.new` returns no id: identity by new id plus spawn folder; a late space leaves a duplicate agent (flagged).
-- The cores layout was cloned from `main` 0.1.15, space-folders from `spaces` 0.1.10: an older spaces clone may miss newer stock behaviour. Check `herdr-app check` and the sidebar after the switch.
+- The right layout was cloned from `main` 0.1.15, space-folders from `spaces` 0.1.10: an older spaces clone may miss newer stock behaviour. Check `herdr-app check` and the sidebar after the switch.
 - herdr-app writes `jsconfig.json` and `.d.ts` files into the linked mod folder, which is the clone; upstream's `.gitignore` ignores both, so `git pull --ff-only` stays clean.
 - A stale link at `~/.config/herdr-app/mods/space-folders` pointing elsewhere: the task refuses instead of replacing it.
 - Routing finds a change space by its first terminal's spawn folder; the sidebar nests by the first pane's live folder (stock `spaces` logic). If the first terminal changes folder, or the first pane closes and a pane elsewhere becomes first, the space may stop nesting while routing still finds it. Every stage pane starts in the worktree, so this needs a pane that moved away by hand. The real-app check covers nesting after the plan pane closes.
@@ -314,8 +315,8 @@ S is the number of spaces on the own machine, P the polls before the new space i
 ## Proof
 
 - Install task clones and links, then fast-forwards and keeps the link → `test/herdr_app_mods_install_test.rb` `test_the_task_clones_and_links_a_missing_mod`, `test_a_second_run_fast_forwards_and_keeps_the_link`
-- The cores layout uses space-folders; no spaces-cores, personal label or work mark → `test/herdr_app_package_test.rb` `test_the_cores_layout_uses_space_folders`, `test_the_package_holds_no_spaces_cores`
-- `; ]` steps through the folder list → `test/herdr_app_keys_test.rb` `test_layout_cores_binds_the_space_keys_to_space_folders`
+- The right layout uses space-folders → `test/herdr_app_package_test.rb` `test_the_right_layout_uses_space_folders`
+- `; ]` steps through the folder list → `test/herdr_app_keys_test.rb` `test_layout_right_binds_the_space_keys_to_space_folders`
 - Plan hand-off opens a nested, shown change space with focus on the plan pane → `test/herdr_app_worker_scripts_test.rb` `test_plan_hand_off_opens_a_change_space_and_shows_it`
 - Implement opens right of the row's last live pane in the change space, focus unchanged → `test/herdr_app_panes_test.rb` `test_a_stage_splits_into_the_change_space_right_of_the_row`
 - A closed change space is made again by the next stage → `test/herdr_app_panes_test.rb` `test_a_stage_makes_the_change_space_again_when_it_is_gone`
