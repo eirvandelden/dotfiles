@@ -2,7 +2,7 @@ require_relative "command_line"
 
 module HerdrAppPane
   # The own core's machine as herdr-app shows it, and the one owner of the address rule: herdr-app addresses
-  # (`work/t25`) carry a `<machine>/` prefix outside the default core; hc addresses (`t25`) never do.
+  # (`<machine>/t25`) carry a `<machine>/` prefix outside the default core; hc addresses (`t25`) never do.
   class Machine
     DEFAULT_CORE = "default".freeze
 
