@@ -13,12 +13,12 @@ module HerdrAppMigration
     # Refusal, before anything is created, when a listed space has no tab or a tab has no terminal.
     #: (String machine_name, records: Array[HerdrAppAgents::AgentRecord], ?command_line: CommandLine) -> Array[ListedSpace]
     def self.listed(machine_name, records:, command_line: CommandLine.new)
-      by_terminal = records.select { |record| record.core == machine_name }.index_by { |record| record.terminal }
+      own = records.select { |record| record.core == machine_name }
       rows = command_line.json("herdr-app", "ls").fetch("spaces").select { |row| row["machine"] == machine_name }
-      rows.map { |row| new(row, by_terminal) }
+      rows.map { |row| new(row, own) }
     end
 
-    #: (Hash[String, untyped] row, Hash[String, HerdrAppAgents::AgentRecord] records) -> void
+    #: (Hash[String, untyped] row, Array[HerdrAppAgents::AgentRecord] records) -> void
     def initialize(row, records)
       @row = row
       @records = records
@@ -89,7 +89,8 @@ module HerdrAppMigration
     end
 
     def resumable(terminal)
-      @records[terminal["terminal"].split("/").last] if AGENTS.include?(terminal["app"])
+      address = terminal["terminal"].split("/").last
+      @records.find { |record| record.terminal == address } if AGENTS.include?(terminal["app"])
     end
   end
 end
