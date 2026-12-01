@@ -328,7 +328,7 @@ S is the number of spaces on the own machine, P the polls before the new space i
 - Two repositories with one slug get two spaces → `test/herdr_app_window_test.rb` `test_space_at_matches_the_spawn_folder_not_the_name`
 - Refused `space.new` falls back beside the coordinator with a warning → `test/herdr_app_panes_test.rb` `test_a_refused_space_new_falls_back_to_the_row_beside_the_coordinator`
 - deliver closes idle stage panes in the change space, keeps plan, own and gh-dash → `test/herdr_app_panes_test.rb` `test_close_idle_closes_idle_stage_panes_in_the_change_space`
-- worktree-create opens a shell space once → `test/worktree_pane_herdr_app_test.rb` `test_worktree_create_opens_a_change_space_with_a_shell`, `test/herdr_app_panes_test.rb` `test_worktree_open_does_nothing_when_the_space_exists`
+- worktree-create opens a shell space once → `test/worktree_pane_herdr_app_test.rb` `test_worktree_create_opens_a_change_space_with_a_shell_in_the_new_worktree`, `test/herdr_app_panes_test.rb` `test_worktree_open_does_nothing_when_the_space_exists`
 - The sweep closes the space before removal → `test/herdr_app_panes_test.rb` `test_close_at_closes_the_change_space_and_waits_for_its_terminals`
 - The sweep keeps a worktree whose space did not close → `test/herdr_app_panes_test.rb` `test_close_at_refuses_when_the_terminals_outlive_the_timeout`, and `test/worktree_sweep_test.rb` `test_sweep_keeps_a_worktree_whose_pane_close_failed`
 - A review on main opens right of the coordinator, with no space.new → `test/herdr_app_panes_test.rb` `test_open_without_a_row_splits_beside_the_coordinator_and_makes_no_space` (asserts anchor, direction and no `space.new`)
