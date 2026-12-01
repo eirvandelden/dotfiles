@@ -185,7 +185,7 @@ AGENT_THEN_SHELL = 'exec "${SHELL:-/bin/sh}" -l -i -c "$1"'.freeze
 #: (String machine_name, records: Array[HerdrAppAgents::AgentRecord], ?command_line: CommandLine) -> Array[ListedSpace]
 def self.listed(machine_name, records:, command_line: CommandLine.new)
 
-#: (Hash[String, untyped] row, Hash[String, HerdrAppAgents::AgentRecord] records) -> void
+#: (Hash[String, untyped] row, Array[HerdrAppAgents::AgentRecord] records) -> void
 def initialize(row, records)
 
 # Skips when machine has a space with this name: answers ["skipped\t<name>"].
@@ -218,7 +218,7 @@ S listed spaces, of which C are created (not skipped); T' tabs and P' terminal r
 
 - `herdr-app ls`: 1 (listed) + 1 (`Machine` names, memoised, sent on the first `space?`) + T' (`Machine` finds the first pane after each `space.new` and `tab.new`).
 - `herdr-app do`: exactly P' create commands. A skipped space costs none.
-- Records: one glob and 2R file reads per run (`RecordStore#load` reads each file once to parse and once in `written_at`), then a hash lookup per row.
+- Records: one glob and 2R file reads per run (`RecordStore#load` reads each file once to parse and once in `written_at`), then a linear `find` over the records of the source core per row (a handful of records, so no index).
 
 ### Invariants
 
