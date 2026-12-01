@@ -39,12 +39,12 @@ class HerdrAppPackageTest < Minitest::Test
     )
   end
 
-  def test_the_right_layout_shows_the_stock_spaces_mod_and_the_cloned_tabs_mod
+  def test_the_right_layout_uses_space_folders
     mods = layout_mods("right")
 
-    assert_includes(mods, "spaces")
+    assert_includes(mods, "space-folders")
     assert_includes(mods, "tabs-right")
-    assert_equal(%w[spaces], mods.grep(/\Aspaces/))
+    assert_equal(%w[space-folders], mods.grep(/\Aspaces?(-|\z)/))
   end
 
   def test_the_generated_mod_files_are_ignored
