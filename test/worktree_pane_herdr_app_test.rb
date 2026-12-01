@@ -48,7 +48,7 @@ class WorktreePaneHerdrAppTest < Minitest::Test
     FileUtils.rm_rf(@root)
   end
 
-  def test_worktree_create_opens_a_pane_rooted_in_the_new_worktree
+  def test_worktree_create_opens_a_change_space_with_a_shell_in_the_new_worktree
     clone = File.realpath(File.join(@root, "clone"))
     shell_log = File.join(@root, "shell.log")
     env = herdr_app_env(pane_cli: PANE_CLI).merge("SHELL" => login_shell(shell_log), "HOME" => @root,
@@ -59,9 +59,10 @@ class WorktreePaneHerdrAppTest < Minitest::Test
     assert(status.success?, stderr)
     worktree = File.join(clone, ".worktrees", "feature")
     assert_equal(worktree, stdout.strip)
-    split = herdr_app_only_split
-    assert_equal(%w[p10 down], split.values_at("pane", "direction"))
-    Open3.capture2e({ "SHELL" => env.fetch("SHELL") }, *split["argv"])
+    opening = herdr_app_only_opening
+    assert_equal([ "new space", "feature", false ], opening.values_at("direction", "name", "focus"))
+    assert_equal(worktree, File.realpath(opening["folder"]))
+    Open3.capture2e({ "SHELL" => env.fetch("SHELL") }, *opening["argv"])
     assert_equal([ "-l", worktree ], File.readlines(shell_log, chomp: true))
   end
 
@@ -97,6 +98,15 @@ class WorktreePaneHerdrAppTest < Minitest::Test
 
     assert(status.success?, stderr)
     assert_equal([ [ "close-at", @worktree ] ], herdr_app_pane_cli_calls)
+  end
+
+  def test_close_exits_with_the_status_of_close_at
+    herdr_app_world_change { |world| world["pane_cli"] = { "stdout" => "", "stderr" => "its space did not close\n", "exit" => 1 } }
+
+    _, stderr, status = worktree_pane("close", @worktree)
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/did not close/, stderr)
   end
 
   def test_label_does_nothing

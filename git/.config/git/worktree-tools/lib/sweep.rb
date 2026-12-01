@@ -90,7 +90,8 @@ module WorktreeTools
     end
 
     def remove_worktree(dir, branch, state)
-      close_pane(dir)
+      return warn("#{@program}: #{dir}: its herdr-app space did not close, worktree kept") unless close_pane(dir)
+
       run_worktree_remove(dir)
       git_showing_errors(*artefact_exclusion, "worktree", "remove", dir)
       git_showing_errors("branch", state == "MERGED" ? "-D" : "-d", branch)
@@ -130,9 +131,12 @@ module WorktreeTools
       $stderr.print(error) unless status.success?
     end
 
+    # True when worktree-pane closed whatever shows dir; false when it refused (a herdr-app change space
+    # that stays open), with its reason on stderr.
     def close_pane(dir)
-      _, stderr, = Open3.capture3(RbConfig.ruby, PANE, "close", dir)
+      _, stderr, status = Open3.capture3(RbConfig.ruby, PANE, "close", dir)
       $stderr.print(stderr) unless stderr.empty?
+      status.success?
     end
 
     def run_worktree_remove(dir)

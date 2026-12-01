@@ -2,8 +2,9 @@
 # hand-off-plan.sh <stage> <change-slug> [--auto] [--brainstorm <file>]
 #
 # Hands a stage (plan or implement) of docs/changes/<change-slug> to a fresh Claude worker in
-# herdr-app. The plan stage opens in a pane below the coordinator, a new row; implement opens as
-# the next column of the change's row, right of its last pane (herdr-app-pane open --row).
+# herdr-app. Every stage opens in the change space of the worktree (herdr-app-pane open --row): the plan stage
+# makes the space, with the plan agent as its first terminal; implement opens as the next column of the
+# change's row, right of its last pane. When herdr-app makes no space, the pane opens beside the coordinator.
 # The coordinator is HERDR_APP_COORDINATOR (the dispatcher sets it from COORDINATOR), else this terminal.
 # An interactive plan stage (no --auto) asks herdr-app-pane for --focus: its pane holds focus once the agent is
 # up, so the Files and Changes panels show the worktree. --brainstorm <file> (plan only) names a Markdown file
@@ -194,10 +195,10 @@ mv "$report" "$report.md"
 report="$report.md"
 
 placement=()
-position="in the next column of its row"
+position="in the next column of its row, in the change space"
 if [ "$stage" = "plan" ]; then
   placement=(--new-row)
-  position="in a pane below"
+  position="as the first pane of the change space"
   # Interactive only: an autonomous plan worker never takes focus from its coordinator.
   [ "$auto" = 1 ] || placement+=(--focus)
 fi

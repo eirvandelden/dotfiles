@@ -77,6 +77,7 @@ close your own pane. If all twelve attempts fail, leave your pane open and say s
 report is in the change folder's review.md, so nothing is lost."
 
 # herdr-app-pane waits until hc shows claude; a claude that never starts closes its pane again.
-terminal=$("$pane_cli" open "$(pwd -P)" ${folder:+--row "${folder##*/}"} -- claude --model opus "$prompt")
+# The git toplevel, not pwd: herdr-app-pane finds the change space by the worktree's exact path.
+terminal=$("$pane_cli" open "$(git rev-parse --show-toplevel)" ${folder:+--row "${folder##*/}"} -- claude --model opus "$prompt")
 
 echo "Asked the reviewer in terminal $terminal to review this branch against $base. Findings will land in this branch's docs/changes/<slug>/review.md."
