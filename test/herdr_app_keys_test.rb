@@ -237,6 +237,15 @@ class HerdrAppKeysTest < Minitest::Test
     assert_equal(LEADER_MAP, section("global").slice(*LEADER_MAP.keys))
   end
 
+  def test_layout_right_binds_the_space_keys_to_space_folders
+    assert_equal(
+      { "cmd-alt-]" => "space-folders.next", "cmd-alt-[" => "space-folders.prev",
+        "ctrl-alt-cmd-]" => "space-folders.next", "ctrl-alt-cmd-[" => "space-folders.prev",
+        "; ]" => "space-folders.next", "; [" => "space-folders.prev" },
+      section("layout:right")
+    )
+  end
+
   def test_the_chords_repeat_their_leader_twins
     twins = CHORD_TWINS.transform_values { |leader_key| LEADER_MAP.fetch(leader_key) }
 

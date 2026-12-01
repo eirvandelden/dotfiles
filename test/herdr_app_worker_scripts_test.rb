@@ -67,6 +67,24 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_empty(herdr_app_calls)
   end
 
+  def test_plan_hand_off_opens_a_change_space_and_shows_it
+    _, stderr, status = hand_off("plan", SLUG)
+
+    assert(status.success?, stderr)
+    request = herdr_app_actions("space.new").first
+    assert_equal(1, herdr_app_actions("space.new").size)
+    assert_equal([ SLUG, false ], request.values_at("name", "focus"))
+    assert_equal(worktree_path(SLUG), File.realpath(request.fetch("folder")))
+    assert_equal("opus", model_of(request))
+    world = herdr_app_world
+    change = world["spaces"].find { |space| space["name"] == SLUG }
+    assert_equal(%w[t61], change["tabs"].flat_map { |tab| tab["terminals"] }.map { |row| row["terminal"] })
+    assert_equal(%w[t10 t11], world["spaces"].first["tabs"].flat_map { |tab| tab["terminals"] }.map { |row| row["terminal"] })
+    assert_equal(change["id"], world["selected_space"])
+    assert_equal("p61", world[HerdrAppHarness::FOCUS_KEY])
+    assert_empty(herdr_app_splits)
+  end
+
   def test_exits_1_when_the_pane_does_not_start
     herdr_app_world_change { |world| world["new_terminal"] = [ terminal("new", cwd: @repo) ] }
 
@@ -78,12 +96,12 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_empty(row_record(SLUG))
   end
 
-  def test_implement_handoff_opens_a_stage_pane_beside_the_coordinator_and_reports_back
+  def test_implement_handoff_opens_a_stage_pane_in_the_change_space_and_reports_back
     stdout, stderr, status = dispatch("hand-off-plan", "implement", SLUG)
 
     assert(status.success?, stderr)
-    split = herdr_app_only_split
-    assert_equal(%w[p10 right], split.values_at("pane", "direction"))
+    split = herdr_app_only_opening
+    assert_equal("new space", split["direction"])
     assert_includes(split["argv"], worktree_path(SLUG))
     assert_equal("sonnet", model_of(split))
     assert_equal(%w[t61], row_record(SLUG))
@@ -94,35 +112,35 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     # The real round trip, a worker's hc send reaching the coordinator, rests on the sandbox live check (plan Proof).
   end
 
-  def test_plan_splits_down_in_plan_mode
+  def test_plan_opens_in_plan_mode
     _, stderr, status = hand_off("plan", SLUG)
 
     assert(status.success?, stderr)
-    assert_equal([ %w[p10 down] ], herdr_app_splits.map { |request| request.values_at("pane", "direction") })
-    assert_equal("opus", model_of(herdr_app_splits.first))
-    assert_includes(herdr_app_splits.first["argv"].join(" "), "--permission-mode plan")
+    opening = herdr_app_only_opening
+    assert_equal("opus", model_of(opening))
+    assert_includes(opening["argv"].join(" "), "--permission-mode plan")
   end
 
   def test_auto_plan_and_implement_never_start_in_plan_mode
     hand_off("plan", SLUG, "--auto")
     hand_off("implement", SLUG)
 
-    refute(herdr_app_splits.any? { |request| request["argv"].join(" ").include?("--permission-mode") })
+    refute(herdr_app_openings.any? { |request| request["argv"].join(" ").include?("--permission-mode") })
   end
 
-  def test_plan_splits_down_and_implement_splits_right_with_their_models
+  def test_plan_opens_the_change_space_and_implement_splits_into_it_with_their_models
     hand_off("plan", SLUG)
     hand_off("implement", SLUG)
 
-    assert_equal(%w[down right], herdr_app_splits.map { |request| request["direction"] })
-    assert_equal(%w[opus sonnet], herdr_app_splits.map { |request| model_of(request) })
-    assert_equal(%w[p10 p61], herdr_app_splits.map { |request| request["pane"] })
+    assert_equal([ "new space", "right" ], herdr_app_openings.map { |request| request["direction"] })
+    assert_equal(%w[opus sonnet], herdr_app_openings.map { |request| model_of(request) })
+    assert_equal([ nil, "p61" ], herdr_app_openings.map { |request| request["pane"] })
   end
 
   def test_auto_changes_the_prompt_as_in_rex
     hand_off("plan", SLUG, "--auto")
     hand_off("implement", SLUG, "--auto")
-    plan, implement = herdr_app_splits.map { |request| prompt_of(request) }
+    plan, implement = herdr_app_openings.map { |request| prompt_of(request) }
 
     [ plan, implement ].each { |prompt| assert_match(/with the auto argument/, prompt) }
     refute_includes(plan, "literal word")
@@ -135,7 +153,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     _, stderr, status = hand_off("plan", SLUG, env: { "HERDR_APP_PANE" => nil })
 
     assert(status.success?, stderr)
-    prompt = prompt_of(herdr_app_only_split)
+    prompt = prompt_of(herdr_app_only_opening)
     assert_match(/hc send t10\b/, prompt)
     assert_includes(prompt, "Plan ready:")
     assert_includes(prompt, "at most twelve times")
@@ -148,7 +166,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     hand_off("plan", SLUG)
     hand_off("plan", SLUG)
 
-    reports = herdr_app_splits.map { |request| report_in(prompt_of(request), "plan") }
+    reports = herdr_app_openings.map { |request| report_in(prompt_of(request), "plan") }
 
     assert_equal(2, reports.uniq.size, reports.inspect)
     reports.each { |report| assert(File.zero?(report), "#{report} is not an empty file") }
@@ -160,6 +178,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert(status.success?, stderr)
     assert_equal("p61", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
     assert_equal({ "pane" => "p61" }, herdr_app_actions("pane.focus").last)
+    assert_equal(1, herdr_app_actions("space.select").size)
   end
 
   def test_auto_plan_and_implement_do_not_pass_focus
@@ -169,9 +188,10 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
       assert(status.success?, stderr)
     end
 
-    assert_equal(2, herdr_app_splits.size)
+    assert_equal(2, herdr_app_openings.size)
     assert_equal("p11", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
-    assert_equal({ "pane" => "p11" }, herdr_app_actions("pane.focus").last)
+    assert_equal("sp1", herdr_app_world["selected_space"])
+    assert_empty(herdr_app_actions("space.select"))
   end
 
   def test_brainstorm_file_is_named_in_the_prompt
@@ -179,7 +199,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
 
     _, stderr, status = hand_off("plan", SLUG, "--brainstorm", file)
     hand_off("plan", SLUG)
-    with, without = herdr_app_splits.map { |request| prompt_of(request) }
+    with, without = herdr_app_openings.map { |request| prompt_of(request) }
 
     assert(status.success?, stderr)
     assert_includes(with, file)
@@ -193,7 +213,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     _, stderr, status = hand_off("plan", SLUG, "--brainstorm", file, "--auto")
 
     assert(status.success?, stderr)
-    assert_includes(prompt_of(herdr_app_only_split), file)
+    assert_includes(prompt_of(herdr_app_only_opening), file)
   end
 
   def test_brainstorm_errors_create_no_worktree
@@ -213,7 +233,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
 
   def test_start_review_opens_a_review_pane_in_the_row
     worktree = linked_worktree("handed-over")
-    add_row_pane("t20", "p20", cwd: worktree)
+    add_change_space("t20", "p20", cwd: worktree)
     record_row("handed-over", "t20")
 
     _, stderr, status = dispatch("start-review", chdir: worktree)
@@ -311,9 +331,11 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     File.realpath(path)
   end
 
-  def add_row_pane(address, pane, cwd:)
+  # A change space sp7 whose first terminal, an idle agent, was spawned in cwd.
+  def add_change_space(address, pane, cwd:)
     herdr_app_world_change do |world|
-      add_terminal(world, agent_row(address, pane, "idle"), terminal(address, cwd: cwd, status: agent))
+      world["spaces"] << space("sp7", tab("tb7", agent_row(address, pane, "idle")), name: "handed-over")
+      world["terminals"][address] = [ terminal(address, cwd: cwd, status: agent, space: "sp7", tab: "tb7") ]
     end
   end
 

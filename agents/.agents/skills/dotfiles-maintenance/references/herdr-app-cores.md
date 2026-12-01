@@ -4,11 +4,31 @@ herdr-app shows one herdr-core session per window: the `default` core, this comp
 
 ## The layout
 
-The package holds a clone of the `main` layout, `right`, which puts the sidebar on the right and uses the stock `spaces` list and the `tabs-right` clone. The window shows it after `herdr-app do layout.switch --name right`. Run that once per machine. Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start, so `.gitignore` leaves them out.
+The package holds a clone of the `main` layout, `right`, which puts the sidebar on the right and uses the `space-folders` list (see "Third-party mods") and the `tabs-right` clone. The window shows it after `herdr-app do layout.switch --name right`. Run that once per machine. Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start, so `.gitignore` leaves them out.
+
+## Change spaces
+
+Etienne makes each app space by hand and starts claude in it. An app space is the space whose first terminal was spawned in the app's main checkout; the coordinator runs there.
+
+Each change gets a change space: the space whose first terminal was spawned in the change's worktree. herdr-app nests it under the app space. The plan hand-off makes it, named after the slug, with the plan agent as its first terminal. The implement and review stages, and gh-dash, split into it, right of the last live pane of the change's row. `herdr-app-pane` finds the space by the spawn folder of its first terminal, never by name. `worktree-create` without `--no-pane` makes a change space with a login shell, and nothing when one exists.
+
+The worktree sweep closes the change space before it removes the worktree, and waits up to 10 s for its terminals. When the space does not close (refused, terminals still live, or it holds the caller), the sweep keeps that worktree and says why. `HERDR_APP_SPACE_TIMEOUT` (10 s) and `HERDR_APP_SPACE_CLOSE_TIMEOUT` (10 s) set the waits.
+
+When herdr-app refuses `space.new`, or the new space is not listed in time, `herdr-app-pane` warns and opens the pane beside the coordinator, as before. A space that shows up late holds a duplicate agent: close it by hand. A review on a branch without a change folder opens beside the coordinator too. Never use herdr's "New worktree" action: it runs its own `git worktree add`, which `worktree-create` and the worktree-first hook forbid.
+
+## Third-party mods
+
+`HERDR_APP_MODS` in `packages.conf` lists mods as `<name>=<owner>/<repo>:<path in repo>`. Task `install/tasks/55_install_herdr_app_mods.sh` clones each repository into `~/.local/share/herdr-app-mods/<owner>/<repo>` or fast-forwards it, links the mod folder as `~/.config/herdr-app/mods/<name>` and runs `herdr-app check` on the link. The first entry is `space-folders` from jankeesvw/herdr-space-folders. The task refuses to replace a path at the link that is not a link into that folder.
+
+herdr-app does not reload a symlinked mod folder. After an update, restart herdr-app from a plain terminal. If the layout breaks, `ctrl-shift-l` switches back to another layout.
+
+## Folders
+
+The package neither stows nor seeds `~/.config/herdr-space-folders.json`; the mod writes it. On a new machine, create four folders in herdr-app by hand: `work`, `personal-apps`, `homelab` and `D&D`. A folder holds app spaces, not changes. `; ]`, `; [`, `cmd-alt-]`, `cmd-alt-[`, `ctrl-alt-cmd-]` and `ctrl-alt-cmd-[` step through the list as drawn, folders included (the `layout:right` section of `keys.json`).
 
 ## Retire the work core
 
-The `work` core and its machine are retired. The move command recreates the spaces of a machine on this computer. It is temporary: the change `space-per-change-with-folders` removes it. Etienne runs these steps from a plain terminal, never from an agent shell:
+The `work` core and its machine are retired. The move command recreates the spaces of a machine on this computer. It is temporary: a later change removes it. Etienne runs these steps from a plain terminal, never from an agent shell:
 
 1. Pull `main` in the main checkout. Restow the `herdr-app` package with `-t "$HOME"`. Find dangling links under `~/.config/herdr-app` and `~/.local/share/herdr-app-migrate` and trash them.
 2. `herdr-app do layout.switch --name right`.

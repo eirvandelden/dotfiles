@@ -28,6 +28,18 @@ module HerdrAppPane
       status.is_a?(Hash) && AGENTS.include?(status["app"])
     end
 
+    # True when the folder hc says the terminal was spawned in (the top-level cwd, not foreground.cwd) is folder,
+    # a real path.
+    #: (String? folder) -> bool
+    def spawned_in?(folder)
+      !folder.nil? && Terminal.real(@answer["cwd"]) == folder
+    end
+
+    #: -> bool
+    def live?
+      @answer["state"] == "live"
+    end
+
     # True when the terminal's real folder is target, a real path.
     #: (String? target) -> bool
     def at?(target)
@@ -53,6 +65,52 @@ module HerdrAppPane
     def space_of(terminal)
       rows = listed_space(terminal).fetch("tabs", []).flat_map { |tab| tab.fetch("terminals", []) }
       rows.map { |row| row.merge("terminal" => @machine.hc_address(row["terminal"])) }
+    end
+
+    # The space on the own machine whose first listed terminal was spawned in folder's real path, as the listed
+    # space plus "terminals" (rows like space_of); nil when none.
+    #: (String folder) -> Hash[String, untyped]?
+    def space_at(folder)
+      target = Terminal.real(folder)
+      found = own_spaces.find { |space| spawned_first_in?(space, target) }
+      found && with_terminals(found)
+    end
+
+    # Sends space.new with focus false, then polls ls until a space id not listed before has its first terminal
+    # spawned in request["folder"]; answers it like space_at, or nil when space.new is refused or nothing
+    # appears within seconds.
+    #: (Hash[String, untyped] request, Float seconds) -> Hash[String, untyped]?
+    def open_space(request, seconds)
+      before = own_spaces.map { |space| space["id"] }
+      act("space.new", request.merge("focus" => false))
+      target = Terminal.real(request["folder"])
+      appeared = wait_for(seconds) do
+        own_spaces.find { |space| !before.include?(space["id"]) && spawned_first_in?(space, target) }
+      end
+      appeared && with_terminals(appeared)
+    rescue Refusal
+      nil
+    end
+
+    # Sends space.select.
+    #: (Hash[String, untyped] space) -> void
+    def show(space)
+      act("space.select", "id" => space.fetch("id"))
+    end
+
+    # Sends space.close confirmed, then waits until none of the terminals of space is live; false after seconds.
+    # A refused close raises Refusal.
+    #: (Hash[String, untyped] space, Float seconds) -> bool
+    def close_space(space, seconds)
+      act("space.close", "id" => space.fetch("id"), "confirmed" => true)
+      addresses = space.fetch("terminals").map { |row| row["terminal"] }
+      !!wait_for(seconds) { addresses.none? { |address| terminal(address).live? } }
+    end
+
+    # Every terminal listed in every space of the own machine, as space_of rows. One ls.
+    #: -> Array[Hash[String, untyped]]
+    def own_terminals
+      own_spaces.flat_map { |space| terminal_rows(space) }
     end
 
     # The herdr-app address of the own space of terminal.
@@ -121,6 +179,43 @@ module HerdrAppPane
 
     private
 
+    #: -> Array[Hash[String, untyped]]
+    def own_spaces
+      @command_line.json("herdr-app", "ls").fetch("spaces", []).select { |space| space["machine"] == @machine.name }
+    end
+
+    #: (Hash[String, untyped] space) -> Array[Hash[String, untyped]]
+    def terminal_rows(space)
+      rows = space.fetch("tabs", []).flat_map { |tab| tab.fetch("terminals", []) }
+      rows.map { |row| row.merge("terminal" => @machine.hc_address(row["terminal"])) }
+    end
+
+    #: (Hash[String, untyped] space) -> Hash[String, untyped]
+    def with_terminals(space)
+      space.merge("terminals" => terminal_rows(space))
+    end
+
+    #: (Hash[String, untyped] space, String? target) -> bool
+    def spawned_first_in?(space, target)
+      first = terminal_rows(space).first
+      !first.nil? && terminal(first["terminal"]).spawned_in?(target)
+    end
+
+    # Runs the block every HERDR_APP_READY_POLL seconds until it answers something; nil after seconds.
+    #: (Float seconds) { -> untyped } -> untyped
+    def wait_for(seconds)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+      loop do
+        answer = yield
+        return answer if answer
+
+        remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        return if remaining <= 0
+
+        sleep([ Float(ENV.fetch("HERDR_APP_READY_POLL", "1")), remaining ].min)
+      end
+    end
+
     #: (String terminal) -> Hash[String, untyped]
     def listed_space(terminal)
       label = @command_line.json("hc", "get", terminal, "--json").dig("labels", "herdr.space")
@@ -140,7 +235,7 @@ module HerdrAppPane
     end
   end
 
-  # Places and closes herdr-app panes beside the coordinator, in the coordinator's space.
+  # Places and closes herdr-app panes: in the space of the change a row belongs to, else beside the coordinator.
   class Panes
     PLACEMENTS = %i[column new_row unlisted worktree].freeze
     STAGES = %i[column new_row].freeze
@@ -158,23 +253,29 @@ module HerdrAppPane
     end
 
     # Opens a pane rooted in cwd that runs command, or a login shell when command is empty, and answers its
-    # terminal address. column: right of the row's last live pane, else right of the coordinator; new_row: below
-    # the coordinator; unlisted: placed like column, never recorded; worktree: below the coordinator, nil when a
-    # pane of the space already shows cwd. Focus goes back where it was. A column or new_row pane is recorded and
-    # waits until hc shows an agent; with none by HERDR_APP_READY_TIMEOUT seconds it closes and raises Refusal.
-    # focus: true (column or new_row only) then moves focus to the new pane; a refused focus warns, the pane stays.
+    # terminal address. With a row, or placement worktree, the pane goes in the change space: the space whose first
+    # terminal was spawned in cwd, made (with this pane as its first terminal) when none exists; a worktree pane
+    # answers nil when the space exists. Without a row, and when no space can be made, the pane goes beside the
+    # coordinator. column: right of the row's last live pane, else right of the first pane; new_row: below it;
+    # unlisted: placed like column, never recorded; worktree: a login shell. Focus goes back where it was. A
+    # column or new_row pane is recorded and waits until hc shows an agent; with none by HERDR_APP_READY_TIMEOUT
+    # seconds it closes and raises Refusal. focus: true (column or new_row only) then shows the change space and
+    # moves focus to the new pane; a refused focus warns, the pane stays.
     #: (String cwd, ?command: Array[String], ?row: String?, ?placement: Symbol, ?focus: bool) -> String?
     def open(cwd, command: [], row: nil, placement: :column, focus: false)
       raise ArgumentError, "unknown placement #{placement}" unless PLACEMENTS.include?(placement)
       raise ArgumentError, "focus needs a column or new_row placement" if focus && !STAGES.include?(placement)
+      return open_beside(cwd, command, row, placement, focus) unless row || placement == :worktree
 
-      panes = @window.space_of(@coordinator)
-      return if placement == :worktree && shown?(panes, cwd)
+      space = @window.space_at(cwd)
+      return open_in(space, cwd, command, row, placement, focus) if space
 
-      opened = split(anchors(panes, row, placement), direction(placement), rooted(cwd, command), cwd)
-      settle(opened, row && record(row)) if STAGES.include?(placement)
-      focus_pane(opened.fetch("pane")) if focus
-      opened.fetch("terminal")
+      made = @window.open_space(space_request(cwd, command, row, placement), space_timeout)
+      return open_made(made, row, placement, focus) if made
+
+      warn("herdr-app-pane: herdr-app made no space for #{cwd}; opening beside the coordinator. " \
+           "A space that shows up late holds a duplicate: close it by hand.")
+      open_beside(cwd, command, row, placement, focus)
     end
 
     # Closes the pane that shows terminal (default: the own terminal), whatever runs in it.
@@ -198,14 +299,92 @@ module HerdrAppPane
       0
     end
 
-    # Closes each pane of the coordinator's space whose real cwd (foreground.cwd, else cwd) is the real cwd given,
-    # and that runs no agent. Never the own or coordinator terminal. Answers the number closed.
+    # Closes the change space of cwd (the space whose first terminal was spawned there) and waits for its
+    # terminals; answers their number. Raises Refusal when the space holds the own or coordinator terminal, is
+    # refused, or does not close in time. With no change space: closes each pane of the coordinator's space whose
+    # real cwd (foreground.cwd, else cwd) is the real cwd given and that runs no agent, never the own or
+    # coordinator terminal, and answers the number closed.
     #: (String cwd) -> Integer
     def close_at(cwd)
+      space = @window.space_at(cwd)
+      return close_change_space(space, cwd) if space
+
       @window.space_of(@coordinator).count { |entry| shell_at?(entry, cwd) && close_pane(entry["pane"]) }
     end
 
     private
+
+    #: (String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
+    def open_beside(cwd, command, row, placement, focus)
+      panes = @window.space_of(@coordinator)
+      return if placement == :worktree && shown?(panes, cwd)
+
+      opened = split(anchors(panes, row, placement), direction(placement), rooted(cwd, command), cwd)
+      finish_open(opened, row, placement) { |pane| focus_pane(pane) if focus }
+    end
+
+    #: (Hash[String, untyped] space, String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
+    def open_in(space, cwd, command, row, placement, focus)
+      return if placement == :worktree
+
+      opened = split(space_anchors(space, row), direction(placement), rooted(cwd, command), cwd)
+      finish_open(opened, row, placement) { |pane| show_and_focus(space, pane) if focus }
+    end
+
+    # The first terminal of a space the window just made is the pane that was asked for.
+    #: (Hash[String, untyped] space, String? row, Symbol placement, bool focus) -> String
+    def open_made(space, row, placement, focus)
+      first = space.fetch("terminals").first
+      opened = { "pane" => first.fetch("pane"), "terminal" => first.fetch("terminal") }
+      finish_open(opened, row, placement) { |pane| show_and_focus(space, pane) if focus }
+    end
+
+    # Settles a stage pane, hands the pane to the block for focus, then answers the terminal.
+    #: (Hash[String, String] opened, String? row, Symbol placement) { (String) -> void } -> String
+    def finish_open(opened, row, placement)
+      settle(opened, row && record(row)) if STAGES.include?(placement)
+      yield opened.fetch("pane")
+      opened.fetch("terminal")
+    end
+
+    #: (String cwd, Array[String] command, String? row, Symbol placement) -> Hash[String, untyped]
+    def space_request(cwd, command, row, placement)
+      { "name" => placement == :worktree ? File.basename(cwd) : row, "folder" => cwd, "argv" => rooted(cwd, command) }
+    end
+
+    # Right of the row's last live pane in the space, else of the space's first pane.
+    #: (Hash[String, untyped] space, String? row) -> Array[String]
+    def space_anchors(space, row)
+      rows = space.fetch("terminals")
+      [ row_end(rows, row), rows.first&.fetch("pane") ].compact.uniq
+    end
+
+    #: (Hash[String, untyped] space, String pane) -> void
+    def show_and_focus(space, pane)
+      @window.show(space)
+      focus_pane(pane)
+    rescue Refusal => error
+      warn("herdr-app-pane: #{error.message}")
+    end
+
+    #: (Hash[String, untyped] space, String cwd) -> Integer
+    def close_change_space(space, cwd)
+      terminals = space.fetch("terminals").map { |entry| entry["terminal"] }
+      raise Refusal, "#{cwd}: its space holds the own or coordinator terminal; left open" if (terminals & [ @own, @coordinator ]).any?
+      raise Refusal, "#{cwd}: its space did not close within #{close_timeout} s" unless @window.close_space(space, close_timeout)
+
+      terminals.size
+    end
+
+    #: -> Float
+    def space_timeout
+      Float(ENV.fetch("HERDR_APP_SPACE_TIMEOUT", "10"))
+    end
+
+    #: -> Float
+    def close_timeout
+      Float(ENV.fetch("HERDR_APP_SPACE_CLOSE_TIMEOUT", "10"))
+    end
 
     #: (String row) -> RowRecord
     def record(row)
@@ -222,9 +401,16 @@ module HerdrAppPane
       coordinator = pane_of(panes, @coordinator)
       return [ coordinator ] unless row && %i[column unlisted].include?(placement)
 
-      listed = panes.to_h { |entry| [ entry["terminal"], entry["pane"] ] }
-      row_end = record(row).terminals.reverse.filter_map { |terminal| listed[terminal] }.first
-      [ row_end, coordinator ].compact.uniq
+      [ row_end(panes, row), coordinator ].compact.uniq
+    end
+
+    # The pane of the row's last recorded terminal that is still listed, else nil.
+    #: (Array[Hash[String, untyped]] entries, String? row) -> String?
+    def row_end(entries, row)
+      return unless row
+
+      listed = entries.to_h { |entry| [ entry["terminal"], entry["pane"] ] }
+      record(row).terminals.reverse.filter_map { |terminal| listed[terminal] }.first
     end
 
     #: (Symbol placement) -> String
@@ -278,7 +464,7 @@ module HerdrAppPane
     #: (RowRecord row_record) -> Array[String]
     def idle_panes(row_record)
       stale = row_record.terminals - [ @own, @coordinator, row_record.plan ]
-      idle = @window.space_of(@coordinator).select { |entry| stale.include?(entry["terminal"]) && idle_agent?(entry) }
+      idle = @window.own_terminals.select { |entry| stale.include?(entry["terminal"]) && idle_agent?(entry) }
       idle.map { |entry| entry["pane"] }
     end
 

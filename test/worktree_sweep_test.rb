@@ -61,6 +61,22 @@ class WorktreeSweepTest < Minitest::Test
     refute(branch?("merged-branch"))
   end
 
+  def test_sweep_keeps_a_worktree_whose_pane_close_failed
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED")
+    pane = File.join(@enclosing, "pane-stub")
+    File.write(pane, "#!/bin/sh\necho 'herdr-app-pane: its space did not close' >&2\nexit 1\n")
+    FileUtils.chmod(0o755, pane)
+
+    _, stderr, status = run_script(extra_env: { "HC_TERMINAL_ID" => "t10", "HERDR_APP_PANE" => pane, "HERDR_ENV" => nil })
+
+    assert(status.success?, stderr)
+    assert(File.directory?(merged))
+    assert(branch?("merged-branch"))
+    assert_match(/pane close failed, worktree kept/, stderr)
+  end
+
   def test_removes_a_merged_worktree_holding_only_untracked_change_artefacts
     merged = add_worktree("merged-branch")
     commit(merged, "more work")

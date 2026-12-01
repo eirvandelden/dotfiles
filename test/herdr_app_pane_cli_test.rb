@@ -117,6 +117,23 @@ class HerdrAppPaneCliTest < Minitest::Test
     refute_path_exists(record)
   end
 
+  def test_close_at_exits_1_with_one_line_when_the_change_space_does_not_close
+    worktree = File.join(@repo, "worktree")
+    FileUtils.mkdir_p(worktree)
+    herdr_app_world_change do |world|
+      world["spaces"] << space("sp7", tab("tb7", agent_row("t30", "p30", "idle")), name: "worktree")
+      world["terminals"]["t30"] = [ terminal("t30", cwd: worktree, status: agent, space: "sp7", tab: "tb7") ]
+      world["refuse_space_close"] = "space sp7 holds a running terminal"
+    end
+
+    stdout, stderr, status = pane_cli("close-at", worktree)
+
+    assert_equal(1, status.exitstatus)
+    assert_empty(stdout)
+    assert_equal(1, stderr.lines.count, stderr)
+    assert_match(/running terminal/, stderr)
+  end
+
   def test_tab_prints_the_terminal_address
     stdout, stderr, status = pane_cli("tab", @repo, "--name", "docs", "--", "tail", "-f", "log")
 

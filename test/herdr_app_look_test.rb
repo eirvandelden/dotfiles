@@ -22,11 +22,11 @@ class HerdrAppLookTest < Minitest::Test
     assert_equal(%w[work sidebar], layout.fetch("children").map { |child| child["id"] })
   end
 
-  def test_the_sidebar_keeps_the_spaces_and_agents_lists
+  def test_the_sidebar_keeps_the_space_folders_and_agents_lists
     sidebar = find_node(layout, "sidebar")
 
     refute_nil(sidebar, "right.json has no sidebar")
-    assert_equal(%w[agents spaces], collect_mods(sidebar).intersection(%w[spaces agents]).sort)
+    assert_equal(%w[agents space-folders], collect_mods(sidebar).intersection(%w[space-folders agents]).sort)
   end
 
   def test_the_golden_ratio_block_lives_in_the_work_column_not_the_sidebar
