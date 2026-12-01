@@ -33,7 +33,7 @@ Each top-level directory in the dotfiles repo is a Stow package. See `references
 
 See `references/herdr-app-cores.md` for the herdr-app core, the TUI migration and the move of the work spaces.
 
-See `references/herdr-app-look.md` for the herdr-app Solunized themes, the right sidebar, the color per core and the sandbox look check.
+See `references/herdr-app-look.md` for the herdr-app Solunized themes, the right sidebar and the sandbox look check.
 
 - `bootstrap.sh` is a curlable POSIX script that clones the repo and runs the installer.
 - `install.sh` orchestrates numbered scripts (`00_common.sh` through `50_stow_all.sh`) covering OS updates, prerequisites, packages, runtimes, gems, npm packages, and stow.
