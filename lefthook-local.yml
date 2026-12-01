@@ -49,7 +49,7 @@ pre-push:
         zsh << 'ENDZSH'
         expected=$(cat ~/.node-version)
         actual=$(node --version 2>/dev/null | tr -d 'v')
-        if [[ "$actual" != "$expected" ]]; then
+        if [[ "$actual" != "$expected" && "$actual" != "$expected."* ]]; then
           echo "Node version mismatch: expected $expected, got ${actual:-not found}"
           exit 1
         fi
