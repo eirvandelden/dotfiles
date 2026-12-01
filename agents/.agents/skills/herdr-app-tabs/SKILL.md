@@ -34,13 +34,13 @@ herdr-app-pane close [<terminal>]
 
 ## Your own core
 
-- `HC_SESSION=work` is the work core.
-- `HC_SESSION` unset, empty or `default` is the personal core.
+- `HC_SESSION` unset, empty or `default` is the `default` core, this computer.
+- A registered machine has its own `HC_SESSION` name; `herdr-app-pane` reads it.
 - `herdr-app-pane` reads `HC_SESSION` itself. Pass no core and no space.
 
 ## Never
 
 - Never run `herdr pane`, `herdr tab` or any other `herdr` command. The old herdr TUI serves no herdr-app terminal.
 - Never use `HERDR_ENV` or `herdr-automate`. Never follow the stale skills `herdr-gpui-browser` and `herdr-automations`.
-- Never run a bare `herdr-app do tab.new` without `space`. It opens the tab in the selected space, which can be the wrong core.
+- Never run a bare `herdr-app do tab.new` without `space`. It opens the tab in the selected space, which can be the wrong space.
 - herdr-app has no browser tab. Give Etienne the URL or the file path instead.

@@ -28,8 +28,8 @@ class HerdrAppTabsSkillTest < Minitest::Test
   end
 
   def test_the_skill_states_how_hc_session_names_the_own_core
-    assert_match(/`HC_SESSION=work` is the work core/, SKILL)
-    assert_match(/unset, empty or `default` is the personal core/, SKILL)
+    assert_match(/unset, empty or `default` is the `default` core, this computer/, SKILL)
+    refute_match(/work core/, SKILL)
   end
 
   def test_skills_index_lists_herdr_app_tabs

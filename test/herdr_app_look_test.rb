@@ -3,25 +3,18 @@ require "minitest/autorun"
 require "json"
 require "open3"
 require "tmpdir"
-require_relative "herdr_app_mod_copy"
 require_relative "isolated_git"
 
-# Phase 4 of herdr-app, the look: the sidebar on the right of the cores layout, the Solunized themes, the
-# herdr TUI's cards on a frame, and a blue accent for personal spaces and an orange one for work spaces.
-# The core-look mod picks the theme pair through themePick in its main.js; node runs it here through a mod copy.
+# Phase 4 of herdr-app, the look: the sidebar on the right of the right layout, the Solunized blue themes
+# and the herdr TUI's cards on a frame.
 class HerdrAppLookTest < Minitest::Test
-  include HerdrAppModCopy
-
   REPO_ROOT = File.expand_path("..", __dir__)
   PACKAGE = File.join(REPO_ROOT, "herdr-app/.config/herdr-app")
   GHOSTTY_THEMES = File.join(REPO_ROOT, "ghostty/.config/ghostty/themes")
   SOLUNIZED_DIR = ENV.fetch("SOLUNIZED_DIR", File.expand_path("~/Developer/solunized"))
   SHIPPED_TABS = File.expand_path("~/.config/herdr-app/mods/tabs")
   PERSONAL_PAIR = { "light" => "solunized-light-blue", "dark" => "solunized-dark-blue" }.freeze
-  WORK_PAIR = { "light" => "solunized-light-orange", "dark" => "solunized-dark-orange" }.freeze
-  PAIRS = { "personal" => PERSONAL_PAIR, "work" => WORK_PAIR }.freeze
-  OWNED_THEMES = (PERSONAL_PAIR.values + WORK_PAIR.values).freeze
-  WORK_MARK = "#ea8347".freeze
+  OWNED_THEMES = PERSONAL_PAIR.values.freeze
   SHIPPED_PADDING_TERM = " - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0)".freeze
   CLONED_PADDING = "Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom)".freeze
 
@@ -32,8 +25,8 @@ class HerdrAppLookTest < Minitest::Test
   def test_the_sidebar_keeps_the_spaces_and_agents_lists
     sidebar = find_node(layout, "sidebar")
 
-    refute_nil(sidebar, "cores.json has no sidebar")
-    assert_equal(%w[agents spaces-cores], collect_mods(sidebar).intersection(%w[spaces-cores agents]).sort)
+    refute_nil(sidebar, "right.json has no sidebar")
+    assert_equal(%w[agents spaces], collect_mods(sidebar).intersection(%w[spaces agents]).sort)
   end
 
   def test_the_golden_ratio_block_lives_in_the_work_column_not_the_sidebar
@@ -43,21 +36,12 @@ class HerdrAppLookTest < Minitest::Test
     assert_nil(find_node(find_node(layout, "sidebar"), "golden-ratio"))
   end
 
-  def test_the_root_theme_is_the_personal_pair
+  def test_the_root_theme_is_the_blue_pair
     assert_equal(PERSONAL_PAIR, layout["theme"])
   end
 
-  def test_the_core_look_block_names_the_root_pair_as_personal
-    block = find_node(find_node(layout, "work"), "core-look")
-
-    refute_nil(block, "the work column of cores.json has no core-look block")
-    assert_equal("core-look", block.dig("content", "mod"))
-    assert_equal(layout["theme"], block.dig("content", "props", "personal"))
-    assert_equal(WORK_PAIR, block.dig("content", "props", "work"))
-  end
-
   def test_the_tabs_bar_shows_the_cloned_tabs_mod
-    assert_equal("tabs-cores", find_node(layout, "tabs")&.dig("content", "mod"))
+    assert_equal("tabs-right", find_node(layout, "tabs")&.dig("content", "mod"))
     refute_includes(collect_mods(layout), "tabs")
   end
 
@@ -107,72 +91,8 @@ class HerdrAppLookTest < Minitest::Test
     end
   end
 
-  def test_blue_and_orange_differ_only_in_the_accent
-    %w[light dark].each do |appearance|
-      blue = owned_theme(PERSONAL_PAIR.fetch(appearance))
-      orange = owned_theme(WORK_PAIR.fetch(appearance))
-
-      refute_equal(blue.dig("colors", "accent"), orange.dig("colors", "accent"), appearance)
-      assert_equal(without_accent(blue), without_accent(orange), appearance)
-    end
-  end
-
-  def test_no_focused_space_changes_nothing
-    assert_nil(theme_pick(space: nil, shown: PERSONAL_PAIR))
-  end
-
-  def test_a_hand_picked_theme_is_left_alone
-    assert_nil(theme_pick(space: { machine: "work" }, shown: { light: "paper", dark: "graphite" }))
-  end
-
-  def test_a_hand_pick_in_the_other_half_is_left_alone
-    assert_nil(theme_pick(space: { machine: "work" }, shown: { light: "solunized-light-blue", dark: "graphite" }))
-  end
-
-  def test_a_shown_theme_that_fits_changes_nothing
-    assert_nil(theme_pick(space: { machine: "work" }, shown: WORK_PAIR))
-  end
-
-  def test_an_owned_theme_that_does_not_fit_is_corrected
-    shown = { light: "solunized-light-blue", dark: "solunized-dark-orange" }
-
-    assert_equal(PERSONAL_PAIR, theme_pick(space: { machine: nil }, shown: shown))
-  end
-
-  def test_a_work_space_asks_for_the_work_pair
-    assert_equal(WORK_PAIR, theme_pick(space: { machine: "work" }, shown: PERSONAL_PAIR))
-  end
-
-  def test_a_personal_space_asks_for_the_personal_pair
-    assert_equal(PERSONAL_PAIR, theme_pick(space: { machine: nil }, shown: WORK_PAIR))
-  end
-
-  def test_core_look_never_edits_the_layout
-    source = mod_source("core-look", "main.js")
-
-    assert_includes(source, "app.theme")
-    refute_includes(source, "layout.set")
-  end
-
-  def test_work_spaces_share_one_fixed_mark
-    source = mod_source("spaces-cores", "main.js")
-
-    assert(source.include?(%(const WORK_MARK = "#{WORK_MARK}";)), "spaces-cores defines no WORK_MARK #{WORK_MARK}")
-    assert(source.match?(/const color = w\.machine \? WORK_MARK : \(colors\[w\.id\] \?\? "ansi6"\);/),
-           "spaces-cores row() does not draw WORK_MARK for a work space")
-  end
-
-  def test_no_personal_mark_is_the_work_orange
-    marks = personal_marks
-
-    assert_equal("#d9b02a", marks["ansi3"])
-    marks.each do |name, color|
-      assert_operator(hue_distance(color, WORK_MARK), :>=, 20, "MARK.#{name} #{color} looks like the work mark")
-    end
-  end
-
   def test_the_cloned_tabs_mod_pads_without_the_sidebar_width
-    source = mod_source("tabs-cores", "main.js")
+    source = mod_source("tabs-right", "main.js")
 
     assert_includes(source, CLONED_PADDING)
     refute_includes(source, "sidebar?.size?.px")
@@ -184,29 +104,21 @@ class HerdrAppLookTest < Minitest::Test
     shipped = File.read(shipped_main)
 
     assert_includes(shipped, SHIPPED_PADDING_TERM, "the shipped tabs mod changed its padding: re-clone it")
-    assert_equal(cloned_main(shipped), mod_source("tabs-cores", "main.js"))
+    assert_equal(cloned_main(shipped), mod_source("tabs-right", "main.js"))
     assert_clone_names_tabs_as_its_source
     shipped_assets.each do |path|
-      assert_equal(File.binread(path), File.binread(File.join(mod_folder("tabs-cores"), File.basename(path))), path)
+      assert_equal(File.binread(path), File.binread(File.join(mod_folder("tabs-right"), File.basename(path))), path)
     end
   end
 
-  def test_herdr_app_accepts_the_core_look_mod
-    assert_herdr_app_accepts("core-look")
-  end
-
-  def test_herdr_app_accepts_the_cloned_spaces_mod
-    assert_herdr_app_accepts("spaces-cores")
-  end
-
   def test_herdr_app_accepts_the_cloned_tabs_mod
-    assert_herdr_app_accepts("tabs-cores")
+    assert_herdr_app_accepts("tabs-right")
   end
 
   private
 
   def layout
-    @layout ||= JSON.parse(File.read(File.join(PACKAGE, "layouts/cores.json")))
+    @layout ||= JSON.parse(File.read(File.join(PACKAGE, "layouts/right.json")))
   end
 
   def find_node(node, id)
@@ -275,10 +187,6 @@ class HerdrAppLookTest < Minitest::Test
     }.transform_values { |value| value.is_a?(Array) ? value.map(&:downcase) : value.downcase }
   end
 
-  def without_accent(theme)
-    theme.merge("colors" => theme.fetch("colors").except("accent"))
-  end
-
   def mod_folder(mod)
     File.join(PACKAGE, "mods", mod)
   end
@@ -290,16 +198,16 @@ class HerdrAppLookTest < Minitest::Test
     File.read(path)
   end
 
-  # The shipped tabs main.js as `herdr-app do mod.clone` writes it (asset paths under mods/tabs-cores/),
+  # The shipped tabs main.js as `herdr-app do mod.clone` writes it (asset paths under mods/tabs-right/),
   # with the one hand edit: the padding drops the sidebar-width term.
   def cloned_main(shipped)
-    shipped.gsub("mods/tabs/", "mods/tabs-cores/").sub(SHIPPED_PADDING_TERM, "")
+    shipped.gsub("mods/tabs/", "mods/tabs-right/").sub(SHIPPED_PADDING_TERM, "")
   end
 
   # mod.clone adds cloned_from to mod.json and changes nothing else in it.
   def assert_clone_names_tabs_as_its_source
     shipped = JSON.parse(File.read(File.join(SHIPPED_TABS, "mod.json")))
-    clone = JSON.parse(mod_source("tabs-cores", "mod.json"))
+    clone = JSON.parse(mod_source("tabs-right", "mod.json"))
 
     assert_equal("tabs", clone.dig("cloned_from", "name"))
     assert_equal(shipped, clone.except("cloned_from"))
@@ -312,52 +220,6 @@ class HerdrAppLookTest < Minitest::Test
       %w[main.js mod.json jsconfig.json].include?(name) || name.end_with?(".d.ts")
     end
     names.map { |name| File.join(SHIPPED_TABS, name) }
-  end
-
-  def personal_marks
-    marks = mod_source("spaces-cores", "main.js")[/^const MARK = \{([^}]*)\};/, 1]
-    flunk("spaces-cores has no MARK colors") unless marks
-
-    marks.scan(/(\w+): "(#\h{6})"/).to_h
-  end
-
-  def hue_distance(first, second)
-    distance = (hue(first) - hue(second)).abs % 360
-    [ distance, 360 - distance ].min
-  end
-
-  def hue(color)
-    red, green, blue = color.delete_prefix("#").scan(/\h\h/).map { |pair| pair.to_i(16) / 255.0 }
-    min, max = [ red, green, blue ].minmax
-    spread = max - min
-    return 0.0 if spread.zero?
-
-    60 * sector(red, green, blue, max, spread)
-  end
-
-  def sector(red, green, blue, max, spread)
-    if max == red then ((green - blue) / spread) % 6
-    elsif max == green then ((blue - red) / spread) + 2
-    else ((red - green) / spread) + 4
-    end
-  end
-
-  # Runs themePick from the core-look mod copy on the given space and shown halves with the owned pairs. Returns the parsed
-  # result; the string "undefined" when themePick returned undefined instead of null.
-  def theme_pick(space:, shown:)
-    skip("node is not installed") unless installed?("node")
-    script = <<~JS
-      const { themePick } = await import(process.argv[1]);
-      const result = themePick(JSON.parse(process.argv[2]));
-      process.stdout.write(JSON.stringify(result === undefined ? "undefined" : result));
-    JS
-    input = JSON.generate(space: space, shown: shown, pairs: PAIRS)
-    stdout, stderr, status = with_mod_copy("core-look") do |url|
-      Open3.capture3("node", "--input-type=module", "-e", script, "--", url, input)
-    end
-
-    assert(status.success?, stderr)
-    JSON.parse(stdout)
   end
 
   def assert_herdr_app_accepts(mod)

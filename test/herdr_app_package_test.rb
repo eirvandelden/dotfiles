@@ -7,8 +7,8 @@ require "pathname"
 require "tmpdir"
 require_relative "isolated_git"
 
-# The herdr-app package carries the files Etienne edits: keys.json, settings.json, the cores clones
-# of the spaces mod and the main layout, and the pipeline's stage scripts. herdr-app writes other files
+# The herdr-app package carries the files Etienne edits: keys.json, settings.json, the right clones
+# of the tabs mod and the main layout, and the pipeline's stage scripts. herdr-app writes other files
 # into its config folder (view.json, window.json, caches, each mod's .d.ts), so the folder must stay a
 # real folder with file links; packages.conf lists the package in STOW_SHARED for that.
 class HerdrAppPackageTest < Minitest::Test
@@ -26,43 +26,29 @@ class HerdrAppPackageTest < Minitest::Test
   def test_the_package_holds_only_etiennes_files
     assert_equal(
       %w[
-        keys.json layouts/cores.json
+        keys.json layouts/right.json
         mods/agents-blocked/main.js mods/agents-blocked/mod.json mods/agents-done/main.js mods/agents-done/mod.json
-        mods/core-look/main.js mods/core-look/mod.json
         mods/golden-ratio/main.js mods/golden-ratio/mod.json
-        mods/spaces-cores/main.js mods/spaces-cores/mod.json
-        mods/tabs-cores/main.js mods/tabs-cores/mod.json mods/tabs-cores/win-close.svg mods/tabs-cores/win-max.svg
-        mods/tabs-cores/win-min.svg mods/tabs-cores/win-restore.svg
+        mods/tabs-right/main.js mods/tabs-right/mod.json mods/tabs-right/win-close.svg mods/tabs-right/win-max.svg
+        mods/tabs-right/win-min.svg mods/tabs-right/win-restore.svg
         scripts/hand-off-plan.sh scripts/open-pr-dash.sh scripts/start-review.sh
         settings.json
-        themes/solunized-dark-blue.json themes/solunized-dark-orange.json
-        themes/solunized-light-blue.json themes/solunized-light-orange.json
+        themes/solunized-dark-blue.json themes/solunized-light-blue.json
       ],
       tracked_package_files.sort
     )
   end
 
-  def test_the_cores_layout_shows_the_cloned_spaces_mod
-    assert_equal(%w[spaces-cores], layout_mods("cores").grep(/\Aspaces/))
-  end
+  def test_the_right_layout_shows_the_stock_spaces_mod_and_the_cloned_tabs_mod
+    mods = layout_mods("right")
 
-  def test_the_cloned_spaces_mod_names_the_local_group_personal
-    source = File.read(File.join(PACKAGE, "mods/spaces-cores/main.js"))
-
-    refute_match(/"this computer"/i, source)
-    refute_match(/\?\? "this computer"/i, source)
-    assert_equal(3, source.scan(/\?\? "personal"|: "personal"/).size)
-    assert_includes(source, "once one isn't this computer.")
-  end
-
-  def test_the_cloned_spaces_mod_loads_as_its_own_mod
-    mod = JSON.parse(File.read(File.join(PACKAGE, "mods/spaces-cores/mod.json")))
-
-    assert_equal("spaces", mod.dig("cloned_from", "name"))
+    assert_includes(mods, "spaces")
+    assert_includes(mods, "tabs-right")
+    assert_equal(%w[spaces], mods.grep(/\Aspaces/))
   end
 
   def test_the_generated_mod_files_are_ignored
-    mods = %w[spaces-cores agents-done agents-blocked core-look tabs-cores]
+    mods = %w[agents-done agents-blocked tabs-right]
     generated = mods.product(%w[jsconfig.json herdr.d.ts gpui-kit.d.ts])
     generated.map { |mod, name| "mods/#{mod}/#{name}" }.each do |path|
       _stdout, _stderr, status = Open3.capture3(

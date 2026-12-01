@@ -14,7 +14,7 @@
           "id": "tabs",
           "type": "block",
           "content": {
-            "mod": "tabs-cores"
+            "mod": "tabs-right"
           },
           "size": {
             "px": 42
@@ -102,26 +102,6 @@
           }
         },
         {
-          "id": "core-look",
-          "type": "block",
-          "content": {
-            "mod": "core-look",
-            "props": {
-              "personal": {
-                "light": "solunized-light-blue",
-                "dark": "solunized-dark-blue"
-              },
-              "work": {
-                "light": "solunized-light-orange",
-                "dark": "solunized-dark-orange"
-              }
-            }
-          },
-          "size": {
-            "px": 0
-          }
-        },
-        {
           "id": "golden-ratio",
           "type": "block",
           "content": {
@@ -162,7 +142,7 @@
               "id": "spaces",
               "type": "block",
               "content": {
-                "mod": "spaces-cores"
+                "mod": "spaces"
               },
               "size": {
                 "weight": 1

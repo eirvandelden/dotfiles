@@ -1,22 +1,33 @@
-# herdr-app cores: work and personal, and the migration from the herdr TUI
+# herdr-app core: the one default core, and the migration from the herdr TUI
 
-herdr-app shows one herdr-core session per window. Personal is the `default` core. Work is the `work` core, which the `default` core knows as the machine `work`. herdr-app groups spaces by machine, and each group folds.
+herdr-app shows one herdr-core session per window: the `default` core, this computer. herdr-app groups spaces by machine. A core that `hc machine add` registered with the default core is another machine, and each machine folds as one group.
 
-## The work core
+## The layout
 
-Task `install/tasks/27_register_work_core.sh` starts the `work` core and registers it with the `default` core: `HC_SESSION=default hc machine add --via 'sh -c' --name work --session work`. `hc server status` starts a core that is not running, so a status call is also a start. The task never stops a core. It restarts one only through `hc machine update work`, and only when the work core holds no live terminal. With a live terminal it stops and names the count. A `work` machine with another session or transport is never replaced. Change it by hand. On a fresh machine `hc` arrives with herdr-app's first open. Open herdr-app once, then run `install/tasks/27_register_work_core.sh` or the installer again. If the work machine shows `unreachable`, the `default` core's PATH lacks `~/.local/bin`. Try `--via 'sh -lc'`.
+The package holds a clone of the `main` layout, `right`, which puts the sidebar on the right and uses the stock `spaces` list and the `tabs-right` clone. The window shows it after `herdr-app do layout.switch --name right`. Run that once per machine. Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start, so `.gitignore` leaves them out.
 
-## The cores layout
+## Retire the work core
 
-The package holds a clone of the `spaces` mod, `spaces-cores`, which labels the local group "personal", and a clone of the `main` layout, `cores`, which uses it. The window shows it after `herdr-app do layout.switch --name cores`. Run that once per machine. Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start, so `.gitignore` leaves them out.
+The `work` core and its machine are retired. The move command recreates the spaces of a machine on this computer. It is temporary: the change `space-per-change-with-folders` removes it. Etienne runs these steps from a plain terminal, never from an agent shell:
+
+1. Pull `main` in the main checkout. Restow the `herdr-app` package with `-t "$HOME"`. Find dangling links under `~/.config/herdr-app` and `~/.local/share/herdr-app-migrate` and trash them.
+2. `herdr-app do layout.switch --name right`.
+3. Save `herdr-app-migrate stale --machine ''`. Run `herdr-app-migrate move --machine work`. Read the printed lines: one per terminal, `<space>`, `<tab>`, the listed terminal, the new pane, and `claude-code <id> resumed`, `codex <id> resumed` or `shell`. A skipped space prints `skipped` and its name.
+4. Give every original work agent a verified replacement before step 5. Check each resumed agent against its work pane. A space printed as `skipped`, or a work agent whose pane got a shell (no record), moves by hand: create the space, or run `claude --resume <id>` or `codex resume <id>` in its pane. Then quit each work agent. Until then one session runs in two processes. Type in neither copy.
+5. `herdr-app-migrate stale --machine work`, then `herdr-app-migrate close --machine work <ids>`.
+6. `HC_SESSION=default hc machine rm work`.
+7. `HC_SESSION=work hc server stop`.
+8. Trash `~/.local/state/herdr-app/agents/work` and `~/.config/herdr-app/layouts/.state/cores.json`.
+
+The move reads `herdr-app ls` and the agent records of core `work`. A pane that shows `claude-code` or `codex` and has a record under its terminal resumes that session, with its permission flags. Every other pane gets a login shell in its space folder. Moved panes split to the right in listed order; ratios and shapes are not kept. The move creates spaces only. It never closes or changes a work space. It refuses the whole move, before it creates a space, when a work space has an empty tab. To undo a wrong run, close only the ids that are new in a second `stale --machine ''` listing, or the id an "incomplete" refusal names, with `close --machine ''`, then run the move again. A half-built space is skipped on a rerun until it is closed.
 
 ## Stale spaces
 
 `herdr-app-migrate stale --machine ''` lists the live spaces of this computer. `recent` entries are not listed. Etienne approves the list. Then `herdr-app-migrate close --machine '' <id>…` closes only those ids, or nothing. Close them before the first `build`, or `build` skips their names.
 
-## Migration, per side
+## Migration from the TUI
 
-1. `herdr-app-migrate build --tui <session> --machine '' --dry-run` previews every space, tab, split and start command, and sends nothing. Use `--machine work` and the work TUI session for the work side.
+1. `herdr-app-migrate build --tui <session> --machine '' --dry-run` previews every space, tab, split and start command, and sends nothing. A registered machine takes its own `--machine` name and TUI session.
 2. Run it again without `--dry-run`. It reads the whole TUI session and checks every layout first, so a refused layout creates nothing. It skips a workspace whose name is already a space on that machine, so a second run creates nothing. It prints one line per TUI pane: space, tab, TUI pane, herdr-app pane, and `claude <id> started`, `codex <id> started` or `shell`.
 3. A failure after a space exists names that space and its id. Approve closing it, close it, and run again.
 4. Etienne checks each resumed agent against its TUI pane, then quits each TUI agent himself. Until then one session runs in two processes. Type in neither copy.
@@ -25,7 +36,7 @@ Ratios of splits are not kept, and running programs and scrollback do not move.
 
 ## After a core restart
 
-A core restart ends every agent. Every kept terminal gets a shell in its last folder. After both cores run, run `herdr-app-agents restore` from a plain terminal. It resumes each session that ran at shutdown in its own pane, with the same id, and prints how many it restored.
+A core restart ends every agent. Every kept terminal gets a shell in its last folder. After the core runs, run `herdr-app-agents restore` from a plain terminal. It resumes each session that ran at shutdown in its own pane, with the same id, and prints how many it restored.
 
 A `SessionStart` hook in Claude and Codex (`herdr-app-agents record`) writes one record per pane under `~/.local/state/herdr-app/agents/<core>/<terminal>.json`. Restore picks the records whose transcript changed in the 10 minutes before shutdown, and types only into a bare shell. A skipped pane gets one stderr line. For a pane with no record, run `claude --resume` or `codex resume` there and pick the session, or use the id from the pairing list.
 

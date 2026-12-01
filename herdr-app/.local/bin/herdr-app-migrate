@@ -1,10 +1,11 @@
 #!/usr/bin/env ruby
-# Moves herdr TUI workspaces into herdr-app spaces. Runbook: dotfiles-maintenance, references/herdr-app-cores.md
+# Moves herdr TUI workspaces into herdr-app spaces, and the spaces of one machine onto this computer (move). Runbook: dotfiles-maintenance, references/herdr-app-cores.md
 require "optparse"
 library = File.expand_path("../share/herdr-app-migrate", File.dirname(File.realpath(__FILE__)))
-%w[command_line tui_session machine stale_spaces].each { |name| require File.join(library, name) }
+%w[command_line tui_session machine stale_spaces listed_space].each { |name| require File.join(library, name) }
+require File.expand_path("../share/herdr-app-agents/agent_record", File.dirname(File.realpath(__FILE__)))
 
-USAGE = "usage: herdr-app-migrate build --tui SESSION --machine NAME [--dry-run] | stale|close --machine NAME [id...]".freeze
+USAGE = "usage: herdr-app-migrate build --tui SESSION --machine NAME [--dry-run] | move --machine NAME | stale|close --machine NAME [id...]".freeze
 
 #: (String tui_name, HerdrAppMigration::Machine machine, bool dry_run) -> void
 def build(tui_name, machine, dry_run)
@@ -21,17 +22,26 @@ def build(tui_name, machine, dry_run)
   end
 end
 
+# Rebuilds every space of machine `from` as a personal space; resumes shown agents from their agent records.
+#: (String from) -> void
+def move(from)
+  spaces = HerdrAppMigration::ListedSpace.listed(from, records: HerdrAppAgents::RecordStore.new.records)
+  machine = HerdrAppMigration::Machine.new("")
+  spaces.each { |space| puts(space.move_to(machine)) }
+end
+
 options = {}
 parser = OptionParser.new
 parser.on("--tui SESSION") { |value| options[:tui] = value }
 parser.on("--machine NAME") { |value| options[:machine] = value }
 parser.on("--dry-run") { options[:dry_run] = true }
 command, *ids = parser.parse(ARGV)
-abort("herdr-app-migrate: #{USAGE}") unless options[:machine] && %w[build stale close].include?(command)
+abort("herdr-app-migrate: #{USAGE}") unless options[:machine] && %w[build move stale close].include?(command)
 
 begin
   case command
   when "build" then build(options.fetch(:tui) { abort("herdr-app-migrate: --tui is required") }, HerdrAppMigration::Machine.new(options[:machine]), options[:dry_run])
+  when "move" then move(options[:machine])
   when "stale" then puts(HerdrAppMigration::StaleSpaces.new(options[:machine]).listing)
   else HerdrAppMigration::StaleSpaces.new(options[:machine]).close(ids)
   end
