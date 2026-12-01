@@ -54,6 +54,18 @@ class HerdrAppModsInstallTest < Minitest::Test
 
     refute_predicate(status, :success?)
     assert_match(/space-folders/, stderr)
+    assert_match(/ctrl-shift-l/, stderr)
+    refute_match(/ORIG_HEAD/, stderr)
+  end
+
+  def test_a_failed_check_after_a_pull_names_the_rollback
+    run_task
+    push_upstream("mods/space-folders/extra.js", "// new")
+
+    _stdout, stderr, status = run_task(check_status: 1)
+
+    refute_predicate(status, :success?)
+    assert_match(/reset --hard ORIG_HEAD/, stderr)
   end
 
   def test_the_task_skips_the_check_without_herdr_app
@@ -127,25 +139,25 @@ class HerdrAppModsInstallTest < Minitest::Test
 
   def make_upstream
     bare = File.join(@base, "jankeesvw/herdr-space-folders")
-    seed = File.join(@tmp, "seed")
+    upstream_work = File.join(@tmp, "upstream_work")
     FileUtils.mkdir_p(File.dirname(bare))
-    git(@tmp, "init", "--quiet", "--initial-branch=main", seed)
-    FileUtils.mkdir_p(File.join(seed, "mods/space-folders"))
-    File.write(File.join(seed, "mods/space-folders/mod.json"), "{}")
-    git(seed, "add", "-A")
-    commit(seed, "initial")
-    git(@tmp, "clone", "--quiet", "--bare", seed, bare)
-    git(seed, "remote", "add", "origin", bare)
-    git(seed, "fetch", "--quiet", "origin")
-    git(seed, "branch", "--set-upstream-to=origin/main", "main")
+    git(@tmp, "init", "--quiet", "--initial-branch=main", upstream_work)
+    FileUtils.mkdir_p(File.join(upstream_work, "mods/space-folders"))
+    File.write(File.join(upstream_work, "mods/space-folders/mod.json"), "{}")
+    git(upstream_work, "add", "-A")
+    commit(upstream_work, "initial")
+    git(@tmp, "clone", "--quiet", "--bare", upstream_work, bare)
+    git(upstream_work, "remote", "add", "origin", bare)
+    git(upstream_work, "fetch", "--quiet", "origin")
+    git(upstream_work, "branch", "--set-upstream-to=origin/main", "main")
   end
 
   def push_upstream(path, content)
-    seed = File.join(@tmp, "seed")
-    File.write(File.join(seed, path), content)
-    git(seed, "add", "-A")
-    commit(seed, "more")
-    git(seed, "push", "--quiet", "origin", "main")
+    upstream_work = File.join(@tmp, "upstream_work")
+    File.write(File.join(upstream_work, path), content)
+    git(upstream_work, "add", "-A")
+    commit(upstream_work, "more")
+    git(upstream_work, "push", "--quiet", "origin", "main")
   end
 
   def commit(directory, message)
