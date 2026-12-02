@@ -278,6 +278,8 @@ Not checked: the dotfiles repository has no Steepfile; signatures are inline RBS
 - A busy agent is `working` only; `blocked` is not busy. Follows the agreed decision wording.
 - The coordinator runs `ship` in a subshell inside the worktree (`ship` reads `HEAD`), spelling the path out in full (the consent guard cannot expand variables after `cd`), and then runs `retire <main>/.worktrees/<slug>` from main.
 - Rex left the repository on main (`11e2cc6b`) after acceptance: its `worktree-pane` path and test are gone, so this change touches neither. The Decision that names Rex still holds for the plain terminal and the herdr TUI.
+- Live check, Codex: its `workspace-write` sandbox denies writes to `.git`, and `git worktree remove` deleted the tracked files before it failed on `.git/worktrees/<name>`. `retire` now probes the admin directory with a create-and-delete before it detaches or removes, and `Sweep#retire` probes again before any removal step, so a refusal keeps the worktree whole.
+- Live check, shell caller: `hc wait` returns only when the terminal stops working, so a plain shell ran to the full `RETIRE_WAIT`. `retire` runs `hc wait` only when `hc get <terminal> --json` reports a status record, which exists only while an agent runs there; a shell goes straight to the delay.
 - No conflict with `## Decisions`.
 
 ## Integration points
@@ -316,7 +318,7 @@ Not checked: the dotfiles repository has no Steepfile; signatures are inline RBS
 ## Risks
 
 - The detached process may die with the space if hc kills more than the terminal's session. `Process.daemon` calls `setsid`; the order is close, then remove, so the worst case is a clean merged worktree that the next pull sweep collects. Verify live in a sandbox before delivery.
-- Codex's command sandbox may reap a detached child. Check `retire` once from Codex.
+- Codex's command sandbox denies writes to `.git`. The live check found `git worktree remove` half-removing the worktree there. `retire` now probes write access to the worktree's git admin directory first and refuses with `cannot write <path>; run retire outside the Codex sandbox`, synchronously, exit 1, nothing removed; the finish skill tells Codex to run `retire` outside the sandbox. The sandbox may also reap a detached child: check the retire log when the worktree stays.
 - The pull-hook sweep changes behaviour: a merged worktree with a busy agent, or with a HEAD that differs from the PR head, now stays. Both are conservative.
 - A race: an agent can start working between the busy check and `space.close`. The window is milliseconds; agreed as best effort.
 - `hc wait` also ends on a message typed into the caller; the delay then starts early. A report can still be cut off in that case.
@@ -343,6 +345,8 @@ Not checked: the dotfiles repository has no Steepfile; signatures are inline RBS
 - Invariant: a distinct coordinator's space never closes, enforced by `Panes#close_change_space` → `test/herdr_app_panes_test.rb` `test_close_at_including_own_keeps_a_space_that_holds_another_coordinator`
 - Invariant: one retirement at a time, enforced by `Repository#exclusively` → `test/finish_retire_test.rb` `test_waits_for_a_running_sweep_to_release_the_lock`
 - Invariant: a late refusal without `--notify` only logs → `test/finish_retire_test.rb` `test_logs_a_late_refusal_without_notify`
+- A read-only git admin directory refuses `retire` before it detaches, with every tracked file intact → `test/finish_retire_test.rb` `test_refuses_before_it_detaches_when_the_admin_directory_is_read_only`; `test/worktree_sweep_test.rb` `test_retire_keeps_every_file_when_the_admin_directory_is_read_only`
+- A shell caller goes straight to the delay, without `hc wait` → `test/finish_retire_test.rb` `test_goes_straight_to_the_delay_when_the_caller_terminal_runs_no_agent`
 - Live: a detached `retire` outlives its closed change space → check: herdr-app sandbox run, recorded with `delivery-evidence`.
 
 Per changed file, the unit tests expected:
