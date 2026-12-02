@@ -17,7 +17,7 @@ done
 source=$shared/yazi.toml
 [ -f "$source" ] || source=/dev/null
 awk '
-  /^\[mgr\]$/ { print; print "ratio = [0, 1, 0]"; seen = 1; inmgr = 1; next }
+  /^\[mgr\][[:space:]]*(#.*)?$/ { print; print "ratio = [0, 1, 0]"; seen = 1; inmgr = 1; next }
   /^\[/ { inmgr = 0 }
   inmgr && /^[[:space:]]*ratio[[:space:]]*=/ { next }
   { print }

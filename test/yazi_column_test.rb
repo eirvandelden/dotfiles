@@ -49,6 +49,13 @@ class YaziColumnTest < Minitest::Test
   end
 
   #: () -> void
+  def test_a_mgr_header_with_trailing_space_or_a_comment_gets_the_ratio
+    run_column(shared: "[mgr]  # manager\nshow_hidden = true\n")
+
+    assert_equal("[mgr]  # manager\nratio = [0, 1, 0]\nshow_hidden = true\n", log("yazi.toml"))
+  end
+
+  #: () -> void
   def test_yazi_column_honours_yazi_config_home
     alternate = File.join(@dir, "alt")
     FileUtils.mkdir_p(alternate)
