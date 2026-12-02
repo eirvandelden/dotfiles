@@ -120,7 +120,6 @@ main() {
   run_task "50_stow_all.sh" "$root"
   run_task "51_configure_glow_style.sh" "$root"
   run_task "52_install_herdr_plugins.sh" "$root"
-  run_task "53_configure_rex_defaults.sh" "$root"
   run_task "54_prepare_state_dirs.sh" "$root"
   run_task "55_install_herdr_app_mods.sh" "$root"
 

@@ -137,7 +137,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_equal([ nil, "p61" ], herdr_app_openings.map { |request| request["pane"] })
   end
 
-  def test_auto_changes_the_prompt_as_in_rex
+  def test_auto_changes_the_prompt
     hand_off("plan", SLUG, "--auto")
     hand_off("implement", SLUG, "--auto")
     plan, implement = herdr_app_openings.map { |request| prompt_of(request) }

@@ -60,14 +60,14 @@ class StateDirsInstallTest < Minitest::Test
     assert_equal("puts 1\n", File.read(state("irb/history")))
   end
 
-  def test_install_runs_the_task_after_the_rex_step
+  def test_install_runs_the_task_after_the_herdr_plugins_step
     lines = File.readlines(File.join(REPO_ROOT, "install.sh"))
-    rex = lines.index { |line| line.include?(%(run_task "53_configure_rex_defaults.sh")) }
+    plugins = lines.index { |line| line.include?(%(run_task "52_install_herdr_plugins.sh")) }
     state = lines.index { |line| line.include?(%(run_task "54_prepare_state_dirs.sh")) }
 
-    refute_nil(rex)
+    refute_nil(plugins)
     refute_nil(state)
-    assert_operator(state, :>, rex)
+    assert_operator(state, :>, plugins)
   end
 
   def test_the_step_is_executable
