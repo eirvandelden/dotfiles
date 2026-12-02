@@ -245,6 +245,20 @@ class FinishRetireTest < Minitest::Test
     assert_empty(calls)
   end
 
+  def test_a_non_numeric_delay_is_a_refusal_not_a_backtrace
+    _, stderr, status = retire(@worktree, chdir: @repo, env: herdr_app_env.merge("RETIRE_DELAY" => "soon"))
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/\Aretire: RETIRE_DELAY must be a number, got "soon"\n\z/, stderr)
+  end
+
+  def test_a_non_numeric_wait_is_a_refusal_not_a_backtrace
+    _, stderr, status = retire(@worktree, chdir: @repo, env: herdr_app_env.merge("RETIRE_WAIT" => ""))
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/\Aretire: RETIRE_WAIT must be a number/, stderr)
+  end
+
   def test_retirement_closes_with_including_own_and_records_the_outcome_in_process
     sweeps = []
     sweep = Object.new

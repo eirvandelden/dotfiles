@@ -9,9 +9,18 @@ require_relative "change_scope"
 class Retirement
   class Refused < StandardError; end
 
+  # The number of seconds in the environment variable name, or default. Raises Refused when it is not a number.
+  #: (String name, String default) -> Float
+  def self.seconds(name, default)
+    value = ENV.fetch(name, default)
+    Float(value)
+  rescue ArgumentError
+    raise Refused, "#{name} must be a number, got #{value.inspect}"
+  end
+
   #: (worktree: String, ?notify: String?, ?delay: Float, ?wait: Float, ?scope: String?, ?caller_dir: String, ?repository: untyped, ?sweep: untyped, ?detach: untyped) -> void
-  def initialize(worktree:, notify: nil, delay: Float(ENV.fetch("RETIRE_DELAY", "5")),
-                 wait: Float(ENV.fetch("RETIRE_WAIT", "300")), scope: ChangeScope.current,
+  def initialize(worktree:, notify: nil, delay: Retirement.seconds("RETIRE_DELAY", "5"),
+                 wait: Retirement.seconds("RETIRE_WAIT", "300"), scope: ChangeScope.current,
                  caller_dir: Dir.pwd, repository: WorktreeTools::Repository.new("retire", time_limit: 30),
                  sweep: WorktreeTools::Sweep.new("retire", time_limit: 30), detach: -> { Process.daemon(true) })
     @worktree = File.realpath(worktree)
