@@ -269,7 +269,7 @@ class HerdrAppPanes
     return if ENV.fetch("HC_TERMINAL_ID", "").empty?
 
     pane_cli = ENV.fetch("HERDR_APP_PANE", "").empty? ? "herdr-app-pane" : ENV.fetch("HERDR_APP_PANE")
-    system(pane_cli, "close-idle", @slug) || warn("The stage panes stay open: #{pane_cli} close-idle #{@slug} failed.")
+    system(pane_cli, "close-idle", @slug) || warn("The stage terminals stay open: #{pane_cli} close-idle #{@slug} failed.")
   end
 end
 
