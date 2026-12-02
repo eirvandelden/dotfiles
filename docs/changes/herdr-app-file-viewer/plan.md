@@ -36,6 +36,7 @@ In herdr-app, Etienne cannot browse the files of the worktree an agent works in 
 - `packages.conf`: `yazi` in `STOW` and in `BREW`. `CLAUDE.md`: `yazi` in the package list.
 - Reword the comments and the one test name that still say the Files and Changes panels follow a pane's folder.
 - Glossary terms agreed below.
+- Blank the h1 to h6 heading prefixes in `glow/Library/Preferences/glow/solunized.json`.
 
 ## Out of scope
 
@@ -75,6 +76,7 @@ In herdr-app, Etienne cannot browse the files of the worktree an agent works in 
 - Add `yazi` to `BREW` in `packages.conf` — `; f` breaks on a fresh machine without it.
 - Generate the one-column config per run with a `yazi-column` launcher — Etienne chose it at the design gate over a second, duplicated config file; settings live once.
 - Delivery autonomous, no Codex review — chosen in the interview; the change is mostly config.
+- After the first live look (2026-12-02), glow headings drop their `#` prefixes: the h1 to h6 `prefix` keys in `glow/Library/Preferences/glow/solunized.json` become empty — Etienne wants markdown rendered as the old herdr file viewer showed it, with no `#`, `*`, `-` or `_` markers. The style is a committed copy of a generated solunized file, so the same change belongs upstream in solunized before its next sync.
 
 ## Open questions
 
@@ -204,6 +206,7 @@ Not checked: the change adds no Ruby production code; the new Ruby test methods 
 - `CLAUDE.md` — `yazi` in the package list.
 - `herdr-app/.config/herdr-app/scripts/hand-off-plan.sh`, `herdr-app/.local/share/herdr-app-pane/panes.rb`, `test/herdr_app_panes_test.rb` — comment and test-name wording.
 - `GLOSSARY.md` — the four new terms, on acceptance.
+- `glow/Library/Preferences/glow/solunized.json` — empty heading prefixes; `test/glow_package_test.rb` — `test_headings_render_without_hash_prefixes`.
 
 ## Order of work
 
@@ -237,6 +240,7 @@ Not checked: the change adds no Ruby production code; the new Ruby test methods 
 - `q` closes the files split → check (hard gate, order of work step 3): press `q` in the sandbox split; the pane closes, as `; g` does after quitting lazygit.
 - No Files or Changes button and no right-hand panel in the `right` layout → `test/herdr_app_look_test.rb` `test_the_cloned_tabs_mod_keeps_no_panel_state` and `test_the_work_body_holds_only_the_main_block`, plus check: the sandbox tab bar.
 - A fresh machine installs and stows yazi → `test/yazi_column_test.rb` `test_packages_conf_installs_and_stows_yazi`, plus `test/stow_package_roots_test.rb` (existing) covering the new folder.
+- Markdown headings render without `#` prefixes → `test/glow_package_test.rb` `test_headings_render_without_hash_prefixes`, plus check: glow output of `plan.md` with this style holds no line that starts with `#`.
 - Invariant: the shared config holds one `[mgr]` table, enforced by the file's form → `test/yazi_column_test.rb` `test_the_shared_config_writes_mgr_as_one_table_header`.
 - Invariant: the column config lives only while yazi runs, enforced by the traps → `test/yazi_column_test.rb` `test_the_column_config_is_removed_after_yazi_exits`.
 - Invariant: arguments and exit status pass through → `test/yazi_column_test.rb` `test_arguments_pass_to_yazi`, `test_yazi_exit_status_passes_through`.
