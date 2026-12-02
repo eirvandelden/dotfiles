@@ -1,8 +1,7 @@
 require "common"
+require "removal"
 require "json"
 require "open3"
-require "rbconfig"
-require "tempfile"
 
 module WorktreeTools
   # Removes the worktrees under .worktrees/ whose work has merged. Run it from the repository root.
@@ -11,8 +10,6 @@ module WorktreeTools
   class Sweep
     include Helpers
 
-    PANE = File.expand_path("../worktree-pane", __dir__)
-    REMOVE = File.expand_path("../worktree-remove", __dir__)
     REASONS = {
       outside: "it is not a worktree under .worktrees/",
       dirty: "it has uncommitted changes",
@@ -25,6 +22,7 @@ module WorktreeTools
     def initialize(program, time_limit: nil)
       @program = program
       @time_limit = time_limit
+      @removal = Removal.new(program)
     end
 
     #: (default_branch: String, ?keep: Array[String]) -> void
@@ -34,6 +32,12 @@ module WorktreeTools
         trimmed = dir.chomp("/")
         sweep_one(trimmed, default_branch) unless kept.include?(File.realpath(trimmed))
       end
+    end
+
+    # Why git could not remove the admin directory of the worktree at dir, or nil when it can.
+    #: (String dir) -> String?
+    def write_blocker(dir)
+      @removal.write_blocker(dir)
     end
 
     # Why the finish step must keep the worktree at dir, or nil when it may go: outside .worktrees/, uncommitted
@@ -54,10 +58,10 @@ module WorktreeTools
       return reason if reason
 
       branch = worktree_branch(dir)
-      closed, error = close_pane(dir, including_own)
+      closed, error = @removal.close_pane(dir, including_own)
       return "pane close failed: #{error.strip}" unless closed
 
-      removal_failure(dir, branch)
+      @removal.failure(dir, branch)
     end
 
     private
@@ -70,8 +74,13 @@ module WorktreeTools
 
       state, head = pr_state_and_head(branch)
       return if fresh?(dir, branch, state, default_branch)
+      return @removal.sweep(dir, branch, forced: true) if merged_at_head?(dir, state, head)
 
-      remove_worktree(dir, branch, state, head) if removable?(dir, branch, state, default_branch, head)
+      @removal.sweep(dir, branch, forced: false) if reached_main?(dir, branch, state, default_branch)
+    end
+
+    def merged_at_head?(dir, state, head)
+      state == "MERGED" && head == branch_sha(dir, "HEAD")
     end
 
     # The first of the reasons the worktree stays, as a REASONS key, or nil.
@@ -96,9 +105,7 @@ module WorktreeTools
 
     # A MERGED branch whose HEAD is not the PR head holds commits the PR never received: it goes only when
     # origin's default branch contains it anyway.
-    def removable?(dir, branch, state, default_branch, head)
-      return true if state == "MERGED" && head == branch_sha(dir, "HEAD")
-
+    def reached_main?(dir, branch, state, default_branch)
       reached = pushed_under_own_name?(dir, branch) && ancestor?(dir, branch, default_branch)
       warn("#{@program}: #{dir}: HEAD differs from the PR head, left alone") if state == "MERGED" && !reached
       reached
@@ -112,7 +119,7 @@ module WorktreeTools
     end
 
     def clean?(dir)
-      output, = git(*artefact_exclusion, "-C", dir, "status", "--porcelain")
+      output, = git(*@removal.artefact_exclusion, "-C", dir, "status", "--porcelain")
       output.strip.empty?
     end
 
@@ -147,86 +154,6 @@ module WorktreeTools
     def ancestor?(dir, branch, default_branch)
       _, status = git("-C", dir, "merge-base", "--is-ancestor", branch, "origin/#{default_branch}")
       status.success?
-    end
-
-    def remove_worktree(dir, branch, state, head)
-      forced = state == "MERGED" && head == branch_sha(dir, "HEAD")
-      closed, error = close_pane(dir, false)
-      $stderr.print(error) unless error.empty?
-      return warn("#{@program}: #{dir}: pane close failed, worktree kept") unless closed
-
-      run_worktree_remove(dir)
-      git_showing_errors(*artefact_exclusion, "worktree", "remove", dir)
-      git_showing_errors("branch", forced ? "-D" : "-d", branch)
-    end
-
-    # nil when every removal step succeeded, else the first failure.
-    def removal_failure(dir, branch)
-      error = remove_helper(dir) ||
-              git_step("git worktree remove", *artefact_exclusion, "worktree", "remove", dir) ||
-              git_step("git branch -D", "branch", "-D", branch)
-      error && "removal stopped: #{error.strip}"
-    end
-
-    def remove_helper(dir)
-      return unless File.executable?(REMOVE)
-
-      _, error, status = Open3.capture3(RbConfig.ruby, REMOVE, dir)
-      "worktree-remove failed: #{error}" unless status.success?
-    end
-
-    # nil when the git command succeeded, else its error text.
-    def git_step(name, *arguments)
-      _output, error, status = Open3.capture3("git", *arguments)
-      "#{name} failed: #{error}" unless status.success?
-    end
-
-    # ["-c", "core.excludesFile=<excludes_file>"], put before every status and worktree remove call.
-    def artefact_exclusion
-      [ "-c", "core.excludesFile=#{excludes_file}" ]
-    end
-
-    # A temporary excludes file: the current global excludes (core.excludesFile, else
-    # $XDG_CONFIG_HOME/git/ignore or ~/.config/git/ignore), then "docs/changes/". Written once per run.
-    def excludes_file
-      @excludes_file ||= Tempfile.new("sweep-excludes").tap do |file|
-        file.puts(global_excludes)
-        file.puts("docs/changes/")
-        file.flush
-      end
-      @excludes_file.path
-    end
-
-    def global_excludes
-      path = global_excludes_path
-      File.exist?(path) ? File.read(path) : ""
-    end
-
-    def global_excludes_path
-      configured, = git("config", "--get", "core.excludesFile")
-      return File.expand_path(configured.strip) unless configured.strip.empty?
-
-      config_home = ENV["XDG_CONFIG_HOME"].to_s.empty? ? File.join(Dir.home, ".config") : ENV["XDG_CONFIG_HOME"]
-      File.join(config_home, "git", "ignore")
-    end
-
-    def git_showing_errors(*arguments)
-      _output, error, status = Open3.capture3("git", *arguments)
-      $stderr.print(error) unless status.success?
-    end
-
-    # [true, stderr] when worktree-pane closed whatever shows dir; [false, stderr] when it refused (a herdr-app
-    # change space that stays open), with its reason.
-    def close_pane(dir, including_own)
-      arguments = including_own ? [ "--including-own" ] : []
-      _, stderr, status = Open3.capture3(RbConfig.ruby, PANE, "close", dir, *arguments)
-      [ status.success?, stderr ]
-    end
-
-    def run_worktree_remove(dir)
-      return unless File.executable?(REMOVE)
-
-      Open3.capture2(RbConfig.ruby, REMOVE, dir)
     end
 
     def git(*arguments)

@@ -157,6 +157,23 @@ class WorktreeSweepTest < Minitest::Test
     assert(branch?("merged-branch"))
   end
 
+  def test_retire_keeps_every_file_when_the_admin_directory_is_read_only
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED")
+    admin = File.join(@repo, ".git", "worktrees", "merged-branch")
+    FileUtils.chmod(0o555, admin)
+
+    answer = sweep_answer("retire", merged)
+
+    assert_match(%r{cannot write .*worktrees/merged-branch; run retire outside the Codex sandbox}, answer)
+    assert_equal("more work", File.read(File.join(merged, "file-more-work.txt")))
+    assert_empty(git(merged, "status", "--porcelain"))
+    assert(branch?("merged-branch"))
+  ensure
+    FileUtils.chmod(0o755, admin) if admin && File.directory?(admin)
+  end
+
   def test_keeps_a_merged_worktree_whose_head_differs_from_the_pr_head
     merged = add_worktree("merged-branch")
     commit(merged, "more work")

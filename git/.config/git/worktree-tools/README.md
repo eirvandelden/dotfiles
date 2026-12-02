@@ -132,6 +132,7 @@ stow:
    - `puma_dev.rb` - Puma-dev symlink management
    - `repository.rb` - Main working tree, default branch and the per-repository sweep lock
    - `sweep.rb` - Removal of merged worktrees, shared by `worktree-create` and `worktree-sweep`
+   - `removal.rb` - The removal steps of one worktree (panes, helper, `git worktree remove`, branch), used by `sweep.rb`
 
 2. **Executable Scripts**
    - `worktree-setup` - Main orchestration (detect → config → stow → puma-dev)
