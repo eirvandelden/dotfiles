@@ -40,7 +40,7 @@ herdr-app-pane close [<terminal>]
 
 ## Never
 
-- Never run `herdr pane`, `herdr tab` or any other `herdr` command. The old herdr TUI serves no herdr-app terminal.
+- Never run `herdr tab`, a `herdr` pane command or any other `herdr` command. The old herdr TUI serves no herdr-app terminal.
 - Never use `HERDR_ENV` or `herdr-automate`. Never follow the stale skills `herdr-gpui-browser` and `herdr-automations`.
 - Never run a bare `herdr-app do tab.new` without `space`. It opens the tab in the selected space, which can be the wrong space.
 - herdr-app has no browser tab. Give Etienne the URL or the file path instead.
