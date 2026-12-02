@@ -20,7 +20,15 @@ Then run `bin/test test/herdr_app_look_test.rb`. `test_the_themes_match_the_solu
 
 ## The tabs bar
 
-`mods/tabs-right/` is a clone of the shipped `tabs` mod. It has one change: its traffic-light padding drops the sidebar-width term, because the sidebar is not left of the tabs bar. The clone gets no herdr-app updates. When `test_the_cloned_tabs_mod_differs_from_tabs_only_in_the_padding` fails, clone `tabs` again in a sandbox home with `herdr-app do mod.clone '{"name":"tabs","as":"tabs-right"}'`. Copy `main.js`, `mod.json` and the `.svg` files into the package. Do not copy `jsconfig.json` or the `.d.ts` files. Then remove ` - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0)` from the padding line.
+`mods/tabs-right/` is a clone of the shipped `tabs` mod. It has three hand edits, listed in `HAND_EDITS` in `test/herdr_app_look_test.rb`:
+
+1. The traffic-light padding drops the sidebar-width term, because the sidebar is not left of the tabs bar.
+2. `enabled` drops `issues` from `workspace.panels` and adds it back only when the layout holds an `issues` block.
+3. An Issues panel button follows the Changes button. Its icon is `data/issues/icons/issue.svg`, which the issues mod writes on its first run.
+
+The clone gets no herdr-app updates. When `test_the_cloned_tabs_mod_differs_from_tabs_only_in_the_hand_edits` fails, clone `tabs` again in a sandbox home with `herdr-app do mod.clone '{"name":"tabs","as":"tabs-right"}'`. Copy `main.js`, `mod.json` and the `.svg` files into the package. Do not copy `jsconfig.json` or the `.d.ts` files. Then apply the three hand edits again: remove ` - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0)` from the padding line, and make the other two edits as `HAND_EDITS` shows.
+
+The Issues view comes from the third-party `issues` mod. `packages.conf` lists it in `HERDR_APP_MODS`, and task 55 clones and links it. The `issues` block in `layouts/right.json` and the `; i` key use it.
 
 ## Check a mod
 

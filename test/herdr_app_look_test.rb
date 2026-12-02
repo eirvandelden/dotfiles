@@ -17,6 +17,18 @@ class HerdrAppLookTest < Minitest::Test
   OWNED_THEMES = PERSONAL_PAIR.values.freeze
   SHIPPED_PADDING_TERM = " - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0)".freeze
   CLONED_PADDING = "Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom)".freeze
+  SHIPPED_ENABLED = 'const enabled = shared("workspace.panels") ?? ["files", "changes"];'.freeze
+  CHANGES_BUTTON = '      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", ' \
+                   '"mods/changes/changes.svg")))'.freeze
+  ISSUES_BUTTON = '      .when(enabled.includes("issues"), el => el.child(panelButton("issues", "Issues", ' \
+                  '"data/issues/icons/issue.svg")))'.freeze
+  # The hand edits to the shipped tabs main.js, applied in order after the mods/tabs/ rename: shipped text => cloned text.
+  HAND_EDITS = {
+    SHIPPED_PADDING_TERM => "",
+    SHIPPED_ENABLED => 'const enabled = (shared("workspace.panels") ?? ["files", "changes"]).filter(id => id !== "issues")' \
+                       '.concat(find(root, "issues") ? ["issues"] : []);',
+    CHANGES_BUTTON => "#{CHANGES_BUTTON}\n#{ISSUES_BUTTON}"
+  }.freeze
 
   def test_the_sidebar_is_the_last_child_of_the_root
     assert_equal(%w[work sidebar], layout.fetch("children").map { |child| child["id"] })
@@ -105,12 +117,22 @@ class HerdrAppLookTest < Minitest::Test
     refute_includes(source, "sidebar?.size?.px")
   end
 
-  def test_the_cloned_tabs_mod_differs_from_tabs_only_in_the_padding
+  def test_the_cloned_tabs_mod_offers_the_issues_panel_button
+    source = mod_source("tabs-right", "main.js")
+
+    assert_includes(source, ISSUES_BUTTON)
+    assert_includes(source, HAND_EDITS.fetch(SHIPPED_ENABLED))
+    assert_operator(source.index(ISSUES_BUTTON), :>, source.index(CHANGES_BUTTON))
+  end
+
+  def test_the_cloned_tabs_mod_differs_from_tabs_only_in_the_hand_edits
     shipped_main = File.join(SHIPPED_TABS, "main.js")
     skip("no shipped tabs mod at #{SHIPPED_TABS}") unless File.file?(shipped_main)
     shipped = File.read(shipped_main)
 
-    assert_includes(shipped, SHIPPED_PADDING_TERM, "the shipped tabs mod changed its padding: re-clone it")
+    HAND_EDITS.each_key do |anchor|
+      assert_includes(shipped, anchor, "the shipped tabs mod changed around #{anchor[0, 40]}: re-clone it")
+    end
     assert_equal(cloned_main(shipped), mod_source("tabs-right", "main.js"))
     assert_clone_names_tabs_as_its_source
     shipped_assets.each do |path|
@@ -206,9 +228,11 @@ class HerdrAppLookTest < Minitest::Test
   end
 
   # The shipped tabs main.js as `herdr-app do mod.clone` writes it (asset paths under mods/tabs-right/),
-  # with the one hand edit: the padding drops the sidebar-width term.
+  # with the HAND_EDITS: the padding drops the sidebar-width term and the Issues panel button joins the bar.
   def cloned_main(shipped)
-    shipped.gsub("mods/tabs/", "mods/tabs-right/").sub(SHIPPED_PADDING_TERM, "")
+    HAND_EDITS.reduce(shipped.gsub("mods/tabs/", "mods/tabs-right/")) do |text, (anchor, edit)|
+      text.sub(anchor) { edit }
+    end
   end
 
   # mod.clone adds cloned_from to mod.json and changes nothing else in it.
