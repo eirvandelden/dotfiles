@@ -338,7 +338,7 @@ class FinishRetireTest < Minitest::Test
 
   def environment(env)
     { "PATH" => "#{@bin}:#{ENV.fetch('PATH')}", "HOME" => @root, "RETIRE_DELAY" => "0", "RETIRE_CALLS" => @calls,
-      "GH_STUB_PRS" => File.join(@root, "prs.txt"), "HC_TERMINAL_ID" => nil, "HERDR_ENV" => nil,
+      "GH_STUB_PRS" => File.join(@root, "prs.txt"), "HC_TERMINAL_ID" => nil,
       "HERDR_APP_COORDINATOR" => nil }.merge(env)
   end
 

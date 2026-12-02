@@ -2,9 +2,9 @@
 # Hands an accepted autonomous plan to a Claude coordinator. Run it with no arguments from inside
 # the change's worktree. It refuses, and never starts Claude, unless origin is personal, plan.md
 # is committed and unchanged, accepted with "Delivery: autonomous", and its critique is closed. It then runs the
-# delivery preflight and refuses on any blocker. Inside Herdr the coordinator becomes a pane
-# (hand-off-plan.sh deliver); outside Herdr it becomes a background session (claude --bg) that
-# runs with the configured permission mode and every hook: no permission flag is ever passed.
+# delivery preflight and refuses on any blocker. The coordinator becomes a background session
+# (claude --bg) that runs with the configured permission mode and every hook: no permission flag
+# is ever passed.
 require "open3"
 require "tempfile"
 require "time"
@@ -72,28 +72,6 @@ def run_preflight
   path = ENV.fetch("DELIVERY_PREFLIGHT") { File.join(HERE, "delivery-preflight") }
   ran = system(path)
   refuse("The delivery preflight found blockers (or could not run): Claude was not started.") unless ran
-end
-
-#: -> bool
-def inside_herdr?
-  ENV["HERDR_ENV"] == "1" && !ENV.fetch("HERDR_PANE_ID", "").empty?
-end
-
-# hand-off-plan.sh deliver reuses only .worktrees/<slug> on branch <slug>.
-#: (String slug) -> void
-def check_branch_matches(slug)
-  branch, = git("branch", "--show-current")
-  return if branch == slug
-
-  refuse("Inside Herdr the branch must equal the change slug, because hand-off-plan.sh deliver " \
-         "reuses only .worktrees/#{slug} on branch #{slug}: the current branch is #{branch}.")
-end
-
-#: (String slug) -> bot
-def hand_to_pane(slug)
-  check_branch_matches(slug)
-  scripts = ENV.fetch("HERDR_SCRIPTS_DIR") { File.expand_path("~/.config/herdr/scripts") }
-  exec(File.join(scripts, "hand-off-plan.sh"), "deliver", slug)
 end
 
 #: (String slug, String worktree, String account) -> String
@@ -203,7 +181,6 @@ check_plan(committed_plan(folder))
 run_preflight
 slug = File.basename(folder)
 worktree = git!("rev-parse", "--show-toplevel")
-inside_herdr? && hand_to_pane(slug)
 herdr_directory = File.join(git!("rev-parse", "--path-format=absolute", "--git-common-dir"), "herdr")
 Dir.mkdir(herdr_directory) unless Dir.exist?(herdr_directory)
 hand_to_background(slug, worktree, herdr_directory)

@@ -215,7 +215,7 @@ class WorktreeSweepTest < Minitest::Test
     File.write(pane, "#!/bin/sh\necho 'herdr-app-pane: its space did not close' >&2\nexit 1\n")
     FileUtils.chmod(0o755, pane)
 
-    _, stderr, status = run_script(extra_env: { "HC_TERMINAL_ID" => "t10", "HERDR_APP_PANE" => pane, "HERDR_ENV" => nil })
+    _, stderr, status = run_script(extra_env: { "HC_TERMINAL_ID" => "t10", "HERDR_APP_PANE" => pane })
 
     assert(status.success?, stderr)
     assert(File.directory?(merged))

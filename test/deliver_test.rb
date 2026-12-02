@@ -321,7 +321,6 @@ class DeliverTest < Minitest::Test
     assert(status.success?, stderr)
     assert_includes(stdout, PR_URL)
     assert_equal([ [ "close-idle", SLUG ] ], herdr_app_pane_cli_calls)
-    assert_empty(herdr_calls)
   end
 
   def test_resumes_after_a_failed_push_without_the_folder
@@ -360,7 +359,7 @@ class DeliverTest < Minitest::Test
     stdout, stderr, status = deliver(env: env)
 
     assert(status.success?, stderr)
-    refute_match(/stage panes stay open/, stderr)
+    refute_match(/stage terminals stay open/, stderr)
     assert_includes(stdout, PR_URL)
     assert_equal(1, gh_calls.count { |call| call.start_with?("pr create ") })
     assert_empty(herdr_app_calls)
@@ -523,7 +522,7 @@ class DeliverTest < Minitest::Test
 
   def evidence(*arguments)
     script = File.join(REPO_ROOT, "agents/.agents/skills/finish/scripts/delivery-evidence")
-    _, stderr, status = Open3.capture3(script_environment(false), script, *arguments, chdir: @repo)
+    _, stderr, status = Open3.capture3(script_environment, script, *arguments, chdir: @repo)
     raise("delivery-evidence #{arguments.join(' ')}: #{stderr}") unless status.success?
   end
 
@@ -548,10 +547,10 @@ class DeliverTest < Minitest::Test
     @extra_path = wrapper
   end
 
-  def deliver(*arguments, herdr: false, scripts: @dash_scripts, env: {})
+  def deliver(*arguments, scripts: @dash_scripts, env: {})
     env = { "HERDR_APP_SCRIPTS_DIR" => scripts, "DASH_LOG" => dash_log }.merge(env)
     env["PATH"] = "#{@extra_path}:#{@stub_bin}:#{ENV.fetch('PATH')}" if @extra_path
-    run_script(DELIVER, *arguments, herdr: herdr, env: env)
+    run_script(DELIVER, *arguments, env: env)
   end
 
   def assert_refused_and_untouched(reason)
