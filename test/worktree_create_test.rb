@@ -569,7 +569,9 @@ class WorktreeCreateTest < Minitest::Test
       line = states.find { |entry| entry.start_with?("#{branch}=") }
       exit 1 unless line
 
-      puts line.split("=", 2).last
+      state, head = line.split("=", 2).last.split("@", 2)
+      head ||= IO.popen([ "git", "rev-parse", "refs/heads/#{branch}" ], err: File::NULL, &:read).strip
+      puts %({"state":"#{state}","headRefOid":"#{head}"})
     RUBY
     FileUtils.chmod(0o755, stub)
   end

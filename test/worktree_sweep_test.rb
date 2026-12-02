@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
 require "fileutils"
+require "json"
 require "open3"
 require "timeout"
 require "tmpdir"
@@ -59,6 +60,114 @@ class WorktreeSweepTest < Minitest::Test
     assert(status.success?, stderr)
     refute(File.directory?(merged))
     refute(branch?("merged-branch"))
+  end
+
+  def test_refusal_names_uncommitted_changes
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    File.write(File.join(merged, "notes.txt"), "keep me")
+    write_gh_states("merged-branch" => "MERGED")
+
+    assert_equal("it has uncommitted changes", sweep_answer("refusal", merged))
+  end
+
+  def test_refusal_names_a_detached_head
+    merged = add_worktree("merged-branch")
+    git(merged, "checkout", "--quiet", "--detach")
+
+    assert_equal("its HEAD is detached", sweep_answer("refusal", merged))
+  end
+
+  def test_refusal_names_an_unmerged_pr
+    open_branch = add_worktree("open-branch")
+    commit(open_branch, "more work")
+    write_gh_states("open-branch" => "OPEN")
+
+    assert_equal("its pull request is not merged", sweep_answer("refusal", open_branch))
+  end
+
+  def test_refusal_names_a_head_that_differs_from_the_pr_head
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED@#{'0' * 40}")
+
+    assert_equal("its HEAD differs from the PR head", sweep_answer("refusal", merged))
+  end
+
+  def test_refusal_names_the_main_checkout
+    assert_equal("it is not a worktree under .worktrees/", sweep_answer("refusal", @repo))
+  end
+
+  def test_refusal_is_nil_at_the_pr_head
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED")
+
+    assert_nil(sweep_answer("refusal", merged))
+  end
+
+  def test_retire_removes_the_worktree_and_the_branch
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED")
+
+    assert_nil(sweep_answer("retire", merged))
+    refute(File.directory?(merged))
+    refute(branch?("merged-branch"))
+  end
+
+  def test_retire_answers_the_pane_close_reason_and_keeps_the_worktree
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED")
+    pane = File.join(@enclosing, "pane-stub")
+    File.write(pane, "#!/bin/sh\necho 'herdr-app-pane: its space holds a working agent' >&2\nexit 1\n")
+    FileUtils.chmod(0o755, pane)
+
+    answer = sweep_answer("retire", merged, extra_env: { "HC_TERMINAL_ID" => "t10", "HERDR_APP_PANE" => pane })
+
+    assert_match(/working agent/, answer)
+    assert(File.directory?(merged))
+    assert(branch?("merged-branch"))
+  end
+
+  def test_retire_passes_including_own_to_the_pane_close
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED")
+    log = File.join(@enclosing, "pane-args")
+    pane = File.join(@enclosing, "pane-stub")
+    File.write(pane, "#!/bin/sh\necho \"$@\" > #{log}\n")
+    FileUtils.chmod(0o755, pane)
+
+    assert_nil(sweep_answer("retire", merged, including_own: true,
+                                              extra_env: { "HC_TERMINAL_ID" => "t10", "HERDR_APP_PANE" => pane }))
+    assert_equal("close-at #{File.realpath(@repo)}/.worktrees/merged-branch --including-own", File.read(log).strip)
+  end
+
+  def test_retire_answers_a_failed_worktree_remove_and_keeps_the_branch
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    git(@repo, "worktree", "lock", merged)
+    write_gh_states("merged-branch" => "MERGED")
+
+    answer = sweep_answer("retire", merged)
+
+    assert_match(/removal stopped: git worktree remove/, answer)
+    assert(branch?("merged-branch"))
+  end
+
+  def test_keeps_a_merged_worktree_whose_head_differs_from_the_pr_head
+    merged = add_worktree("merged-branch")
+    commit(merged, "more work")
+    write_gh_states("merged-branch" => "MERGED@#{'0' * 40}")
+
+    _, stderr, status = run_script
+
+    assert(status.success?, stderr)
+    assert(File.directory?(merged))
+    assert(branch?("merged-branch"))
+    assert_match(/HEAD differs from the PR head/, stderr)
   end
 
   def test_sweep_keeps_a_worktree_whose_pane_close_failed
@@ -487,6 +596,18 @@ class WorktreeSweepTest < Minitest::Test
     output
   end
 
+  # What Sweep#refusal or Sweep#retire answers for dir, run in the repository root in a child process.
+  def sweep_answer(method, dir, including_own: false, extra_env: {})
+    lib = File.expand_path("../git/.config/git/worktree-tools/lib", __dir__)
+    keywords = method == "retire" ? ", including_own: #{including_own}" : ""
+    code = "puts WorktreeTools::Sweep.new('test').#{method}(ARGV[0], default_branch: 'main'#{keywords}).inspect"
+    output, error, status = Open3.capture3(script_environment(extra_env), "ruby", "-I", lib, "-rsweep", "-e", code,
+                                           dir, chdir: @repo)
+    flunk(error) unless status.success?
+
+    output.strip == "nil" ? nil : JSON.parse(output.strip)
+  end
+
   def write_gh_states(states)
     File.write(gh_states_file, states.map { |branch, state| "#{branch}=#{state}" }.join("\n"))
   end
@@ -547,7 +668,9 @@ class WorktreeSweepTest < Minitest::Test
       line = states.find { |entry| entry.start_with?("#{ARGV[2]}=") }
       exit 1 unless line
 
-      puts line.split("=", 2).last
+      state, head = line.split("=", 2).last.split("@", 2)
+      head ||= IO.popen([ "git", "rev-parse", "refs/heads/#{ARGV[2]}" ], err: File::NULL, &:read).strip
+      puts %({"state":"#{state}","headRefOid":"#{head}"})
     RUBY
   end
 
