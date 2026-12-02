@@ -50,7 +50,7 @@ Claude runs this in plan mode: this is where the repository gets read and the ap
 - Derive the branch/folder name the same way `worktree-first` does: with an issue, `<issue-number>-<issue-title-in-kebab-case>`, the name GitHub's "Create a branch" button would generate; without one, the kebab-case slug. No prefix either way.
 - Check where this session already is:
   - Inside a linked worktree whose branch already matches that name: write here.
-  - Anywhere else (the main checkout, or a worktree on a different branch): invoke `worktree-first` in its no-pane mode (`--no-pane`) with the derived name before writing anything. It creates `.worktrees/<name>` off `origin/main`, opens no pane, and this skill continues inside it. The pane hand-off is the only plan path that opens a pane.
+  - Anywhere else (the main checkout, or a worktree on a different branch): invoke `worktree-first` in its no-pane mode (`--no-pane`) with the derived name before writing anything. It creates `.worktrees/<name>` off `origin/main`, opens no pane beside this session (in herdr-app it makes the change space, a login shell), and this skill continues inside it. The pane hand-off is the only plan path that opens an agent pane.
 - Never create the branch or the folder from the main checkout.
 
 #### 2. Interview
