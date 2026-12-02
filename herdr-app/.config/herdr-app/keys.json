@@ -119,6 +119,24 @@
         ]
       }
     },
+    "; i": {
+      "command": "pane.split",
+      "args": {
+        "direction": "right",
+        "argv": [
+          "herdr-app-issues"
+        ]
+      }
+    },
+    "; shift-i": {
+      "command": "tab.new",
+      "args": {
+        "name": "issues",
+        "argv": [
+          "herdr-app-issues"
+        ]
+      }
+    },
     "; /": "terminal.search",
     "; shift-p": "app.palette",
     "; ?": "app.help",

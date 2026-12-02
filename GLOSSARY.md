@@ -29,6 +29,7 @@
 - **Hook lineage** — the parent chain from the hook process up to the pane's foreground agent. Only hook runners (`sh`, `bash`, `zsh`, `dash`, `env`, `ruby`, `rv`) may stand between them.
 - **Host module** — a module that herdr-app gives a mod at run time (`herdr`, `gpui-kit`); node cannot resolve it.
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
+- **Issues pane** — the gh-dash that `; i` opens as a right split, or `; shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`; f`) owns "panel".
 - **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. `; ;` types a `;` in a terminal.
 - **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
@@ -37,6 +38,7 @@
 - **Module stub** — a package a test writes into a scratch `node_modules` folder in place of a host module; a PATH stub for imports.
 - **Native lefthook** — the Go executable: `libexec/lefthook-<os>-<arch>/lefthook` inside a gem, or a stand-alone executable such as CI's `/usr/local/bin/lefthook`. Avoid: binary.
 - **Notice** — a one-line message of the viewer, "No changed files" or "Not a git repository", that closes on any key.
+- **Origin repo** — the `owner/name` that the `origin` remote names, only when its URL is on github.com. Avoid: upstream, current repo.
 - **Original** — the directory a git fixture's build block fills once per process; no test gets its path. Avoid: template, seed.
 - **Own core** — the core the agent's terminal runs in: `HC_SESSION`, `default` when unset. Its machine is null for `default` and the core's name otherwise.
 - **Own space** — the space that holds a terminal of the own core: the one listed space on the own core's machine whose hc address is that terminal's `herdr.space` label. Avoid: current space, focused space.
