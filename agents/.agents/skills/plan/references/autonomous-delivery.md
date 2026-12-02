@@ -23,4 +23,4 @@ A stage pane started by `hand-off-plan plan` or `hand-off-plan deliver` is still
 
 Escalation: stop and ask Etienne one concrete question when a choice changes the agreed behaviour, a step needs a permission he has not approved, one problem fails three times, or a finding is still disputed after two rounds. A `Decision needed:` line in a stage report is how a pane raises one of these.
 
-Outside herdr, herdr-app and Rex, run the `implement` stage's `here` backend with the `auto` argument in this session instead of a pane.
+Outside herdr and herdr-app, run the `implement` stage's `here` backend with the `auto` argument in this session instead of a pane.

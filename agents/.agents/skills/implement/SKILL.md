@@ -12,8 +12,8 @@ Builds an accepted `plan.md`. Refuses to start on anything not `Status: accepted
 
 ## Choosing a backend
 
-- No argument, `HERDR_ENV`, `HC_TERMINAL_ID` or `REX_SESSION` set: pane backend — hands the plan to a fresh Sonnet worker pane, the same as today's `handoff` mode did.
-- `here`, or `HERDR_ENV`, `HC_TERMINAL_ID` and `REX_SESSION` unset: build in this session instead — see the `here` backend below for `single`/`split`. Outside herdr, herdr-app and Rex this is the only option — say so in one line before starting, so the pane behaviour isn't silently missed.
+- No argument, `HERDR_ENV` or `HC_TERMINAL_ID` set: pane backend — hands the plan to a fresh Sonnet worker pane, the same as today's `handoff` mode did.
+- `here`, or `HERDR_ENV` and `HC_TERMINAL_ID` unset: build in this session instead — see the `here` backend below for `single`/`split`. Outside herdr and herdr-app this is the only option — say so in one line before starting, so the pane behaviour isn't silently missed.
 
 ## Pane backend
 

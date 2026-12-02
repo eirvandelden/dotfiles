@@ -12,8 +12,8 @@ Get this branch reviewed. The reviewer is report-only: it reads `REVIEW.md` (or 
 
 ## Choosing a backend
 
-- No argument, `HERDR_ENV`, `HC_TERMINAL_ID` or `REX_SESSION` set: pane backend. A fresh agent with an empty context is the reason to review in a pane rather than this session, which has been steering the implementation and cannot see it fresh.
-- `here`, or `HERDR_ENV`, `HC_TERMINAL_ID` and `REX_SESSION` unset: fork the `reviewer` agent in this session (Agent tool, `subagent_type: reviewer`). Outside herdr, herdr-app and Rex this is the only option — say so in one line before running it, so the pane behaviour isn't silently missed.
+- No argument, `HERDR_ENV` or `HC_TERMINAL_ID` set: pane backend. A fresh agent with an empty context is the reason to review in a pane rather than this session, which has been steering the implementation and cannot see it fresh.
+- `here`, or `HERDR_ENV` and `HC_TERMINAL_ID` unset: fork the `reviewer` agent in this session (Agent tool, `subagent_type: reviewer`). Outside herdr and herdr-app this is the only option — say so in one line before running it, so the pane behaviour isn't silently missed.
 
 ## Pane backend
 
