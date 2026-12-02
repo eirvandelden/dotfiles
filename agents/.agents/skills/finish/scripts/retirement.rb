@@ -18,7 +18,7 @@ class Retirement
     raise Refused, "#{name} must be a number, got #{value.inspect}"
   end
 
-  #: (worktree: String, ?notify: String?, ?delay: Float, ?wait: Float, ?scope: String?, ?caller_dir: String, ?repository: untyped, ?sweep: untyped, ?detach: untyped) -> void
+  #: (worktree: String, ?notify: String?, ?delay: Float, ?wait: Float, ?scope: String?, ?caller_dir: String, ?repository: WorktreeTools::Repository, ?sweep: WorktreeTools::Sweep, ?detach: ^() -> void) -> void
   def initialize(worktree:, notify: nil, delay: Retirement.seconds("RETIRE_DELAY", "5"),
                  wait: Retirement.seconds("RETIRE_WAIT", "300"), scope: ChangeScope.current,
                  caller_dir: Dir.pwd, repository: WorktreeTools::Repository.new("retire", time_limit: 30),
