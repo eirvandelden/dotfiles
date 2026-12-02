@@ -35,7 +35,8 @@ class Retirement
     @detach = detach
   end
 
-  # Raises Refused when the change scope is not personal or Sweep#refusal names a reason. When the caller sits
+  # Raises Refused when the change scope is not personal, Sweep#refusal names a reason or Sweep#write_blocker
+  # names one (a read-only .git, as in the Codex sandbox). When the caller sits
   # inside the worktree: prints when it goes, detaches, logs started, runs `hc wait <caller> --timeout <wait>`
   # (herdr-app only, and only when the caller terminal runs an agent), sleeps the delay, retires it with
   # including_own under the repository lock and records the outcome. From outside the worktree it retires without including_own and prints the outcome.
@@ -46,6 +47,9 @@ class Retirement
     Dir.chdir(@repository.root)
     reason = @sweep.refusal(@worktree, default_branch: default_branch)
     raise Refused, reason if reason
+
+    blocker = @sweep.write_blocker(@worktree)
+    raise Refused, blocker if blocker
 
     inside? ? retire_later : retire_now
   end

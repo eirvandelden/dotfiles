@@ -78,4 +78,4 @@ Run by the autonomous-delivery coordinator on a personal repository only (`chang
 
 ## Codex
 
-Same steps, same scripts (`change-scope`, `ship`, `retire`), same contract. A Codex command sandbox may reap the detached `retire`: check the retire log when the worktree stays. Invoked as `$finish`; `--dry-run` prints the same steps. The board mechanism lives in the private `after-push` script, not in this skill.
+Same steps, same scripts (`change-scope`, `ship`, `retire`), same contract. Run `retire` outside the Codex sandbox, with an escalation request: the `workspace-write` sandbox denies writes to `.git`, and `retire` refuses there with `cannot write <path>; run retire outside the Codex sandbox` before it removes anything. A Codex command sandbox may also reap the detached `retire`: check the retire log when the worktree stays. Invoked as `$finish`; `--dry-run` prints the same steps. The board mechanism lives in the private `after-push` script, not in this skill.

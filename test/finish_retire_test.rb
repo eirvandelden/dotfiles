@@ -274,10 +274,22 @@ class FinishRetireTest < Minitest::Test
     assert_match(/\Aretire: RETIRE_WAIT must be a number/, stderr)
   end
 
+  def test_refuses_before_it_detaches_when_the_admin_directory_is_read_only
+    stdout, stderr, status = with_read_only_admin_dir { retire(chdir: @worktree, env: herdr_app_env) }
+
+    assert_equal(1, status.exitstatus)
+    assert_empty(stdout)
+    assert_match(/\Aretire: cannot write .*worktrees\/foo; run retire outside the Codex sandbox\n\z/, stderr)
+    assert_equal([ "initial", "work" ], %w[file.txt work.txt].map { |name| File.read(File.join(@worktree, name)) })
+    refute(File.exist?(log_path))
+    assert_empty(calls)
+  end
+
   def test_retirement_closes_with_including_own_and_records_the_outcome_in_process
     sweeps = []
     sweep = Object.new
     sweep.define_singleton_method(:refusal) { |*, **| nil }
+    sweep.define_singleton_method(:write_blocker) { |*| nil }
     sweep.define_singleton_method(:retire) { |dir, **options| sweeps << [ dir, options ] && nil }
     previous = Dir.pwd
     Dir.chdir(@repo)
@@ -294,6 +306,14 @@ class FinishRetireTest < Minitest::Test
   end
 
   private
+
+  def with_read_only_admin_dir
+    admin = File.join(@repo, ".git", "worktrees", "foo")
+    FileUtils.chmod(0o555, admin)
+    yield
+  ensure
+    FileUtils.chmod(0o755, admin)
+  end
 
   def retire(*arguments, chdir:, env:)
     Open3.capture3(environment(env), RbConfig.ruby, RETIRE, *arguments, chdir: chdir)
