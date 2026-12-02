@@ -94,6 +94,13 @@
     "; shift-t": "tab.rename",
     "; shift-d": "space.close",
     "; f": "layout.toggle:panel",
+    "; i": {
+      "command": "layout.select",
+      "args": {
+        "stack": "panel-body",
+        "child": "issues"
+      }
+    },
     "; shift-f": {
       "command": "tab.new",
       "args": {

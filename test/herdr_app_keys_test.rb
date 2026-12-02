@@ -20,6 +20,7 @@ class HerdrAppKeysTest < Minitest::Test
     "; p" => "tab.prev",
     "; ]" => "space.next",
     "; [" => "space.prev",
+    "; i" => { "command" => "layout.select", "args" => { "stack" => "panel-body", "child" => "issues" } },
     "; a" => "agent.next",
     "; shift-a" => "agent.prev",
     "; d" => "mod.open:agents-done",

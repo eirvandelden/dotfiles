@@ -45,6 +45,13 @@ class HerdrAppLookTest < Minitest::Test
     refute_includes(collect_mods(layout), "tabs")
   end
 
+  def test_the_panel_stack_ends_with_the_issues_panel
+    stack = find_node(layout, "panel-body")
+
+    assert_equal(%w[files changes issues], stack.fetch("children").map { |child| child["id"] })
+    assert_equal("issues", stack.fetch("children").last.dig("content", "mod"))
+  end
+
   def test_panes_are_cards_on_the_frame
     assert_equal(cards_on_a_frame, pane_frame)
     assert_equal("canvas", layout["background"])
