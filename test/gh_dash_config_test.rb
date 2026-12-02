@@ -76,22 +76,15 @@ class GhDashConfigTest < Minitest::Test
     filters.each { |filter| refute_includes(filter.split, "OR", filter) }
   end
 
-  def test_the_deep_review_key_dispatches_between_herdr_and_rex
-    herdr_only = run_deep_review("HERDR_ENV" => "1")
-    assert_equal([ "pane split --current --direction down --focus",
-                   "pane run w1:pNew nvim -c 'silent Octo pr edit 7 o/r'" ], herdr_only.fetch(:herdr))
-    assert_empty(herdr_only.fetch(:rex))
+  def test_the_deep_review_key_splits_a_herdr_pane_in_herdr
+    calls = run_deep_review("HERDR_ENV" => "1")
 
-    rex_only = run_deep_review("REX_SESSION" => "S1")
-    assert_empty(rex_only.fetch(:herdr))
-    assert_match(/\Asplit\b.*--split[= ]below\b.* -- nvim -c silent Octo pr edit 7 o\/r\z/, rex_only.fetch(:rex).first)
+    assert_equal([ "pane split --current --direction down --focus",
+                   "pane run w1:pNew nvim -c 'silent Octo pr edit 7 o/r'" ], calls)
   end
 
-  def test_herdr_wins_over_rex_for_the_deep_review_key
-    calls = run_deep_review("HERDR_ENV" => "1", "REX_SESSION" => "S1")
-
-    refute_empty(calls.fetch(:herdr))
-    assert_empty(calls.fetch(:rex))
+  def test_the_deep_review_key_does_nothing_outside_herdr
+    assert_empty(run_deep_review({}))
   end
 
   def test_diff_pager_is_delta_side_by_side
@@ -100,15 +93,15 @@ class GhDashConfigTest < Minitest::Test
 
   private
 
-  # Runs the C key's command under sh with stub herdr and rex binaries on PATH and the template
-  # variables filled in. Answers what each stub logged, as { herdr: [calls], rex: [calls] }.
+  # Runs the C key's command under sh with a stub herdr on PATH and the template variables filled in.
+  # Answers what the stub logged.
   def run_deep_review(environment)
     Dir.mktmpdir do |dir|
-      %w[herdr rex].each { |name| install_stub(dir, name) }
+      install_stub(dir, "herdr")
       command = keybinding_command.sub("{{.PrNumber}}", "7").sub("{{.RepoName}}", "o/r")
-      env = { "PATH" => "#{dir}:#{ENV.fetch('PATH')}", "STUB_DIR" => dir, "HERDR_ENV" => nil, "REX_SESSION" => nil }
+      env = { "PATH" => "#{dir}:#{ENV.fetch('PATH')}", "STUB_DIR" => dir, "HERDR_ENV" => nil }
       Open3.capture3(env.merge(environment), "sh", "-c", command)
-      %w[herdr rex].to_h { |name| [ name.to_sym, logged_calls(dir, name) ] }
+      logged_calls(dir, "herdr")
     end
   end
 
@@ -123,7 +116,7 @@ class GhDashConfigTest < Minitest::Test
     File.write(path, <<~SH)
       #!/bin/sh
       printf '%s\\n' "$*" >> "$STUB_DIR/#{name}.log"
-      echo '{"result":{"pane":{"pane_id":"w1:pNew"}},"block_ids":["blkNew"]}'
+      echo '{"result":{"pane":{"pane_id":"w1:pNew"}}}'
     SH
     FileUtils.chmod(0o755, path)
   end
