@@ -4,7 +4,7 @@ require "json"
 require_relative "isolated_git"
 
 # keys.json gives herdr-app a `;` leader: `; t` and its siblings, written once in the `global` section,
-# which GPUI applies inside terminals too, so `; space` opens the `picker` mod there as well. The file
+# which GPUI applies inside terminals too, so `; space` opens the `space-finder` mod there as well. The file
 # must also work on Linux, where `cmd` is the Super key, and keep herdr-app's own defaults. The tests
 # read the tracked file only; CI runs on Linux without herdr-app.
 class HerdrAppKeysTest < Minitest::Test
@@ -31,7 +31,7 @@ class HerdrAppKeysTest < Minitest::Test
     "; shift-x" => "tab.close",
     "; z" => "pane.zoom",
     "; shift-b" => "layout.toggle:sidebar",
-    "; space" => "mod.open:picker",
+    "; space" => "mod.open:space-finder",
     "; shift-n" => "space.new",
     "; shift-w" => "space.rename",
     "; shift-t" => "tab.rename",
@@ -279,9 +279,9 @@ class HerdrAppKeysTest < Minitest::Test
   end
 
   #: -> void
-  def test_space_opens_the_picker_in_a_terminal
-    refute(section("terminal").key?("; space"), "a terminal override hides the `picker` mod")
-    assert_equal("mod.open:picker", terminal_bindings["; space"])
+  def test_space_opens_the_space_finder_in_a_terminal
+    refute(section("terminal").key?("; space"), "a terminal override hides the `space-finder` mod")
+    assert_equal("mod.open:space-finder", terminal_bindings["; space"])
   end
 
   def test_terminal_copy_and_paste_work_without_super
