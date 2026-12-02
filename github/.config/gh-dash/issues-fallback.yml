@@ -1,0 +1,4 @@
+---
+defaults:
+  view: issues
+smartFilteringAtLaunch: false

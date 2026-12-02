@@ -1,0 +1,12 @@
+---
+defaults:
+  view: issues
+issuesSections:
+  - title: Open issues
+    filters: is:open
+  - title: Assigned to me
+    filters: is:open assignee:@me
+  - title: My Issues
+    filters: is:open author:@me
+  - title: Involved
+    filters: is:open involves:@me -author:@me

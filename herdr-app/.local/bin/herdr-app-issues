@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Opens gh-dash on the issues view. Inside a clone with a github.com origin, every section is limited
+# to origin through GH_REPO; anywhere else gh-dash opens the fallback layer.
+set -euo pipefail
+
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/gh-dash"
+origin=$(git remote get-url origin 2>/dev/null || true)
+github='^(git@github\.com:|(ssh|https)://([^@/]+@)?github\.com/)([^/]+/[^/]+)$'
+
+if [[ $origin =~ $github ]]; then
+  export GH_REPO="${BASH_REMATCH[4]%.git}"
+  exec gh dash --config "$config_dir/issues.yml"
+fi
+unset GH_REPO
+exec gh dash --config "$config_dir/issues-fallback.yml"
