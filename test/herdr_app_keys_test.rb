@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
 require "json"
+require "open3"
 require_relative "isolated_git"
 
 # keys.json gives herdr-app a `;` leader: `; t` and its siblings, written once in the `global` section,
@@ -9,6 +10,7 @@ require_relative "isolated_git"
 # read the tracked file only; CI runs on Linux without herdr-app.
 class HerdrAppKeysTest < Minitest::Test
   KEYS = File.expand_path("../herdr-app/.config/herdr-app/keys.json", __dir__)
+  PACKAGES = File.expand_path("../packages.conf", __dir__)
 
   ARROWS = %w[left right up down].freeze
 
@@ -273,6 +275,14 @@ class HerdrAppKeysTest < Minitest::Test
     end
   end
 
+  #: -> void
+  def test_every_opened_mod_exists
+    opened = all_actions.grep(String).filter_map { |action| action.delete_prefix("mod.open:") if action.start_with?("mod.open:") }
+
+    refute_empty(opened, "keys.json opens no mod")
+    assert_empty(opened - mods - installed_mods, "mod.open names a mod that is neither shipped, stowed nor installed")
+  end
+
   def test_semicolon_twice_types_one_semicolon
     assert_equal("send:;", terminal_bindings["; ;"])
     refute(all_keys.any? { |key| key.match?(/\A; (shift-)?enter\z/) }, "`; enter` must stay unbound")
@@ -376,5 +386,13 @@ class HerdrAppKeysTest < Minitest::Test
   #: -> Array[String]
   def mods
     SHIPPED_MODS + Dir.children(File.join(File.dirname(KEYS), "mods"))
+  end
+
+  # The names of the third-party mods that packages.conf installs (HERDR_APP_MODS, `<name>=<owner>/<repo>:<path>`).
+  #: -> Array[String]
+  def installed_mods
+    stdout, status = Open3.capture2("bash", "-c", %(source "$0"; printf "%s\\n" "${HERDR_APP_MODS[@]}"), PACKAGES)
+    assert_predicate(status, :success?, "packages.conf does not source")
+    stdout.lines(chomp: true).map { |entry| entry.split("=", 2).first }
   end
 end
