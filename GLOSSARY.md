@@ -13,6 +13,7 @@
 - **Change folder** — `docs/changes/<slug>/`, as `plan/scripts/change-folder` prints it.
 - **Change scope** — `personal` or `work`, as `agents/.agents/skills/finish/scripts/change-scope` prints it from the origin URL. It is not the glossary's **Scope**, which names the secrets `unlock` loads. Never write bare "scope" for this concept. Avoid: work scope, repo scope.
 - **Changed file** — a path that differs from the base, in the working tree, or is untracked, with status `M`, `A`, `D` or `?`.
+- **Cloned tabs mod** — `mods/tabs-right`: `herdr-app do mod.clone tabs` output plus the hand edits that `test/herdr_app_look_test.rb` names. Avoid: fork.
 - **Coordinator** — the terminal a stage worker reports to. In herdr-app it is `HERDR_APP_COORDINATOR`, set by a dispatcher from `COORDINATOR`, else the caller's own `HC_TERMINAL_ID`.
 - **Core** — one herdr-core session, such as `default`, with its own terminals and spaces. Avoid: server.
 - **Covering test** — the test that still proves the behaviour of a deleted test.
@@ -45,6 +46,7 @@
 - **Pane backend** — the tool where the pipeline opens its panes: herdr TUI, herdr-app or Rex, picked from the environment.
 - **Pane hand-off** — the `plan` skill's backend that starts a fresh plan worker pane in its own worktree through `hand-off-plan`. It is not the **Pane backend**, which names the tool.
 - **Pane state** — the most urgent `program_status` state of a Rex pane: `blocked`, `error`, `done`, `working` or `idle`. A pane with no record is `shell`.
+- **Panel button** — a tab-bar button that selects one child of the `panel-body` stack and shows or hides the `panel` column.
 - **Path import** — an import whose specifier is a file path (`./`, `../` or `/`), not a module name. herdr-app refuses one from a stowed mod, because its real path leaves the mod folder.
 - **PATH stub** — an executable that a test writes into its own bin directory to stand in for a tool.
 - **Personal owner** — a GitHub user or organisation whose repositories are personal: `eirvandelden` and `eirvandelden-dev`. `RemoteMatcher::PERSONAL_OWNERS` holds the list. Avoid: personal account, because `eirvandelden-dev` is an organisation.
@@ -80,6 +82,7 @@
 - **Switcher row** — one tab-separated line of a snapshot: pane state, session and tab, program, cwd and message, then the hidden session, window and pane ids.
 - **Test file** — one `test/*_test.rb`, run as its own process.
 - **Theme pair** — `{light, dark}`: two herdr-app theme names, one per appearance.
+- **Third-party mod** — a mod that `packages.conf` lists in `HERDR_APP_MODS`; task 55 clones it and links its folder into `~/.config/herdr-app/mods/`. Avoid: vendored mod.
 - **Transcript** — the session log at the hook payload's `transcript_path`. Its mtime is the session's last write.
 - **View** — how the viewer previews a file, `default` or `alternate`. Default: markdown rendered, an untracked file as content, anything else as a diff.
 - **Viewer** — the floating Rex layer, opened by the `file_viewer` action, that lists changed files and previews the one picked. Avoid: file browser.
