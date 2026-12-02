@@ -40,6 +40,8 @@ class HerdrAppKeysTest < Minitest::Test
     "; shift-f" => { "command" => "tab.new", "args" => { "mod" => "files", "name" => "Files" } },
     "; g" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "lazygit" ] } },
     "; shift-g" => { "command" => "tab.new", "args" => { "name" => "lazygit", "argv" => [ "lazygit" ] } },
+    "; i" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "herdr-app-issues" ] } },
+    "; shift-i" => { "command" => "tab.new", "args" => { "name" => "issues", "argv" => [ "herdr-app-issues" ] } },
     "; /" => "terminal.search",
     "; shift-p" => "app.palette",
     "; ?" => "app.help",
