@@ -74,7 +74,7 @@ module WorktreeTools
       File.delete(file)
       nil
     rescue SystemCallError
-      "cannot write #{admin}; run retire outside the Codex sandbox"
+      "cannot write #{admin}"
     end
 
     def helper_failure(dir)

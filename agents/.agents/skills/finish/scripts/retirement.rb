@@ -49,7 +49,7 @@ class Retirement
     raise Refused, reason if reason
 
     blocker = @sweep.write_blocker(@worktree)
-    raise Refused, blocker if blocker
+    raise Refused, "#{blocker}; run retire outside the Codex sandbox" if blocker
 
     inside? ? retire_later : retire_now
   end
@@ -64,7 +64,7 @@ class Retirement
   end
 
   def retire_later
-    puts("retire: #{name} goes in #{@delay.to_i} s, once this agent stops working")
+    puts("retire: #{name} goes in #{@delay.to_i} s#{', once this agent stops working' if wait_for_agent?}")
     $stdout.flush
     @detach.call
     report.started(@worktree)
@@ -78,12 +78,15 @@ class Retirement
   end
 
   def wait_for_caller
-    terminal = ENV.fetch("HC_TERMINAL_ID", "")
-    return if terminal.empty? || !agent?(terminal)
-
-    Open3.capture2e(hc, "wait", terminal, "--timeout", @wait.ceil.to_s)
+    Open3.capture2e(hc, "wait", ENV.fetch("HC_TERMINAL_ID"), "--timeout", @wait.ceil.to_s) if wait_for_agent?
   rescue SystemCallError
     nil
+  end
+
+  def wait_for_agent?
+    terminal = ENV.fetch("HC_TERMINAL_ID", "")
+    @wait_for_agent = !terminal.empty? && agent?(terminal) if @wait_for_agent.nil?
+    @wait_for_agent
   end
 
   # hc wait returns only when the terminal stops working, so a shell would run to the full timeout. `hc get`

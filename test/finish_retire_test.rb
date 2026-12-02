@@ -61,7 +61,7 @@ class FinishRetireTest < Minitest::Test
     stdout, stderr, status = retire(chdir: @worktree, env: herdr_app_env.merge("RETIRE_DELAY" => "3"))
 
     assert(status.success?, stderr)
-    assert_match(/foo goes in 3 s/, stdout)
+    assert_match(/foo goes in 3 s, once this agent stops working/, stdout)
     assert(File.directory?(@worktree))
     wait_for_outcome
   end
@@ -169,6 +169,13 @@ class FinishRetireTest < Minitest::Test
     wait_for_outcome
 
     assert_equal([ "pane close-at #{@worktree} --including-own" ], calls)
+  end
+
+  def test_announces_no_agent_wait_when_the_caller_terminal_runs_no_agent
+    stdout, = retire(chdir: @worktree, env: herdr_app_env.merge("HC_GET_JSON" => '{"status":null}', "RETIRE_DELAY" => "3"))
+    wait_for_outcome
+
+    assert_match(/\Aretire: foo goes in 3 s\n/, stdout)
   end
 
   def test_logs_started_before_the_delay
