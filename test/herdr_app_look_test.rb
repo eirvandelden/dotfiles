@@ -16,6 +16,13 @@ class HerdrAppLookTest < Minitest::Test
   PERSONAL_PAIR = { "light" => "solunized-light-blue", "dark" => "solunized-dark-blue" }.freeze
   OWNED_THEMES = PERSONAL_PAIR.values.freeze
   SHIPPED_PADDING_TERM = " - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0)".freeze
+  SHIPPED_PANEL_CODE = [
+    "shared, ",
+    "    try { this.panels = JSON.parse(localStorage.getItem(\"panels\") ?? \"{}\"); } catch { this.panels = {}; }\n    if (!this.panels || typeof this.panels !== \"object\" || Array.isArray(this.panels)) this.panels = {};\n",
+    "  // The side panel is remembered per space: switching shows that space's choice\n  // (closed if it never had one), and opening or closing it records it.\n  syncPanel(space, panel, body, enabled) {\n    if (!space || !panel) return;\n    const now = panel.hidden ? null : body?.active ?? null;\n    if (space.id !== this.space) {\n      const first = this.space === undefined;\n      this.space = space.id; this.pending = null;\n      if (!(first && !(space.id in this.panels))) {\n        const stored = this.panels[space.id] ?? null, want = enabled.includes(stored) ? stored : null;\n        if (want !== now) {\n          this.pending = { want, until: Date.now() + 1000 };\n          if (want) { run(\"layout.select\", { stack: \"panel-body\", child: want }); run(\"layout.show\", { id: \"panel\" }); }\n          else run(\"layout.hide\", { id: \"panel\" });\n          return;\n        }\n      }\n    }\n    // Until the restore lands (or something else won), the old state isn't a choice.\n    if (this.pending) {\n      if (this.pending.want !== now && Date.now() < this.pending.until) return;\n      this.pending = null;\n    }\n    if (this.panels[space.id] === now) return;\n    this.panels[space.id] = now;\n    localStorage.setItem(\"panels\", JSON.stringify(this.panels));\n  }\n\n",
+    "    const panel = find(root, \"panel\"), body = find(root, \"panel-body\");\n    const enabled = shared(\"workspace.panels\") ?? [\"files\", \"changes\"];\n    this.syncPanel(space, panel, body, enabled);\n    const panelButton = (id, label, icon) => {\n      const on = panel && !panel.hidden && body?.active === id;\n      return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)\n        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)\n        .hover(s => s.bg(t.hover)).on_mouse_down(\"left\", stop)\n        .on_click(() => {\n          if (on) run(\"layout.hide\", { id: \"panel\" });\n          else { run(\"layout.select\", { stack: \"panel-body\", child: id }); run(\"layout.show\", { id: \"panel\" }); }\n        }).child(svg(icon).size(14)).child(label);\n    };\n",
+    "      .when(enabled.includes(\"files\"), el => el.child(panelButton(\"files\", \"Files\", \"mods/files/file.svg\")))\n      .when(enabled.includes(\"changes\"), el => el.child(panelButton(\"changes\", \"Changes\", \"mods/changes/changes.svg\")))\n"
+  ].freeze
   CLONED_PADDING = "Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom)".freeze
 
   def test_the_sidebar_is_the_last_child_of_the_root
@@ -111,6 +118,20 @@ class HerdrAppLookTest < Minitest::Test
     end
   end
 
+  #: () -> void
+  def test_the_cloned_tabs_mod_keeps_no_panel_state
+    source = mod_source("tabs-right", "main.js")
+
+    %w[panel-body syncPanel workspace.panels panelButton localStorage].each { |term| refute_includes(source, term) }
+    refute_match(/\bshared\b/, source)
+  end
+
+  #: () -> void
+  def test_the_work_body_holds_only_the_main_block
+    assert_equal(%w[main], find_node(layout, "work-body").fetch("children").map { |child| child["id"] })
+    assert_nil(find_node(layout, "panel"))
+  end
+
   def test_herdr_app_accepts_the_cloned_tabs_mod
     assert_herdr_app_accepts("tabs-right")
   end
@@ -199,9 +220,11 @@ class HerdrAppLookTest < Minitest::Test
   end
 
   # The shipped tabs main.js as `herdr-app do mod.clone` writes it (asset paths under mods/tabs-right/),
-  # with the one hand edit: the padding drops the sidebar-width term.
+  # with two hand edits: the padding drops the sidebar-width term, and the Files and Changes panel code goes.
   def cloned_main(shipped)
-    shipped.gsub("mods/tabs/", "mods/tabs-right/").sub(SHIPPED_PADDING_TERM, "")
+    SHIPPED_PANEL_CODE.reduce(shipped.gsub("mods/tabs/", "mods/tabs-right/").sub(SHIPPED_PADDING_TERM, "")) do |source, code|
+      source.sub(code, "")
+    end
   end
 
   # mod.clone adds cloned_from to mod.json and changes nothing else in it.

@@ -431,7 +431,7 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_includes(listed_panes, "p61")
   end
 
-  def test_open_spawns_the_terminal_in_the_folder_so_the_panels_follow_it
+  def test_open_spawns_the_terminal_in_the_folder_so_splits_start_there
     opened = panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row)
 
     assert_equal([ @cwd ], actions("space.new").map { |request| request["folder"] })

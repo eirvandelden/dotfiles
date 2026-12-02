@@ -93,12 +93,22 @@
     "; shift-w": "space.rename",
     "; shift-t": "tab.rename",
     "; shift-d": "space.close",
-    "; f": "layout.toggle:panel",
+    "; f": {
+      "command": "pane.split",
+      "args": {
+        "direction": "right",
+        "argv": [
+          "yazi-column"
+        ]
+      }
+    },
     "; shift-f": {
       "command": "tab.new",
       "args": {
-        "mod": "files",
-        "name": "Files"
+        "name": "Files",
+        "argv": [
+          "yazi"
+        ]
       }
     },
     "; g": {

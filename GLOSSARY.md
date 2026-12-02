@@ -13,12 +13,15 @@
 - **Change folder** — `docs/changes/<slug>/`, as `plan/scripts/change-folder` prints it.
 - **Change scope** — `personal` or `work`, as `agents/.agents/skills/finish/scripts/change-scope` prints it from the origin URL. It is not the glossary's **Scope**, which names the secrets `unlock` loads. Never write bare "scope" for this concept. Avoid: work scope, repo scope.
 - **Changed file** — a path that differs from the base, in the working tree, or is untracked, with status `M`, `A`, `D` or `?`.
+- **Column config** — the temporary yazi config folder `yazi-column` builds for one run: links to every entry of the shared yazi config except `yazi.toml`, plus that `yazi.toml` with `ratio = [0, 1, 0]` in its `[mgr]` table. It exists only while yazi runs.
 - **Coordinator** — the terminal a stage worker reports to. In herdr-app it is `HERDR_APP_COORDINATOR`, set by a dispatcher from `COORDINATOR`, else the caller's own `HC_TERMINAL_ID`.
 - **Core** — one herdr-core session, such as `default`, with its own terminals and spaces. Avoid: server.
 - **Covering test** — the test that still proves the behaviour of a deleted test.
 - **Dist tables** — `solunized-light.toml` and `solunized-dark.toml` in `<solunized checkout>/dist/herdr/`.
 - **Dist themes** — `solunized-{light,dark}-blue.json` in `<solunized checkout>/dist/herdr-app/`, copied into the herdr-app package.
 - **Drift** — the Solunized block is not byte-equal to the light dist table, one empty line, then the dark dist table.
+- **Files split** — the pane `; f` opens to the right of the focused pane, running `yazi-column`: yazi with only the current column. Avoid: viewer, file viewer, panel.
+- **Files tab** — the tab named Files that `; shift-f` opens, running plain `yazi` with the shared yazi config.
 - **Fixture copy** — one test's own copy of the original, with every git path repointed into the copy.
 - **Focus request** — `focus: true` on `Panes#open`, or `--focus` on `herdr-app-pane open`: the new stage pane holds focus once its agent is up. Without it, `open` restores the previously focused pane.
 - **Git fixture** — the git repositories that one test file builds once and then copies for each test. Avoid: template, shared repo.
@@ -67,6 +70,7 @@
 - **Scope** — which secrets `unlock` and `secrets` load: `personal`, `work` or `both`.
 - **Scope menu** — the numbered list "cancel, personal, work, both" that a bare `unlock` or `secrets` shows on a terminal.
 - **Shared config** — the dotfiles `lefthook.yml`, which a repo config names under `remotes:`.
+- **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
 - **Solunized block** — the lines of `herdr/.config/herdr/config.toml` between `# BEGIN solunized` and `# END solunized`, markers excluded.

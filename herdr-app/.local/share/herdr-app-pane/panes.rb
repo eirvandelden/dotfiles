@@ -158,7 +158,7 @@ module HerdrAppPane
     end
 
     # Answers {"pane","terminal"} of the new pane, the terminal as an hc address. terminal.open splits the focused
-    # pane and, unlike pane.split, spawns the terminal in folder: the Files and Changes panels read that spawn
+    # pane and, unlike pane.split, spawns the terminal in folder: a `; f` or `; g` split starts in that spawn
     # folder, not the folder a command later moves to. So the anchor takes focus first; the caller restores it.
     #: (String anchor, String direction, Array[String] argv, String folder) -> Hash[String, String]
     def split(anchor, direction, argv, folder)
