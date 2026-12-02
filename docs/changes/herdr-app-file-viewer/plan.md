@@ -77,6 +77,7 @@ In herdr-app, Etienne cannot browse the files of the worktree an agent works in 
 - Generate the one-column config per run with a `yazi-column` launcher — Etienne chose it at the design gate over a second, duplicated config file; settings live once.
 - Delivery autonomous, no Codex review — chosen in the interview; the change is mostly config.
 - After the first live look (2026-12-02), glow headings drop their `#` prefixes: the h1 to h6 `prefix` keys in `glow/Library/Preferences/glow/solunized.json` become empty — Etienne wants markdown rendered as the old herdr file viewer showed it, with no `#`, `*`, `-` or `_` markers. The style is a committed copy of a generated solunized file, so the same change belongs upstream in solunized before its next sync.
+- The herdr-app checks (`; f` opening the split at the focused pane's worktree, `q` closing that pane, the `; shift-f` Files tab, the tab bar without Files and Changes buttons) run after merge, by Etienne, once `yazi` is stowed and `herdr-app` restowed from main — agents may not start an hc core or a herdr-app sandbox window. This replaces the hard gate of order of work step 3 and the matching sandbox checks in Proof; the yazi side runs before the PR in hc terminals.
 
 ## Open questions
 
