@@ -188,7 +188,7 @@ class HerdrAppMigrateCliTest < Minitest::Test
   private
 
   def migrate(*arguments)
-    env = { "PATH" => "#{@bin}:/usr/bin:/bin", "STUB_DIR" => @directory, "XDG_STATE_HOME" => File.join(@directory, "state") }
+    env = { "PATH" => "#{@bin}:/usr/bin:/bin", "STUB_DIR" => @directory }
     Open3.capture3(env, RbConfig.ruby, EXECUTABLE, *arguments)
   end
 
