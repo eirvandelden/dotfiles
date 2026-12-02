@@ -8,7 +8,7 @@ Author: Etienne van Delden de la Haije. Status: accepted (2026-12-02). Type: bug
 
 ## Proposed outcome
 
-A `.node-version` of `node-22.1.0` matches `node --version` output `v22.1.0`, the same as `v22.1.0` or `22.1.0` do.
+A `.node-version` of `node-26.1.0` matches `node --version` output `v26.1.0`, the same as `v26.1.0` or `26.1.0` do.
 
 ## Affected users and systems
 
@@ -20,7 +20,7 @@ None.
 
 ## In scope
 
-The prefix pattern in `node_runtime` (already committed as `893a0576`), a regression test, and the lone `v22.1.0` stub in `test/delivery_preflight_test.rb` moving to `v26.1.0` to match the pinned node 26.
+The prefix pattern in `node_runtime` (already committed as `1f32ce34`), a regression test, and the lone `v22.1.0` stub in `test/delivery_preflight_test.rb` moving to `v26.1.0` to match the pinned node 26.
 
 ## Out of scope
 
@@ -28,7 +28,7 @@ Other runtimes, other version files, any other preflight check. The multi-versio
 
 ## Acceptance criteria
 
-- A `.node-version` of `node-22.1.0` with `node --version` printing `v22.1.0` passes the runtime check.
+- A `.node-version` of `node-26.1.0` with `node --version` printing `v26.1.0` passes the runtime check.
 
 ## Decisions
 
@@ -90,7 +90,7 @@ None known.
 
 ## Proof
 
-- A `node-22.1.0` file passes → `test/delivery_preflight_test.rb` `test_a_node_prefix_in_node_version_matches`
+- A `node-26.1.0` file passes → `test/delivery_preflight_test.rb` `test_a_node_prefix_in_node_version_matches`
 
 Test setup: the existing stub `node` and a `.node-version` file in the temp repo.
 
