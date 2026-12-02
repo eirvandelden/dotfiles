@@ -106,10 +106,12 @@ class RetireReport
     @notify = notify
   end
 
-  # Appends "<time> <worktree> started".
+  # Appends "<time> <worktree> started". Never raises.
   #: (String worktree) -> void
   def started(worktree)
     append("#{worktree} started")
+  rescue SystemCallError
+    nil
   end
 
   # Appends "<time> <worktree> removed|kept: <reason>"; sends one line to notify only when reason is not nil.

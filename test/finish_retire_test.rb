@@ -245,6 +245,14 @@ class FinishRetireTest < Minitest::Test
     assert_empty(calls)
   end
 
+  def test_the_report_survives_an_unwritable_log_when_it_starts
+    log = File.join(@root, "missing-dir", "report.log")
+
+    RetireReport.new(log: log).started("/x/foo")
+
+    refute(File.exist?(log))
+  end
+
   def test_a_non_numeric_delay_is_a_refusal_not_a_backtrace
     _, stderr, status = retire(@worktree, chdir: @repo, env: herdr_app_env.merge("RETIRE_DELAY" => "soon"))
 
