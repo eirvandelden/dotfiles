@@ -220,7 +220,7 @@ class WorktreeToolsHerdrAppHelpersTest < Minitest::Test
   def test_herdr_app_env_needs_hc_terminal_id_and_no_herdr_env_1
     {
       { "HC_TERMINAL_ID" => "t10" } => "true",
-      { "HC_TERMINAL_ID" => "t10", "HERDR_ENV" => "0", "REX_SESSION" => "S1" } => "true",
+      { "HC_TERMINAL_ID" => "t10", "HERDR_ENV" => "0" } => "true",
       { "HC_TERMINAL_ID" => nil } => "false",
       { "HC_TERMINAL_ID" => "" } => "false",
       { "HC_TERMINAL_ID" => "t10", "HERDR_ENV" => "1" } => "false"
@@ -238,7 +238,7 @@ class WorktreeToolsHerdrAppHelpersTest < Minitest::Test
   private
 
   def helper(name, env)
-    environment = HerdrAppHarness::CLEARED_ENV.merge("HERDR_ENV" => nil, "REX_SESSION" => nil).merge(env)
+    environment = HerdrAppHarness::CLEARED_ENV.merge("HERDR_ENV" => nil).merge(env)
     script = "require 'common'; include WorktreeTools::Helpers; print #{name}"
     stdout, stderr, status = Open3.capture3(environment, RbConfig.ruby, "-I", LIBRARY, "-e", script)
     assert(status.success?, stderr)

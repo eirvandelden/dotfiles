@@ -28,8 +28,6 @@ module WorktreeTools
 
     #: (Array[String] argv) -> void
     def run!(argv)
-      exec(RbConfig.ruby, File.join(__dir__, "worktree-viewer-rex"), *argv) if rex_only_env?
-
       @mode = argv.first
       die(USAGE) unless SCRIPTS.key?(@mode)
 
