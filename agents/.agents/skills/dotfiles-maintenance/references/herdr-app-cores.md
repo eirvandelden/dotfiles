@@ -26,21 +26,6 @@ herdr-app does not reload a symlinked mod folder. After an update, restart herdr
 
 The package neither stows nor seeds `~/.config/herdr-space-folders.json`; the mod writes it. On a new machine, create four folders in herdr-app by hand: `work`, `personal-apps`, `homelab` and `D&D`. A folder holds app spaces, not changes. `; ]`, `; [`, `cmd-alt-]`, `cmd-alt-[`, `ctrl-alt-cmd-]` and `ctrl-alt-cmd-[` step through the list as drawn, folders included (the `layout:right` section of `keys.json`).
 
-## Retire the work core
-
-The `work` core and its machine are retired. The move command recreates the spaces of a machine on this computer. It is temporary: a later change removes it. Etienne runs these steps from a plain terminal, never from an agent shell:
-
-1. Pull `main` in the main checkout. Restow the `herdr-app` package with `-t "$HOME"`. Find dangling links under `~/.config/herdr-app` and `~/.local/share/herdr-app-migrate` and trash them.
-2. `herdr-app do layout.switch --name right`.
-3. Save `herdr-app-migrate stale --machine ''`. Run `herdr-app-migrate move --machine work`. Read the printed lines: one per terminal, `<space>`, `<tab>`, the listed terminal, the new pane, and `claude-code <id> resumed`, `codex <id> resumed` or `shell`. A skipped space prints `skipped` and its name.
-4. Give every original work agent a verified replacement before step 5. Check each resumed agent against its work pane. A space printed as `skipped`, or a work agent whose pane got a shell (no record), moves by hand: create the space, or run `claude --resume <id>` or `codex resume <id>` in its pane. Then quit each work agent. Until then one session runs in two processes. Type in neither copy.
-5. `herdr-app-migrate stale --machine work`, then `herdr-app-migrate close --machine work <ids>`.
-6. `HC_SESSION=default hc machine rm work`.
-7. `HC_SESSION=work hc server stop`.
-8. Trash `~/.local/state/herdr-app/agents/work` and `~/.config/herdr-app/layouts/.state/cores.json`.
-
-The move reads `herdr-app ls` and the agent records of core `work`. A pane that shows `claude-code` or `codex` and has a record under its terminal resumes that session, with its permission flags. Every other pane gets a login shell in its space folder. Moved panes split to the right in listed order; ratios and shapes are not kept. The move creates spaces only. It never closes or changes a work space. It refuses the whole move, before it creates a space, when a work space has an empty tab. To undo a wrong run, close only the ids that are new in a second `stale --machine ''` listing, or the id an "incomplete" refusal names, with `close --machine ''`, then run the move again. A half-built space is skipped on a rerun until it is closed.
-
 ## Stale spaces
 
 `herdr-app-migrate stale --machine ''` lists the live spaces of this computer. `recent` entries are not listed. Etienne approves the list. Then `herdr-app-migrate close --machine '' <id>…` closes only those ids, or nothing. Close them before the first `build`, or `build` skips their names.
