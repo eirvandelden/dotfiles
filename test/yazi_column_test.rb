@@ -3,6 +3,7 @@ require "minitest/autorun"
 require "fileutils"
 require "open3"
 require "tmpdir"
+require_relative "isolated_git"
 
 # `yazi-column` runs yazi with only the current column, built from the shared yazi config.
 class YaziColumnTest < Minitest::Test
