@@ -161,6 +161,27 @@ class WorktreePaneTest < Minitest::Test
     assert_empty(herdr_calls)
   end
 
+  def test_space_does_nothing_inside_herdr
+    _, stderr, status = run_script("space", @worktree)
+
+    assert(status.success?, stderr)
+    assert_empty(herdr_calls)
+  end
+
+  def test_space_does_nothing_outside_any_backend
+    _, stderr, status = run_script("space", @worktree, herdr_env: nil)
+
+    assert(status.success?, stderr)
+    assert_empty(herdr_calls)
+  end
+
+  def test_space_without_a_path_prints_usage_and_exits_one
+    _, stderr, status = run_script("space", nil)
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/Usage: worktree-pane open\|space\|close/, stderr)
+  end
+
   def test_open_without_a_path_prints_usage_and_exits_one
     _, stderr, status = run_script("open", nil)
 

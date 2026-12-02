@@ -183,10 +183,10 @@ if ! mkdir -p "$report_directory"; then
   exit 1
 fi
 
-# --no-pane: this script opens the worker's own pane, so worktree-create must not also
-# open one, or the worktree ends up with two panes rooted in it.
+# --no-space: this script makes the change space with the worker as its first terminal, so worktree-create
+# must make neither a pane nor a change space, or the space would start with a login shell.
 worktree_tools="${WORKTREE_TOOLS_DIR:-$HOME/.config/git/worktree-tools}"
-worker_cwd=$(cd "$main_checkout" && "$worktree_tools/worktree-create" "$slug" --no-pane)
+worker_cwd=$(cd "$main_checkout" && "$worktree_tools/worktree-create" "$slug" --no-space)
 
 # A new, unique, empty file before the worker starts: a coordinator must never read a stale report.
 # BSD mktemp fills only trailing X's, so the .md comes after.

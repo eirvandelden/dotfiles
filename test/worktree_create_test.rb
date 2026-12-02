@@ -147,6 +147,35 @@ class WorktreeCreateTest < Minitest::Test
     assert_empty(herdr_calls)
   end
 
+  def test_no_space_flag_opens_no_pane_in_herdr
+    run_script("feature", extra_args: [ "--no-space" ])
+
+    assert_empty(herdr_calls)
+  end
+
+  def test_no_space_flag_still_records_the_worktree
+    stdout, stderr, status = run_script("feature", extra_args: [ "--no-space" ], herdr_pane_id: "w1:pA")
+
+    assert(status.success?, stderr)
+    assert_equal(stdout.strip, recorded("w1_pA").fetch("path"))
+  end
+
+  def test_no_space_flag_is_recognised_before_the_name_too
+    stdout, stderr, status = run_script("feature", extra_args: [ "--no-space" ], name_after_flag: true)
+
+    assert(status.success?, stderr)
+    assert_equal(File.join(File.realpath(@repo), ".worktrees", "feature"), stdout.strip)
+    assert_empty(herdr_calls)
+  end
+
+  def test_no_space_wins_over_no_pane
+    stdout, stderr, status = run_script("feature", extra_args: [ "--no-pane", "--no-space" ])
+
+    assert(status.success?, stderr)
+    assert_equal(File.join(File.realpath(@repo), ".worktrees", "feature"), stdout.strip)
+    assert_empty(herdr_calls)
+  end
+
   def test_sweep_closes_the_pane_rooted_in_a_merged_worktree_before_removing_it
     add_worktree("merged-branch", from: "origin/main")
     merged = File.join(@repo, ".worktrees", "merged-branch")

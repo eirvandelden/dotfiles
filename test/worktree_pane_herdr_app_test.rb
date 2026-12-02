@@ -66,6 +66,68 @@ class WorktreePaneHerdrAppTest < Minitest::Test
     assert_equal([ "-l", worktree ], File.readlines(shell_log, chomp: true))
   end
 
+  def test_worktree_create_with_no_pane_makes_the_change_space_with_a_shell
+    clone = File.realpath(File.join(@root, "clone"))
+    shell_log = File.join(@root, "shell.log")
+    env = create_env(shell_log)
+
+    stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, CREATE, "--no-pane", "feature", chdir: clone)
+
+    assert(status.success?, stderr)
+    worktree = File.join(clone, ".worktrees", "feature")
+    assert_equal("#{worktree}\n", stdout)
+    opening = herdr_app_only_opening
+    assert_equal([ "new space", "feature", false ], opening.values_at("direction", "name", "focus"))
+    assert_equal(worktree, File.realpath(opening["folder"]))
+    Open3.capture2e({ "SHELL" => env.fetch("SHELL") }, *opening["argv"])
+    assert_equal([ "-l", worktree ], File.readlines(shell_log, chomp: true))
+  end
+
+  def test_worktree_create_with_no_pane_makes_nothing_when_the_change_space_exists
+    clone = File.realpath(File.join(@root, "clone"))
+    env = create_env(File.join(@root, "shell.log"))
+    Open3.capture3(env, RbConfig.ruby, CREATE, "--no-pane", "feature", chdir: clone)
+
+    stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, CREATE, "--no-pane", "feature", chdir: clone)
+
+    assert(status.success?, stderr)
+    assert_equal("#{File.join(clone, '.worktrees', 'feature')}\n", stdout)
+    assert_equal(1, herdr_app_openings.size)
+  end
+
+  def test_worktree_create_with_no_pane_warns_and_opens_nothing_when_herdr_app_makes_no_space
+    herdr_app_world_change { |world| world["refuse_space_new"] = "space.new is not available" }
+
+    stdout, stderr, status = create_without_space
+
+    assert(status.success?, stderr)
+    assert_match(%r{\A.*/\.worktrees/feature\n\z}, stdout)
+    assert_equal(1, stderr.lines.grep(/herdr-app made no space/).size, stderr)
+    assert_empty(herdr_app_splits)
+  end
+
+  def test_worktree_create_with_no_pane_warns_and_opens_nothing_when_the_space_comes_too_late
+    herdr_app_world_change { |world| world["space_new_unlisted"] = true }
+
+    stdout, stderr, status = create_without_space
+
+    assert(status.success?, stderr)
+    assert_match(%r{\A.*/\.worktrees/feature\n\z}, stdout)
+    assert_equal(1, stderr.lines.grep(/herdr-app made no space/).size, stderr)
+    assert_empty(herdr_app_splits)
+  end
+
+  def test_worktree_create_with_no_space_makes_no_change_space
+    clone = File.realpath(File.join(@root, "clone"))
+
+    stdout, stderr, status = Open3.capture3(create_env(File.join(@root, "shell.log")), RbConfig.ruby, CREATE,
+                                            "--no-space", "feature", chdir: clone)
+
+    assert(status.success?, stderr)
+    assert_equal("#{File.join(clone, '.worktrees', 'feature')}\n", stdout)
+    assert_empty(herdr_app_openings)
+  end
+
   def test_herdr_env_keeps_the_herdr_path
     herdr_log = File.join(@root, "herdr.log")
     herdr_app_install("herdr", <<~SH)
@@ -93,6 +155,13 @@ class WorktreePaneHerdrAppTest < Minitest::Test
     assert_equal([ [ "open", @worktree, "--worktree" ] ], herdr_app_pane_cli_calls)
   end
 
+  def test_space_runs_herdr_app_pane_open_change_space
+    _, stderr, status = worktree_pane("space", @worktree)
+
+    assert(status.success?, stderr)
+    assert_equal([ [ "open", @worktree, "--change-space" ] ], herdr_app_pane_cli_calls)
+  end
+
   def test_close_runs_close_at
     _, stderr, status = worktree_pane("close", @worktree)
 
@@ -117,6 +186,18 @@ class WorktreePaneHerdrAppTest < Minitest::Test
   end
 
   private
+
+  def create_env(shell_log)
+    herdr_app_env(pane_cli: PANE_CLI).merge("SHELL" => login_shell(shell_log), "HOME" => @root,
+                                            "XDG_STATE_HOME" => File.join(@root, "state"),
+                                            "HERDR_APP_SPACE_TIMEOUT" => "0.2")
+  end
+
+  def create_without_space
+    clone = File.realpath(File.join(@root, "clone"))
+    Open3.capture3(create_env(File.join(@root, "shell.log")), RbConfig.ruby, CREATE, "--no-pane", "feature",
+                   chdir: clone)
+  end
 
   def worktree_pane(*arguments, env: {})
     Open3.capture3(herdr_app_env.merge(env), RbConfig.ruby, PANE, *arguments)
