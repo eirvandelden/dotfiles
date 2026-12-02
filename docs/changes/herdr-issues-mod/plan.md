@@ -49,7 +49,7 @@ The right side panel holds an Issues view beside Files and Changes. It follows t
 
 - After task 55, `~/.config/herdr-app/mods/issues` links to the clone of `jankeesvw/herdr-issues` at `mods/issues`, and `herdr-app check` accepts it.
 - With the right layout, the tab bar shows Files, Changes and Issues buttons. Clicking Issues opens the side panel on the Issues view; clicking it again closes the panel.
-- In a space where Etienne left the Issues panel open, switching away and back shows the Issues panel again.
+- A space's stored panel choice may hold `issues`: the restore accepts it as it accepts Files and Changes. The restore itself lags one space switch for every panel, in the shipped tabs mod too; that pre-existing bug is fixed on a separate branch.
 - Pressing `; i` selects the Issues view in the side panel.
 - In a layout without an `issues` block, the tab bar shows only Files and Changes, as today.
 
@@ -64,6 +64,7 @@ The right side panel holds an Issues view beside Files and Changes. It follows t
 - Upstream's `layouts/main-issues.json` is not used — `right.json` is the only layout; task 55 links only `mods/issues`.
 - Design: the minimal two-hand-edit design with the runtime icon path `data/issues/icons/issue.svg` — fewest edits to the cloned tabs mod, no new tracked file; a blank icon before the mod's first run is acceptable.
 - Accept the maintenance cost of the hand edits: after a herdr-app update that changes the shipped tabs `main.js`, a person re-applies three edits — no reason given.
+- Deliver with the per-space restore bug as a known pre-existing limitation; fix it on a separate branch — the sandbox showed the restore lags one switch for Files and Changes in the shipped tabs mod as well (decided 2026-12-02).
 - Glossary: add Cloned tabs mod, Panel button and Third-party mod — Etienne agreed these three terms; "Hand edit" is not added.
 
 ## Open questions
