@@ -94,7 +94,7 @@ class Retirement
   def agent?(terminal)
     output, status = Open3.capture2(hc, "get", terminal, "--json", err: File::NULL)
     status.success? && JSON.parse(output)["status"].is_a?(Hash)
-  rescue JSON::ParserError
+  rescue JSON::ParserError, SystemCallError
     false
   end
 

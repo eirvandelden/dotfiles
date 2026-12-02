@@ -178,6 +178,16 @@ class FinishRetireTest < Minitest::Test
     assert_match(/\Aretire: foo goes in 3 s\n/, stdout)
   end
 
+  def test_treats_a_missing_hc_as_a_shell_caller
+    env = herdr_app_env.merge("HC_BIN" => File.join(@root, "no-such-hc"), "RETIRE_DELAY" => "1")
+    stdout, stderr, status = retire(chdir: @worktree, env: env)
+
+    assert(status.success?, stderr)
+    assert_match(/\Aretire: foo goes in 1 s\n/, stdout)
+    wait_for_outcome
+    refute(File.directory?(@worktree))
+  end
+
   def test_logs_started_before_the_delay
     retire(chdir: @worktree, env: herdr_app_env.merge("RETIRE_DELAY" => "3"))
 
