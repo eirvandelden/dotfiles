@@ -1,0 +1,130 @@
+require "open3"
+require "time"
+$LOAD_PATH.unshift(File.expand_path("../../../../../git/.config/git/worktree-tools/lib", __dir__))
+require "repository"
+require "sweep"
+require_relative "change_scope"
+
+# One merged worktree that the finish step removes, with its branch and change space.
+class Retirement
+  class Refused < StandardError; end
+
+  #: (worktree: String, ?notify: String?, ?delay: Float, ?wait: Float, ?scope: String?, ?caller_dir: String, ?repository: untyped, ?sweep: untyped, ?detach: untyped) -> void
+  def initialize(worktree:, notify: nil, delay: Float(ENV.fetch("RETIRE_DELAY", "5")),
+                 wait: Float(ENV.fetch("RETIRE_WAIT", "300")), scope: ChangeScope.current,
+                 caller_dir: Dir.pwd, repository: WorktreeTools::Repository.new("retire", time_limit: 30),
+                 sweep: WorktreeTools::Sweep.new("retire", time_limit: 30), detach: -> { Process.daemon(true) })
+    @worktree = File.realpath(worktree)
+    @notify = notify
+    @delay = delay
+    @wait = wait
+    @scope = scope
+    @caller_dir = File.realpath(caller_dir)
+    @repository = repository
+    @sweep = sweep
+    @detach = detach
+  end
+
+  # Raises Refused when the change scope is not personal or Sweep#refusal names a reason. When the caller sits
+  # inside the worktree: prints when it goes, detaches, logs started, runs `hc wait <caller> --timeout <wait>`
+  # (herdr-app only), sleeps the delay, retires it with including_own under the repository lock and records the
+  # outcome. From outside the worktree it retires without including_own and prints the outcome.
+  #: -> void
+  def run
+    raise Refused, "not a personal repository: the pull-hook sweep removes merged worktrees here" unless @scope == "personal"
+
+    Dir.chdir(@repository.root)
+    reason = @sweep.refusal(@worktree, default_branch: default_branch)
+    raise Refused, reason if reason
+
+    inside? ? retire_later : retire_now
+  end
+
+  private
+
+  def retire_now
+    outcome = @repository.exclusively(waiting_message: "retire: waiting for another sweep") { retire(false) }
+    raise Refused, outcome if outcome
+
+    puts("retire: removed #{name}")
+  end
+
+  def retire_later
+    puts("retire: #{name} goes in #{@delay.to_i} s, once this agent stops working")
+    $stdout.flush
+    @detach.call
+    report.started(@worktree)
+    wait_for_caller
+    sleep(@delay)
+    report.record(@worktree, @repository.exclusively { retire(true) })
+  end
+
+  def retire(including_own)
+    @sweep.retire(@worktree, default_branch: default_branch, including_own: including_own)
+  end
+
+  def wait_for_caller
+    terminal = ENV.fetch("HC_TERMINAL_ID", "")
+    return if terminal.empty?
+
+    Open3.capture2e(ENV.fetch("HC_BIN", "hc"), "wait", terminal, "--timeout", @wait.ceil.to_s)
+  rescue SystemCallError
+    nil
+  end
+
+  def inside?
+    @caller_dir == @worktree || @caller_dir.start_with?("#{@worktree}/")
+  end
+
+  def name
+    File.basename(@worktree)
+  end
+
+  def default_branch
+    @default_branch ||= @repository.default_branch
+  end
+
+  def report
+    @report ||= RetireReport.new(log: File.join(@repository.common_dir, "finish-retire.log"), notify: @notify)
+  end
+end
+
+# The late outcome of one retirement: one retire log line and, with a notify terminal, one hc send on a refusal.
+class RetireReport
+  #: (log: String, ?notify: String?) -> void
+  def initialize(log:, notify: nil)
+    @log = log
+    @notify = notify
+  end
+
+  # Appends "<time> <worktree> started".
+  #: (String worktree) -> void
+  def started(worktree)
+    append("#{worktree} started")
+  end
+
+  # Appends "<time> <worktree> removed|kept: <reason>"; sends one line to notify only when reason is not nil.
+  # A failed send goes to the log. Never raises.
+  #: (String worktree, String? reason) -> void
+  def record(worktree, reason)
+    append(reason ? "#{worktree} kept: #{reason}" : "#{worktree} removed")
+    notify("retire: #{File.basename(worktree)} stays: #{reason}") if reason
+  rescue SystemCallError
+    nil
+  end
+
+  private
+
+  def append(line)
+    File.open(@log, "a") { |file| file.puts("#{Time.now.utc.iso8601} #{line}") }
+  end
+
+  def notify(line)
+    return unless @notify
+
+    _, status = Open3.capture2e(ENV.fetch("HC_BIN", "hc"), "send", @notify, line)
+    append("could not send the refusal to #{@notify}") unless status.success?
+  rescue SystemCallError
+    append("could not send the refusal to #{@notify}")
+  end
+end

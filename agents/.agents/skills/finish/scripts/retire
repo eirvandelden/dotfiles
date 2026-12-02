@@ -1,0 +1,26 @@
+#!/usr/bin/env ruby
+# Removes the worktree, local branch and change space of a merged change: retire [<worktree>] [--notify <terminal>].
+# The worktree defaults to the current one. From inside it, the removal detaches, waits for this agent to stop
+# working, then closes the change space. A refusal prints "retire: <reason>" and exits 1; a late refusal goes to
+# <git-common-dir>/finish-retire.log and, with --notify, to that terminal.
+require "optparse"
+require "open3"
+require_relative "retirement"
+
+notify = nil
+parser = OptionParser.new("Usage: retire [<worktree>] [--notify <terminal>]")
+parser.on("--notify TERMINAL") { |terminal| notify = terminal }
+begin
+  arguments = parser.parse(ARGV)
+rescue OptionParser::ParseError => error
+  abort("retire: #{error.message}")
+end
+abort(parser.banner) if arguments.size > 1
+
+ENV["GIT_TERMINAL_PROMPT"] = "0"
+worktree = arguments.first || Open3.capture2("git", "rev-parse", "--show-toplevel", err: File::NULL).first.strip
+begin
+  Retirement.new(worktree: worktree, notify: notify).run
+rescue Retirement::Refused, SystemCallError => error
+  abort("retire: #{error.message}")
+end
