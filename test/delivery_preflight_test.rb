@@ -253,7 +253,7 @@ class DeliveryPreflightTest < Minitest::Test
 
     stdout, = run_script
 
-    refute_match(/^missing  runtime: .*node/i, stdout)
+    assert_match(/^pass     runtime: .*node 26\.1\.0/, stdout)
   end
 
   def test_declared_node_dependency_missing_from_node_modules_is_missing
