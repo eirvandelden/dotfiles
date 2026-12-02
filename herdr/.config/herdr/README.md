@@ -27,7 +27,7 @@ There is no `herdr plugin update` — re-running the install is the update. The 
 
 ### Reading a file an agent wrote
 
-**The keys open the viewer at the agent's worktree.** `prefix+f` and `prefix+shift+f` run `worktree-viewer` from the `git` package. When the focused pane has an agent that created or reused a worktree with `worktree-create`, the viewer opens there: beside the agent for `prefix+f`, in its own tab for `prefix+shift+f`. `worktree-create` records the worktree per herdr pane, also with `--no-pane`. A record is ignored once its folder is gone or belongs to another repository.
+**The keys open the viewer at the agent's worktree.** `prefix+f` and `prefix+shift+f` run `worktree-viewer` from the `git` package. When the focused pane has an agent that created or reused a worktree with `worktree-create`, the viewer opens there: beside the agent for `prefix+f`, in its own tab for `prefix+shift+f`. `worktree-create` records the worktree per herdr pane, also with `--no-pane` or `--no-space`. A record is ignored once its folder is gone or belongs to another repository.
 
 **Without a worktree, the picker shows.** When the agent has no usable record and sits in the main checkout, the viewer opens at the pane's folder and then opens the `W` worktree picker. An agent pane that is already in a worktree opens there without the picker. A pane without an agent, or a viewer already open in the tab, is handled by the plugin's own actions as before.
 

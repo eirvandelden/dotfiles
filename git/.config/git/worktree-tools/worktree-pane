@@ -1,7 +1,9 @@
 #!/usr/bin/env ruby
-# open/close/label the herdr pane rooted in a worktree's directory.
+# open/space/close/label the herdr pane rooted in a worktree's directory.
 # In a herdr-app terminal herdr-app-pane does the work: open --worktree (a change space with a login shell),
+# space (open --change-space: the same, but nothing beside the caller when herdr-app makes no space),
 # close-at (closes the change space; exits 1 when it stays open); label does nothing.
+# Elsewhere space does nothing.
 # Plain ruby, not rv: CI has no rv, and hand-off-plan.sh invokes this script directly.
 $LOAD_PATH.unshift(File.expand_path("lib", __dir__))
 
@@ -19,17 +21,16 @@ module WorktreeTools
       new.run!(argv)
     end
 
-    USAGE = "Usage: worktree-pane open|close <path> | label <path> <pane-id>"
-    COMMANDS = %w[open close label].freeze
+    USAGE = "Usage: worktree-pane open|space|close <path> | label <path> <pane-id>"
+    COMMANDS = %w[open space close label].freeze
 
     #: (Array[String] argv) -> void
     def run!(argv)
       return herdr_app(argv) if herdr_app_env?
 
-      exec(RbConfig.ruby, File.join(__dir__, "worktree-pane-rex"), *argv) if rex_only_env?
+      command, target, pane_id = checked(argv)
       return unless herdr_env?
 
-      command, target, pane_id = checked(argv)
       case command
       when "open" then open(target)
       when "close" then close(target)
@@ -44,9 +45,17 @@ module WorktreeTools
       command, target, = checked(argv)
       return if command == "label"
 
-      exec(herdr_app_pane_bin, *(command == "open" ? [ "open", target, "--worktree" ] : [ "close-at", target ]))
+      exec(herdr_app_pane_bin, *herdr_app_arguments(command, target))
     rescue SystemCallError => error
       die("worktree-pane: #{herdr_app_pane_bin} could not start (#{error.message})")
+    end
+
+    def herdr_app_arguments(command, target)
+      case command
+      when "open" then [ "open", target, "--worktree" ]
+      when "space" then [ "open", target, "--change-space" ]
+      else [ "close-at", target ]
+      end
     end
 
     # Dies on bad arguments; answers the command, the real path of the worktree and the pane id.

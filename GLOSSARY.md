@@ -29,7 +29,6 @@
 - **Hook lineage** — the parent chain from the hook process up to the pane's foreground agent. Only hook runners (`sh`, `bash`, `zsh`, `dash`, `env`, `ruby`, `rv`) may stand between them.
 - **Host module** — a module that herdr-app gives a mod at run time (`herdr`, `gpui-kit`); node cannot resolve it.
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
-- **Jump** — select a pane's session and tab in the Rex app, then focus the pane, from the switcher.
 - **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. `; ;` types a `;` in a terminal.
 - **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
@@ -42,9 +41,8 @@
 - **Own core** — the core the agent's terminal runs in: `HC_SESSION`, `default` when unset. Its machine is null for `default` and the core's name otherwise.
 - **Own space** — the space that holds a terminal of the own core: the one listed space on the own core's machine whose hc address is that terminal's `herdr.space` label. Avoid: current space, focused space.
 - **Pairing** — one herdr TUI pane next to the herdr-app pane built for it, with the session it resumed, if any.
-- **Pane backend** — the tool where the pipeline opens its panes: herdr TUI, herdr-app or Rex, picked from the environment.
+- **Pane backend** — the tool where the pipeline opens its panes: herdr TUI or herdr-app, picked from the environment.
 - **Pane hand-off** — the `plan` skill's backend that starts a fresh plan worker pane in its own worktree through `hand-off-plan`. It is not the **Pane backend**, which names the tool.
-- **Pane state** — the most urgent `program_status` state of a Rex pane: `blocked`, `error`, `done`, `working` or `idle`. A pane with no record is `shell`.
 - **Path import** — an import whose specifier is a file path (`./`, `../` or `/`), not a module name. herdr-app refuses one from a stowed mod, because its real path leaves the mod folder.
 - **PATH stub** — an executable that a test writes into its own bin directory to stand in for a tool.
 - **Personal owner** — a GitHub user or organisation whose repositories are personal: `eirvandelden` and `eirvandelden-dev`. `RemoteMatcher::PERSONAL_OWNERS` holds the list. Avoid: personal account, because `eirvandelden-dev` is an organisation.
@@ -70,18 +68,14 @@
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
 - **Solunized block** — the lines of `herdr/.config/herdr/config.toml` between `# BEGIN solunized` and `# END solunized`, markers excluded.
-- **Snapshot** — the file of switcher rows that Lua writes when the switcher opens. Filters and search read it and never ask Rex again.
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
 - **Stage pane** — a pane the pipeline opens for one change: a stage worker, a reviewer or gh-dash.
 - **Stale space** — a space on this computer left from the 2026-10-30 import, whose agents were lost on 2026-11-05.
 - **Starter config** — the documented `lefthook.yml` with the `remotes:` block that a personal repository copies. Avoid: template.
 - **Stowed mod** — a mod folder under `~/.config/herdr-app/mods/` whose files are links into the repository, as `stow --no-folding` makes them.
-- **Switcher** — the floating Rex panel, run as the `agent_switcher` action, that lists every pane and jumps to the one picked. Avoid: palette, picker.
-- **Switcher row** — one tab-separated line of a snapshot: pane state, session and tab, program, cwd and message, then the hidden session, window and pane ids.
 - **Test file** — one `test/*_test.rb`, run as its own process.
 - **Theme pair** — `{light, dark}`: two herdr-app theme names, one per appearance.
 - **Transcript** — the session log at the hook payload's `transcript_path`. Its mtime is the session's last write.
 - **View** — how the viewer previews a file, `default` or `alternate`. Default: markdown rendered, an untracked file as content, anything else as a diff.
-- **Viewer** — the floating Rex layer, opened by the `file_viewer` action, that lists changed files and previews the one picked. Avoid: file browser.
 - **Work repository** — a repository whose change scope is `work`: its origin matches an entry of `~/.claude/consent-guard-allowed-remotes.txt`. Avoid: employer repo.
 - **Workspace** — a herdr TUI workspace, the source of one space.

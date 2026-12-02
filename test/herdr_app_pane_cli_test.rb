@@ -67,6 +67,25 @@ class HerdrAppPaneCliTest < Minitest::Test
     assert_empty(herdr_app_calls)
   end
 
+  def test_open_accepts_change_space
+    folder = File.join(@repo, "change")
+    FileUtils.mkdir_p(folder)
+
+    stdout, stderr, status = pane_cli("open", folder, "--change-space")
+
+    assert(status.success?, stderr)
+    assert_equal("t61\n", stdout)
+    assert_equal("new space", herdr_app_only_opening["direction"])
+  end
+
+  def test_change_space_refuses_focus
+    _, stderr, status = pane_cli("open", @repo, "--change-space", "--focus")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/usage/i, stderr)
+    assert_empty(herdr_app_calls)
+  end
+
   def test_focus_reaches_open_and_the_new_pane_holds_focus
     stdout, stderr, status = pane_cli("open", @repo, "--new-row", "--focus", "--", "claude")
 

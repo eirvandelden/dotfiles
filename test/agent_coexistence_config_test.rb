@@ -3,8 +3,8 @@ require "minitest/autorun"
 require "json"
 require_relative "isolated_git"
 
-# herdr and Rex run side by side, so the Claude hooks and the Codex rules for both tools must stay
-# in their files. The herdr literals below are copied from the base branch (rex-agent-switcher).
+# The herdr hooks and rules must stay in the Claude settings and the Codex rules. The literals below are copied
+# from the base branch.
 class AgentCoexistenceConfigTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   SETTINGS = File.join(ROOT, "claude/.claude/settings.json")
@@ -19,16 +19,11 @@ class AgentCoexistenceConfigTest < Minitest::Test
     [ "UserPromptSubmit", nil, HERDR_TITLE ],
     [ "Stop", nil, HERDR_TITLE ]
   ].freeze
-  TONES = { "SessionStart" => "ready", "Notification" => "request", "Stop" => "done" }.freeze
 
   HERDR_RULES = [
     %w[herdr agent list], %w[herdr agent prompt], %w[herdr agent start], %w[herdr pane capture],
     %w[herdr pane list], %w[herdr pane read], %w[herdr pane send-keys], %w[herdr pane split],
     %w[herdr worktree create]
-  ].freeze
-  REX_RULES = [
-    %w[rex split], %w[rex block ls], %w[rex send], %w[rex send-key], %w[rex capture],
-    %w[rex block rename], %w[rex block close]
   ].freeze
 
   def test_settings_keep_every_herdr_hook_command_and_matcher
@@ -39,18 +34,20 @@ class AgentCoexistenceConfigTest < Minitest::Test
     end
   end
 
-  #: () -> void
-  def test_settings_keep_the_tone_hooks
-    TONES.each do |event, tone|
-      commands = hook_entries(event).map { |entry| entry[:command] }
-      assert(commands.any? { |command| command.match?(%r{play-tone\.sh #{tone}\b}) }, "#{event} has no #{tone} tone: #{commands.inspect}")
+  def test_claude_hooks_run_no_play_tone_script
+    %w[SessionStart Notification Stop].each do |event|
+      commands = (JSON.parse(File.read(SETTINGS)).dig("hooks", event) || []).flat_map do |entry|
+        entry["hooks"].map { |hook| hook["command"].to_s }
+      end
+
+      refute(commands.any? { |command| command.include?("play-tone.sh") }, "#{event}: #{commands.inspect}")
     end
   end
 
-  def test_codex_rules_keep_herdr_entries_and_add_rex_entries
+  def test_codex_rules_keep_the_herdr_entries
     rules = File.read(RULES)
 
-    (HERDR_RULES + REX_RULES).each do |pattern|
+    HERDR_RULES.each do |pattern|
       assert_includes(rules, %(prefix_rule(pattern=[#{pattern.map { |word| %("#{word}") }.join(', ')}], decision="allow")), pattern.join(" "))
     end
   end

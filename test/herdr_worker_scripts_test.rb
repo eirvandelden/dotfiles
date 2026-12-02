@@ -501,7 +501,6 @@ class HerdrWorkerScriptsTest < Minitest::Test
 
       assert_equal(1, skill.scan(chain).size, "#{stage}/SKILL.md must chain to #{next_stage} with the coordinator id")
       assert_equal(1, skill.scan("bin/hand-off-plan #{next_stage}").size, "#{stage}/SKILL.md must chain to #{next_stage} exactly once")
-      assert_includes(skill, "`REX_SESSION`", "#{stage}/SKILL.md must start the next stage inside Rex too")
     end
   end
 

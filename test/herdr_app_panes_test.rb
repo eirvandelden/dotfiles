@@ -317,6 +317,40 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_empty(actions("space.new"))
   end
 
+  def test_change_space_open_makes_a_change_space_with_a_login_shell
+    shell_log = File.join(@main, "shell.log")
+    ENV["SHELL"] = shell_stub(shell_log)
+    @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
+
+    opened = panes.open(@cwd, placement: :change_space)
+
+    assert_equal("t61", opened)
+    assert_empty(splits)
+    request = actions("space.new").fetch(0)
+    assert_equal([ @cwd, false ], request.values_at("folder", "focus"))
+    _, status = Open3.capture2({ "SHELL" => ENV.fetch("SHELL") }, *request["argv"])
+    assert(status.success?)
+    assert_equal([ "-l", File.realpath(@cwd) ], File.readlines(shell_log, chomp: true))
+  end
+
+  def test_change_space_open_does_nothing_when_the_space_exists
+    add_change_space(%w[t30 p30])
+
+    assert_nil(panes.open(@cwd, placement: :change_space))
+    assert_empty(splits)
+    assert_empty(actions("space.new"))
+  end
+
+  def test_change_space_open_warns_and_opens_nothing_when_no_space_can_be_made
+    @world["refuse_space_new"] = "space.new is not available"
+
+    _, stderr = capture_io { assert_nil(panes.open(@cwd, placement: :change_space)) }
+
+    assert_match(/made no space.*opening nothing.*late holds a login shell and the worktree sweep closes it/, stderr)
+    refute_match(/duplicate/, stderr)
+    assert_empty(splits)
+  end
+
   def test_open_appends_started_column_and_new_row_panes_to_the_row_record
     first = panes.open(@cwd, command: [ "claude" ], row: ROW)
     second = panes.open(@cwd, command: [ "claude" ], row: ROW, placement: :new_row)
@@ -789,7 +823,7 @@ class HerdrAppCommandOwnerTest < Minitest::Test
       herdr-app/.config/herdr-app/scripts/*.sh herdr-app/.local/bin/herdr-app-pane herdr-app/.local/share/herdr-app-pane/*.rb
       agents/.agents/bin/hand-off-plan agents/.agents/bin/start-review agents/.agents/bin/open-pr-dash
       agents/.agents/skills/deliver/scripts/deliver git/.config/git/worktree-tools/worktree-pane
-      git/.config/git/worktree-tools/lib/common.rb rex/.config/rex/scripts/play-tone.sh
+      git/.config/git/worktree-tools/lib/common.rb
     ]
     patterns.flat_map { |pattern| Dir.glob(File.join(ROOT, pattern)) }
   end

@@ -46,16 +46,6 @@
         ]
       },
       {
-        "matcher": "startup",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.config/rex/scripts/play-tone.sh ready",
-            "timeout": 10
-          }
-        ]
-      },
-      {
         "matcher": "startup|resume|clear|compact|fork",
         "hooks": [
           {
@@ -161,26 +151,6 @@
           {
             "type": "command",
             "command": "sh '/Users/etienne.vandelden/.claude/hooks/herdr-claude-session-title.sh'",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.config/rex/scripts/play-tone.sh done",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.config/rex/scripts/play-tone.sh request",
             "timeout": 10
           }
         ]

@@ -237,7 +237,9 @@ module HerdrAppPane
 
   # Places and closes herdr-app panes: in the space of the change a row belongs to, else beside the coordinator.
   class Panes
-    PLACEMENTS = %i[column new_row unlisted worktree].freeze
+    PLACEMENTS = %i[column new_row unlisted worktree change_space].freeze
+    # Placements that are a login shell in the change space.
+    SHELL_SPACES = %i[worktree change_space].freeze
     STAGES = %i[column new_row].freeze
     CLOSABLE = %w[idle done].freeze
     # Starts the command in its folder, or not at all.
@@ -256,7 +258,8 @@ module HerdrAppPane
     # terminal address. With a row, or placement worktree, the pane goes in the change space: the space whose first
     # terminal was spawned in cwd, made (with this pane as its first terminal) when none exists; a worktree pane
     # answers nil when the space exists. Without a row, and when no space can be made, the pane goes beside the
-    # coordinator. column: right of the row's last live pane, else right of the first pane; new_row: below it;
+    # coordinator. change_space: like worktree, but when no space can be made it warns and answers nil, never a
+    # pane beside the coordinator. column: right of the row's last live pane, else right of the first pane; new_row: below it;
     # unlisted: placed like column, never recorded; worktree: a login shell. Focus goes back where it was. A
     # column or new_row pane is recorded and waits until hc shows an agent; with none by HERDR_APP_READY_TIMEOUT
     # seconds it closes and raises Refusal. focus: true (column or new_row only) then shows the change space and
@@ -265,17 +268,12 @@ module HerdrAppPane
     def open(cwd, command: [], row: nil, placement: :column, focus: false)
       raise ArgumentError, "unknown placement #{placement}" unless PLACEMENTS.include?(placement)
       raise ArgumentError, "focus needs a column or new_row placement" if focus && !STAGES.include?(placement)
-      return open_beside(cwd, command, row, placement, focus) unless row || placement == :worktree
+      return open_beside(cwd, command, row, placement, focus) unless row || SHELL_SPACES.include?(placement)
 
       space = @window.space_at(cwd)
       return open_in(space, cwd, command, row, placement, focus) if space
 
-      made = @window.open_space(space_request(cwd, command, row, placement), space_timeout)
-      return open_made(made, row, placement, focus) if made
-
-      warn("herdr-app-pane: herdr-app made no space for #{cwd}; opening beside the coordinator. " \
-           "A space that shows up late holds a duplicate: close it by hand.")
-      open_beside(cwd, command, row, placement, focus)
+      open_new_space(cwd, command, row, placement, focus)
     end
 
     # Closes the pane that shows terminal (default: the own terminal), whatever runs in it.
@@ -314,6 +312,28 @@ module HerdrAppPane
 
     private
 
+    # Makes the change space; when herdr-app makes none, warns, then a change_space pane opens nothing and any
+    # other pane goes beside the coordinator.
+    #: (String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
+    def open_new_space(cwd, command, row, placement, focus)
+      made = @window.open_space(space_request(cwd, command, row, placement), space_timeout)
+      return open_made(made, row, placement, focus) if made
+
+      warn(no_space_warning(cwd, placement))
+      open_beside(cwd, command, row, placement, focus) unless placement == :change_space
+    end
+
+    #: (String cwd, Symbol placement) -> String
+    def no_space_warning(cwd, placement)
+      if placement == :change_space
+        "herdr-app-pane: herdr-app made no space for #{cwd}; opening nothing. " \
+          "A space that shows up late holds a login shell and the worktree sweep closes it."
+      else
+        "herdr-app-pane: herdr-app made no space for #{cwd}; opening beside the coordinator. " \
+          "A space that shows up late holds a duplicate: close it by hand."
+      end
+    end
+
     #: (String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
     def open_beside(cwd, command, row, placement, focus)
       panes = @window.space_of(@coordinator)
@@ -325,7 +345,7 @@ module HerdrAppPane
 
     #: (Hash[String, untyped] space, String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
     def open_in(space, cwd, command, row, placement, focus)
-      return if placement == :worktree
+      return if SHELL_SPACES.include?(placement)
 
       opened = split(space_anchors(space, row), direction(placement), rooted(cwd, command), cwd)
       finish_open(opened, row, placement) { |pane| show_and_focus(space, pane) if focus }
@@ -349,7 +369,7 @@ module HerdrAppPane
 
     #: (String cwd, Array[String] command, String? row, Symbol placement) -> Hash[String, untyped]
     def space_request(cwd, command, row, placement)
-      { "name" => placement == :worktree ? File.basename(cwd) : row, "folder" => cwd, "argv" => rooted(cwd, command) }
+      { "name" => SHELL_SPACES.include?(placement) ? File.basename(cwd) : row, "folder" => cwd, "argv" => rooted(cwd, command) }
     end
 
     # Right of the row's last live pane in the space, else of the space's first pane.
