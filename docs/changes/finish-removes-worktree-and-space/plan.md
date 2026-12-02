@@ -18,7 +18,7 @@ On a personal repository, once `/finish` has merged the PR, the worktree, its lo
 - The `finish` skill (`agents/.agents/skills/finish/SKILL.md`) and its scripts, Claude and Codex alike.
 - `git/.config/git/worktree-tools`: `worktree-sweep`, `lib/sweep.rb`, `worktree-pane`.
 - herdr-app: `herdr-app-pane close-at` and `HerdrAppPane::Panes`.
-- The herdr TUI and Rex through `worktree-pane`'s existing dispatch.
+- The herdr TUI through `worktree-pane`'s existing dispatch.
 
 ## Constraints
 
@@ -35,7 +35,7 @@ On a personal repository, once `/finish` has merged the PR, the worktree, its lo
 - A removal step the finish skill runs after `ship` reports a merge, for the worktree of the merged branch.
 - From a change-space pane: the removal detaches, waits until the caller agent stops working (capped) plus a short configurable delay, then closes the change space (caller included) and removes the worktree and branch.
 - From the coordinator on the main checkout: the same removal for the named worktree.
-- Outside herdr-app: the worktree and branch go; panes close through `worktree-pane`'s herdr/Rex dispatch where it applies.
+- Outside herdr-app: the worktree and branch go; panes close through `worktree-pane`'s herdr TUI dispatch where it applies.
 - The "local HEAD equals the PR's head commit" guard in `Sweep`, used by the finish step and the pull-hook sweep alike.
 - A busy-agent guard before a change space closes.
 - Refusals: synchronous ones print in the finish report; later ones go to a log in the git common dir and, when the agent passes `--notify <terminal>`, one `hc send` line to that terminal.
@@ -236,7 +236,7 @@ Inside `Sweep`, a private `refusal_of` answers a Symbol (`:outside`, `:dirty`, `
 def close_at(cwd, including_own: false)
 ```
 
-CLIs: `herdr-app-pane close-at <cwd> [--including-own]`; `worktree-pane close <path> [--including-own]` forwards the flag only to `herdr-app-pane close-at` and drops it for the herdr TUI and Rex paths.
+CLIs: `herdr-app-pane close-at <cwd> [--including-own]`; `worktree-pane close <path> [--including-own]` forwards the flag only to `herdr-app-pane close-at` and drops it for the herdr TUI path.
 
 Not checked: the dotfiles repository has no Steepfile; signatures are inline RBS comments only.
 
@@ -273,6 +273,7 @@ Not checked: the dotfiles repository has no Steepfile; signatures are inline RBS
 - The finish skill runs `retire` after `ship` unless `ship` stopped before the merge (red, pending or missing checks, refused merge). A failed remote-branch delete after a merge still runs `retire`; `retire` checks MERGED itself.
 - A busy agent is `working` only; `blocked` is not busy. Follows the agreed decision wording.
 - The coordinator runs `ship` in a subshell inside the worktree (`ship` reads `HEAD`), spelling the path out in full (the consent guard cannot expand variables after `cd`), and then runs `retire <main>/.worktrees/<slug>` from main.
+- Rex left the repository on main (`11e2cc6b`) after acceptance: its `worktree-pane` path and test are gone, so this change touches neither. The Decision that names Rex still holds for the plain terminal and the herdr TUI.
 - No conflict with `## Decisions`.
 
 ## Integration points
@@ -294,7 +295,7 @@ Not checked: the dotfiles repository has no Steepfile; signatures are inline RBS
 - `herdr-app/.local/share/herdr-app-pane/panes.rb` — `including_own:` and the busy-agent refusal.
 - `herdr-app/.local/bin/herdr-app-pane` — `close-at --including-own`, usage text.
 - `GLOSSARY.md` — the agreed terms, at acceptance.
-- Tests: `test/finish_retire_test.rb` (new), `test/worktree_sweep_test.rb`, `test/worktree_create_test.rb` (gh stub only), `test/herdr_app_panes_test.rb`, `test/herdr_app_pane_cli_test.rb`, `test/worktree_pane_herdr_app_test.rb`, `test/worktree_pane_test.rb`, `test/worktree_pane_rex_test.rb`.
+- Tests: `test/finish_retire_test.rb` (new), `test/worktree_sweep_test.rb`, `test/worktree_create_test.rb` (gh stub only), `test/herdr_app_panes_test.rb`, `test/herdr_app_pane_cli_test.rb`, `test/worktree_pane_herdr_app_test.rb`, `test/worktree_pane_test.rb`.
 
 ## Order of work
 
@@ -346,7 +347,7 @@ Per changed file, the unit tests expected:
 - `lib/sweep.rb` (in `test/worktree_sweep_test.rb`): `refusal names uncommitted changes`, `refusal names a detached head`, `refusal names an unmerged pr`, `refusal is nil at the pr head`, `retire answers the pane close reason and keeps the worktree`, `warns when a merged worktree's head differs`.
 - `panes.rb`: `close_at including_own closes a space that holds the own terminal`, `close_at including_own ignores the own working agent`.
 - `herdr-app-pane`: `close-at --including-own reaches the class`, `close-at refuses an unknown flag`.
-- `worktree-pane`: `close --including-own forwards the flag to close-at` (herdr-app), `ignores it in herdr`, `strips it before rex`.
+- `worktree-pane`: `close --including-own forwards the flag to close-at` (herdr-app), `ignores it in herdr`.
 
 Test setup: the existing `GitFixture` origin-and-clone, PATH stubs for `gh` (`state,headRefOid`), `HERDR_APP_PANE` and `hc` (`wait` and `send`), `RETIRE_DELAY=0`, an injected no-op `detach` for in-process tests, and a stubbed `change-scope` origin URL.
 
