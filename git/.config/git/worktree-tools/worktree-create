@@ -29,7 +29,7 @@ module WorktreeTools
     #: (Array[String] argv) -> void
     def run!(argv)
       mode = opening(argv)
-      name = argv.shift
+      name = branch_name(argv)
       die("worktree-create: a branch name is required") if name.to_s.empty?
 
       repository = Repository.new("worktree-create")
@@ -109,14 +109,17 @@ module WorktreeTools
       Open3.capture2("git", "worktree-init", chdir: path) if status.success?
     end
 
-    # :pane when no flag is given, :space for --no-pane, :nothing for --no-space (which wins). Removes the flags.
+    # :pane when no flag is given, :space for --no-pane, :nothing for --no-space (which wins). Leaves argv alone.
     #: (Array[String] argv) -> Symbol
     def opening(argv)
-      no_pane = !argv.delete("--no-pane").nil?
-      no_space = !argv.delete("--no-space").nil?
-      return :nothing if no_space
+      return :nothing if argv.include?("--no-space")
 
-      no_pane ? :space : :pane
+      argv.include?("--no-pane") ? :space : :pane
+    end
+
+    # The first argument that is not a known flag. Leaves argv alone.
+    def branch_name(argv)
+      (argv - %w[--no-pane --no-space]).first
     end
 
     # Runs worktree-pane open or space, discarding its stdout: this script prints only the path.
