@@ -151,7 +151,7 @@ class HerdrAppModsInstallTest < Minitest::Test
 
   def make_upstream_for(mod, repository)
     bare = File.join(@base, "jankeesvw/#{repository}")
-    upstream_work = File.join(@tmp, mod == "space-folders" ? "upstream_work" : "upstream_work_#{mod}")
+    upstream_work = upstream_work(mod)
     FileUtils.mkdir_p(File.dirname(bare))
     git(@tmp, "init", "--quiet", "--initial-branch=main", upstream_work)
     FileUtils.mkdir_p(File.join(upstream_work, "mods/#{mod}"))
@@ -164,13 +164,16 @@ class HerdrAppModsInstallTest < Minitest::Test
     git(upstream_work, "branch", "--set-upstream-to=origin/main", "main")
   end
 
+  # Commits <path>, under mods/<mod>/, in that mod's upstream work folder and pushes it to its bare repository.
   def push_upstream(path, content)
-    upstream_work = File.join(@tmp, "upstream_work")
+    upstream_work = upstream_work(path[%r{\Amods/([^/]+)/}, 1])
     File.write(File.join(upstream_work, path), content)
     git(upstream_work, "add", "-A")
     commit(upstream_work, "more")
     git(upstream_work, "push", "--quiet", "origin", "main")
   end
+
+  def upstream_work(mod) = File.join(@tmp, "upstream_work_#{mod}")
 
   def commit(directory, message)
     git(directory, "-c", "user.email=test@example.com", "-c", "user.name=Test", "-c", "commit.gpgsign=false",
