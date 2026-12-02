@@ -7,7 +7,7 @@ require "yaml"
 require_relative "isolated_git"
 
 # herdr-app-issues opens gh-dash on the issues view. Inside a clone with a github.com origin it limits
-# every section to origin through GH_REPO; anywhere else it opens the fallback layer. gh is a PATH stub
+# every issue section to origin through GH_REPO; anywhere else it opens the fallback layer. gh is a PATH stub
 # that logs GH_REPO and its argv.
 class HerdrAppIssuesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
