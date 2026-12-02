@@ -1,0 +1,27 @@
+#!/bin/sh
+# Run yazi with only the current column, from the shared yazi config.
+# Usage: yazi-column [yazi arguments...]
+shared=${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}
+dir=$(mktemp -d "${TMPDIR:-/tmp}/yazi-column.XXXXXX") || exit 1
+trap 'rm -rf "$dir"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+for entry in "$shared"/* "$shared"/.[!.]*; do
+  [ -e "$entry" ] || continue
+  [ "${entry##*/}" = yazi.toml ] && continue
+  ln -s "$entry" "$dir/${entry##*/}"
+done
+
+source=$shared/yazi.toml
+[ -f "$source" ] || source=/dev/null
+awk '
+  /^\[mgr\]$/ { print; print "ratio = [0, 1, 0]"; seen = 1; inmgr = 1; next }
+  /^\[/ { inmgr = 0 }
+  inmgr && /^[[:space:]]*ratio[[:space:]]*=/ { next }
+  { print }
+  END { if (!seen) { if (NR) print ""; print "[mgr]"; print "ratio = [0, 1, 0]" } }
+' "$source" > "$dir/yazi.toml"
+
+YAZI_CONFIG_HOME="$dir" yazi "$@"
