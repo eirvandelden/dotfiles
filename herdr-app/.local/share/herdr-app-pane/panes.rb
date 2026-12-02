@@ -435,7 +435,7 @@ module HerdrAppPane
 
     #: (Symbol placement) -> String
     def direction(placement)
-      %i[new_row worktree change_space].include?(placement) ? "down" : "right"
+      %i[new_row worktree].include?(placement) ? "down" : "right"
     end
 
     #: (String cwd, Array[String] command) -> Array[String]
