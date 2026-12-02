@@ -3,7 +3,7 @@
 # change space of its folder (the space whose first terminal was spawned there, made when none exists); `open --change-space`
 # does the same but, when herdr-app makes no space, warns and opens nothing; any other
 # pane goes beside the coordinator (HERDR_APP_COORDINATOR, else this terminal's HC_TERMINAL_ID). `close-at` closes
-# a worktree's change space. `tab` opens a tab in this terminal's own space and core. Bad arguments exit 1 before
+# a worktree's change space; --including-own lets it close the space of the own terminal. `tab` opens a tab in this terminal's own space and core. Bad arguments exit 1 before
 # any herdr-app or hc call; a refusal exits 1 with its reason on one stderr line. The row record lives under the
 # current git repository's common dir.
 library = File.expand_path("../share/herdr-app-pane", File.dirname(File.realpath(__FILE__)))
@@ -11,7 +11,7 @@ require File.join(library, "panes")
 require File.join(library, "tabs")
 
 USAGE = "usage: herdr-app-pane open <cwd> [--row <slug>] [--new-row | --unlisted | --worktree | --change-space] [--focus] [-- <command>...] " \
-        "| close [<terminal>] | close-idle <slug> | close-at <cwd> " \
+        "| close [<terminal>] | close-idle <slug> | close-at <cwd> [--including-own] " \
         "| tab <cwd> [--name <name>] [-- <command>...]".freeze
 PLACEMENT_FLAGS = { "--new-row" => :new_row, "--unlisted" => :unlisted, "--worktree" => :worktree,
                     "--change-space" => :change_space }.freeze
@@ -84,6 +84,8 @@ def parse(command, arguments)
   in [ "close", 0 | 1 ] then ->(panes) { panes.close(*arguments) }
   in [ "close-idle", 1 ] then ->(panes) { panes.close_idle(arguments.first) }
   in [ "close-at", 1 ] then ->(panes) { panes.close_at(arguments.first) }
+  in [ "close-at", 2 ] if arguments.last == "--including-own"
+    ->(panes) { panes.close_at(arguments.first, including_own: true) }
   else usage!
   end
 end

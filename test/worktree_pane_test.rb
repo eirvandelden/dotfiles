@@ -115,6 +115,14 @@ class WorktreePaneTest < Minitest::Test
     assert_includes(herdr_calls, "pane list --workspace w1")
   end
 
+  def test_close_including_own_closes_a_pane_without_an_agent_as_without_the_flag
+    write_stub_panes([ { pane_id: "w1:pQ", cwd: File.realpath(@worktree), agent: nil, agent_status: "unknown" } ])
+
+    run_script("close", @worktree, "--including-own")
+
+    assert_includes(herdr_calls, "pane close w1:pQ")
+  end
+
   def test_close_with_no_matching_pane_closes_nothing
     write_stub_panes([ { pane_id: "w1:pQ", cwd: "/somewhere/else", agent_status: "idle" } ])
 
