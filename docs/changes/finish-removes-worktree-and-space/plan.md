@@ -195,6 +195,10 @@ class RetireReport
   #: (log: String, ?notify: String?) -> void
   def initialize(log:, notify: nil)
 
+  # Appends "<time> <worktree> started"; Retirement#run calls it once the work detached.
+  #: (String worktree) -> void
+  def started(worktree)
+
   # Appends "<time> <worktree> removed|kept: <reason>"; sends one line to notify only when reason is not nil.
   # A failed send goes to the log. Never raises.
   #: (String worktree, String? reason) -> void
