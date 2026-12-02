@@ -206,6 +206,50 @@ class RetireReport
 end
 ```
 
+`git/.config/git/worktree-tools/lib/removal.rb` (new, extracted from `Sweep`). `Sweep` and `Retirement` call these across classes, so they stay public.
+
+```ruby
+module WorktreeTools
+  # The steps that take one worktree away; Sweep holds one.
+  class Removal
+    #: (String program) -> void
+    def initialize(program)
+
+    # ["-c", "core.excludesFile=<file>"]: treats untracked docs/changes/ as clean; goes before status and worktree remove.
+    #: -> Array[String]
+    def artefact_exclusion
+
+    # [true, stderr] when worktree-pane closed every pane that shows dir; [false, stderr] when it refused.
+    #: (String dir, bool including_own) -> [bool, String]
+    def close_pane(dir, including_own)
+
+    # "cannot write <admin dir>" when a create-and-delete probe in the worktree's git admin directory fails, else nil.
+    #: (String dir) -> String?
+    def write_blocker(dir)
+
+    # The pull sweep's removal: pane, probe, helper, git worktree remove, branch -D (forced) or -d; warns and stops at the first problem.
+    #: (String dir, String branch, forced: bool) -> void
+    def sweep(dir, branch, forced:)
+
+    # The retire removal: probe, helper, git worktree remove, branch -D; nil on success, else "removal stopped: <first failure>".
+    #: (String dir, String branch) -> String?
+    def failure(dir, branch)
+  end
+end
+
+class Sweep
+  # Delegates to Removal#write_blocker, so Retirement#run can refuse before it detaches.
+  #: (String dir) -> String?
+  def write_blocker(dir)
+end
+
+class Retirement
+  # The seconds in the environment variable name, or default; raises Refused when it is not a number.
+  #: (String name, String default) -> Float
+  def self.seconds(name, default)
+end
+```
+
 `agents/.agents/skills/finish/scripts/retire` (new CLI): `retire [<worktree>] [--notify <terminal>]`. The worktree defaults to `git rev-parse --show-toplevel`. `Retirement::Refused` prints `retire: <reason>` and exits 1.
 
 `WorktreeTools::Sweep` (`git/.config/git/worktree-tools/lib/sweep.rb`): removes worktrees whose work has merged; run it from the repository root.
