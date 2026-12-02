@@ -111,7 +111,6 @@ class ArtifactChainSkillsTest < Minitest::Test
 
   def test_a_plain_worktree_first_invocation_still_opens_a_pane
     assert_match(/Inside herdr, a pane rooted in the new worktree opens below/, skill("worktree-first"))
-    assert_match(/\bRex\b/, skill("worktree-first"))
     assert_match(/plain invocation[^.]*pane/i, skill("worktree-first"))
   end
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require_relative "isolated_git"
 
 # install.sh exits on a task it cannot find, so every task it runs must exist and be executable.
 class InstallTasksTest < Minitest::Test
