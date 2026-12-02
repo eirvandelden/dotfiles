@@ -18,6 +18,15 @@ class GlowPackageTest < Minitest::Test
     assert_includes(style, "document")
   end
 
+  # Rendered markdown shows headings by colour and weight only, as the old herdr file viewer did:
+  # no "#" to "######" in front of them.
+  def test_headings_render_without_hash_prefixes
+    style = JSON.parse(File.read(File.join(GLOW_DIRECTORY, "solunized.json")))
+    prefixes = %w[h1 h2 h3 h4 h5 h6].to_h { |level| [ level, style.dig(level, "prefix").to_s ] }
+
+    assert_equal(%w[h1 h2 h3 h4 h5 h6].to_h { |level| [ level, "" ] }, prefixes)
+  end
+
   def test_the_package_holds_no_glow_yml
     refute_path_exists(File.join(GLOW_DIRECTORY, "glow.yml"))
   end

@@ -19,22 +19,22 @@
     "bold": true
   },
   "h1": {
-    "prefix": "# "
+    "prefix": ""
   },
   "h2": {
-    "prefix": "## "
+    "prefix": ""
   },
   "h3": {
-    "prefix": "### "
+    "prefix": ""
   },
   "h4": {
-    "prefix": "#### "
+    "prefix": ""
   },
   "h5": {
-    "prefix": "##### "
+    "prefix": ""
   },
   "h6": {
-    "prefix": "###### ",
+    "prefix": "",
     "color": "7",
     "bold": false
   },
