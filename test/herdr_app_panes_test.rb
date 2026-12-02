@@ -346,7 +346,8 @@ class HerdrAppPanesOpenTest < Minitest::Test
 
     _, stderr = capture_io { assert_nil(panes.open(@cwd, placement: :change_space)) }
 
-    assert_match(/made no space.*opening nothing/, stderr)
+    assert_match(/made no space.*opening nothing.*late holds a login shell and the worktree sweep closes it/, stderr)
+    refute_match(/duplicate/, stderr)
     assert_empty(splits)
   end
 

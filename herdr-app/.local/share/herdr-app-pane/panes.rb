@@ -319,10 +319,19 @@ module HerdrAppPane
       made = @window.open_space(space_request(cwd, command, row, placement), space_timeout)
       return open_made(made, row, placement, focus) if made
 
-      warn("herdr-app-pane: herdr-app made no space for #{cwd}; " \
-           "#{placement == :change_space ? 'opening nothing' : 'opening beside the coordinator'}. " \
-           "A space that shows up late holds a duplicate: close it by hand.")
+      warn(no_space_warning(cwd, placement))
       open_beside(cwd, command, row, placement, focus) unless placement == :change_space
+    end
+
+    #: (String cwd, Symbol placement) -> String
+    def no_space_warning(cwd, placement)
+      if placement == :change_space
+        "herdr-app-pane: herdr-app made no space for #{cwd}; opening nothing. " \
+          "A space that shows up late holds a login shell and the worktree sweep closes it."
+      else
+        "herdr-app-pane: herdr-app made no space for #{cwd}; opening beside the coordinator. " \
+          "A space that shows up late holds a duplicate: close it by hand."
+      end
     end
 
     #: (String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
