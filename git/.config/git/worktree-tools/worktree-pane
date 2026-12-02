@@ -2,7 +2,8 @@
 # open/space/close/label the herdr pane rooted in a worktree's directory.
 # In a herdr-app terminal herdr-app-pane does the work: open --worktree (a change space with a login shell),
 # space (open --change-space: the same, but nothing beside the caller when herdr-app makes no space),
-# close-at (closes the change space; exits 1 when it stays open); label does nothing.
+# close-at (closes the change space; exits 1 when it stays open; close --including-own lets it close the space of
+# the own terminal, and herdr ignores the flag); label does nothing.
 # Elsewhere space does nothing.
 # Plain ruby, not rv: CI has no rv, and hand-off-plan.sh invokes this script directly.
 $LOAD_PATH.unshift(File.expand_path("lib", __dir__))
@@ -21,12 +22,14 @@ module WorktreeTools
       new.run!(argv)
     end
 
-    USAGE = "Usage: worktree-pane open|space|close <path> | label <path> <pane-id>"
+    USAGE = "Usage: worktree-pane open|space|close <path> [--including-own] | label <path> <pane-id>"
     COMMANDS = %w[open space close label].freeze
 
     #: (Array[String] argv) -> void
     def run!(argv)
-      return herdr_app(argv) if herdr_app_env?
+      including_own = argv.include?("--including-own")
+      argv = argv - [ "--including-own" ]
+      return herdr_app(argv, including_own) if herdr_app_env?
 
       command, target, pane_id = checked(argv)
       return unless herdr_env?
@@ -41,11 +44,11 @@ module WorktreeTools
     private
 
     # herdr-app has no pane rename, so label does nothing.
-    def herdr_app(argv)
+    def herdr_app(argv, including_own)
       command, target, = checked(argv)
       return if command == "label"
 
-      exec(herdr_app_pane_bin, *herdr_app_arguments(command, target))
+      exec(herdr_app_pane_bin, *herdr_app_arguments(command, target), *(including_own && command == "close" ? [ "--including-own" ] : []))
     rescue SystemCallError => error
       die("worktree-pane: #{herdr_app_pane_bin} could not start (#{error.message})")
     end

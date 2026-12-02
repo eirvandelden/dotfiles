@@ -641,6 +641,38 @@ class HerdrAppPanesCloseAtTest < Minitest::Test
 
     assert_empty(actions("space.close"))
   end
+
+  def test_close_at_keeps_a_space_with_a_working_agent
+    add_change_space(%w[t30 p30 working], %w[t31 p31])
+
+    error = assert_raises(HerdrAppPane::Refusal) { panes(own: "t31").close_at(@cwd, including_own: true) }
+
+    assert_match(/working agent/, error.message)
+    assert_empty(actions("space.close"))
+  end
+
+  def test_close_at_including_own_closes_a_space_that_holds_the_own_terminal
+    add_change_space(%w[t30 p30], %w[t31 p31])
+
+    assert_equal(2, panes(own: "t31").close_at(@cwd, including_own: true))
+
+    assert_equal([ { "id" => "sp7", "confirmed" => true } ], actions("space.close"))
+  end
+
+  def test_close_at_including_own_ignores_the_own_working_agent
+    add_change_space(%w[t30 p30], %w[t31 p31 working])
+
+    assert_equal(2, panes(own: "t31").close_at(@cwd, including_own: true))
+  end
+
+  def test_close_at_including_own_keeps_a_space_that_holds_another_coordinator
+    add_change_space(%w[t30 p30], %w[t31 p31])
+
+    error = assert_raises(HerdrAppPane::Refusal) { panes(own: "t31", coordinator: "t30").close_at(@cwd, including_own: true) }
+
+    assert_match(/coordinator/, error.message)
+    assert_empty(actions("space.close"))
+  end
 end
 
 # Panes from a terminal of the work core: work_world lists the work space as work/sp3 with work/ ids, and hc

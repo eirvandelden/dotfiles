@@ -28,7 +28,7 @@ class HerdrAppPaneCliTest < Minitest::Test
 
   def test_refuses_bad_arguments_before_any_call
     [ [], %w[bogus], %w[open], [ "open", @repo, "--new-row", "--unlisted" ], [ "open", @repo, "--row" ],
-      %w[close-idle], %w[close-at], %w[tab], [ "tab", @repo, "--name" ], [ "tab", @repo, "--bogus" ],
+      %w[close-idle], %w[close-at], [ "close-at", @repo, "--bogus" ], %w[tab], [ "tab", @repo, "--name" ], [ "tab", @repo, "--bogus" ],
       [ "tab", "--name", "x" ] ].each do |arguments|
       _, stderr, status = pane_cli(*arguments)
 
@@ -151,6 +151,22 @@ class HerdrAppPaneCliTest < Minitest::Test
     assert_empty(stdout)
     assert_equal(1, stderr.lines.count, stderr)
     assert_match(/running terminal/, stderr)
+  end
+
+  def test_close_at_including_own_reaches_the_class
+    worktree = File.join(@repo, "worktree")
+    FileUtils.mkdir_p(worktree)
+    herdr_app_world_change do |world|
+      world["spaces"] << space("sp7", tab("tb7", agent_row("t30", "p30", "idle")), name: "worktree")
+      world["terminals"]["t30"] = [ terminal("t30", cwd: worktree, status: agent, space: "sp7", tab: "tb7") ]
+    end
+
+    _, refused, refused_status = pane_cli("close-at", worktree, own: "t30")
+    _, stderr, status = pane_cli("close-at", worktree, "--including-own", own: "t30")
+
+    assert_equal(1, refused_status.exitstatus, refused)
+    assert(status.success?, stderr)
+    assert_equal([ { "id" => "sp7", "confirmed" => true } ], herdr_app_actions("space.close"))
   end
 
   def test_tab_prints_the_terminal_address

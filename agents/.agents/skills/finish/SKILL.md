@@ -30,6 +30,19 @@ Then run `~/.claude/skills/finish/scripts/change-scope`. It exits 1 on a remote 
 
 The script marks a draft PR ready and waits for CI. It merges with a merge commit and deletes the remote branch. It stops unmerged when a check fails, and prints each failed check with its link. It also stops unmerged when no checks appear within `SHIP_CHECKS_GRACE` seconds. Report what it printed. Never comment on the PR.
 
+Then retire the merged change, unless `ship` stopped before the merge (red, pending or missing checks, refused merge). A merge that landed but failed to delete the remote branch still retires: `retire` checks MERGED itself.
+
+```bash
+~/.claude/skills/finish/scripts/retire [--notify <coordinator terminal>]
+```
+
+- The retirement removes the worktree, its local branch and its change space. It keeps the worktree, and says why, when it is dirty (untracked `docs/changes/` excepted), when its HEAD is not the PR head, or when another working agent sits in the change space.
+- From a change-space pane, `retire` detaches. It waits until this agent stops working, then a short delay (`RETIRE_DELAY`, 5 s), then closes the change space, this pane included. Print the report before the turn ends. Pass `--notify <terminal>` with the coordinator's `hc` address when it is known: a late refusal sends one line there. Without it a late refusal only goes to `<git-common-dir>/finish-retire.log`.
+- From the coordinator on the main checkout, run `ship` in a subshell inside the worktree, with the path spelled out in full, then `retire <main>/.worktrees/<slug>` from main. It removes the worktree at once and closes its space; the coordinator keeps running.
+- A refusal at `retire`'s start prints `retire: <reason>` and exits 1. Report it. Never remove the worktree by hand.
+- When `retire` is missing, stop and say so: Etienne restows from main with `stow -R -t "$HOME" agents` after this change merged, and then runs `retire` by hand. Never skip it silently.
+- `--dry-run` lists `ship` and `retire` as separate steps.
+
 ## 3. Work: ADR, after-push, reviewers
 
 1. Ask: "Does this change affect another application: API contract, published event, shared schema, anything another team consumes?"
@@ -61,7 +74,8 @@ Run by the autonomous-delivery coordinator on a personal repository only (`chang
 - Run `~/.claude/skills/finish/scripts/ship --no-merge` instead of `ship`. It marks the PR ready and waits for green CI.
 - Report the CI result as `ship --no-merge` printed it. A pending check is pending, never passing. The evidence gate and the handover body belong to `deliver`, which ran before this step.
 - Never merge, and never comment on the PR. Etienne's `/finish` is the merge approval.
+- Never retire: nothing merged in this run, so nothing is removed.
 
 ## Codex
 
-Same steps, same scripts (`change-scope`, `ship`), same contract. Invoked as `$finish`; `--dry-run` prints the same steps. The board mechanism lives in the private `after-push` script, not in this skill.
+Same steps, same scripts (`change-scope`, `ship`, `retire`), same contract. Run `retire` outside the Codex sandbox, with an escalation request: the `workspace-write` sandbox denies writes to `.git`, and `retire` refuses there with `cannot write <path>; run retire outside the Codex sandbox` before it removes anything. A Codex command sandbox may also reap the detached `retire`: check the retire log when the worktree stays. Invoked as `$finish`; `--dry-run` prints the same steps. The board mechanism lives in the private `after-push` script, not in this skill.

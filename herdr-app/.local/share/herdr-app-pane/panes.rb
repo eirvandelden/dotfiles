@@ -298,14 +298,16 @@ module HerdrAppPane
     end
 
     # Closes the change space of cwd (the space whose first terminal was spawned there) and waits for its
-    # terminals; answers their number. Raises Refusal when the space holds the own or coordinator terminal, is
-    # refused, or does not close in time. With no change space: closes each pane of the coordinator's space whose
+    # terminals; answers their number. Raises Refusal when the space holds the coordinator, or the own terminal
+    # without including_own, or a working agent in a terminal other than the own one (read from rows fetched
+    # right before space.close; best effort, herdr-app has no conditional close), is refused, or does not close
+    # in time. With no change space: closes each pane of the coordinator's space whose
     # real cwd (foreground.cwd, else cwd) is the real cwd given and that runs no agent, never the own or
     # coordinator terminal, and answers the number closed.
-    #: (String cwd) -> Integer
-    def close_at(cwd)
+    #: (String cwd, ?including_own: bool) -> Integer
+    def close_at(cwd, including_own: false)
       space = @window.space_at(cwd)
-      return close_change_space(space, cwd) if space
+      return close_change_space(space, cwd, including_own) if space
 
       @window.space_of(@coordinator).count { |entry| shell_at?(entry, cwd) && close_pane(entry["pane"]) }
     end
@@ -387,13 +389,29 @@ module HerdrAppPane
       warn("herdr-app-pane: #{error.message}")
     end
 
-    #: (Hash[String, untyped] space, String cwd) -> Integer
-    def close_change_space(space, cwd)
-      terminals = space.fetch("terminals").map { |entry| entry["terminal"] }
-      raise Refusal, "#{cwd}: its space holds the own or coordinator terminal; left open" if (terminals & [ @own, @coordinator ]).any?
+    #: (Hash[String, untyped] space, String cwd, bool including_own) -> Integer
+    def close_change_space(space, cwd, including_own)
+      rows = space.fetch("terminals")
+      terminals = rows.map { |entry| entry["terminal"] }
+      refuse_protected(terminals, cwd, including_own)
+      raise Refusal, "#{cwd}: its space holds a working agent; left open" if busy_agent?(rows)
       raise Refusal, "#{cwd}: its space did not close within #{close_timeout} s" unless @window.close_space(space, close_timeout)
 
       terminals.size
+    end
+
+    #: (Array[String] terminals, String cwd, bool including_own) -> void
+    def refuse_protected(terminals, cwd, including_own)
+      protected_terminals = including_own ? [ @coordinator ] - [ @own ] : [ @own, @coordinator ]
+      return if (terminals & protected_terminals).empty?
+
+      raise Refusal, "#{cwd}: its space holds the own or coordinator terminal; left open"
+    end
+
+    # A terminal other than the own one that runs an agent in the working state.
+    #: (Array[Hash[String, untyped]] rows) -> bool
+    def busy_agent?(rows)
+      rows.any? { |row| row["terminal"] != @own && AGENTS.include?(row["app"]) && row["status"] == "working" }
     end
 
     #: -> Float

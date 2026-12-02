@@ -169,6 +169,13 @@ class WorktreePaneHerdrAppTest < Minitest::Test
     assert_equal([ [ "close-at", @worktree ] ], herdr_app_pane_cli_calls)
   end
 
+  def test_close_including_own_forwards_the_flag_to_close_at
+    _, stderr, status = worktree_pane("close", @worktree, "--including-own")
+
+    assert(status.success?, stderr)
+    assert_equal([ [ "close-at", @worktree, "--including-own" ] ], herdr_app_pane_cli_calls)
+  end
+
   def test_close_exits_with_the_status_of_close_at
     herdr_app_world_change { |world| world["pane_cli"] = { "stdout" => "", "stderr" => "its space did not close\n", "exit" => 1 } }
 

@@ -7,6 +7,8 @@
 - **Base** — the merge-base of `HEAD` and the base branch, as a commit; `HEAD` when no base branch exists. The viewer diffs against it.
 - **Binstub** — the RubyGems Ruby script `lefthook` on `PATH`, which boots Ruby and then starts the native lefthook. Avoid: shim.
 - **Brainstorm file** — the Markdown file a coordinator writes, one per hand-off, at `<git-common-dir>/herdr-app/<slug>-brainstorm-<random>.md`, with `Decisions`, `Rejected`, `Constraints` and `Open questions`. `hand-off-plan.sh plan --brainstorm <file>` names it in the plan worker's prompt. Avoid: brief.
+- **Busy agent** — a terminal in a change space, other than the caller, whose `app` is `claude-code` or `codex` and whose `status` is `working`.
+- **Caller** — the terminal that runs `retire`, its `HC_TERMINAL_ID`. Its change space may close with it.
 - **Chained test** — one test that runs the steps of several former tests in one repository and keeps every former assertion.
 - **Change space** — the one space on the own machine whose first terminal was spawned in a change's worktree; herdr-app nests it under the app space. Avoid: worktree space.
 - **Change artefact** — `plan.md` or `review.md` in a change folder. Avoid: change document. The old spelling "artifacts" stays only inside the existing removal subject `Remove change artifacts for <slug>`, which `restore` matches.
@@ -33,6 +35,7 @@
 - **Host module** — a module that herdr-app gives a mod at run time (`herdr`, `gpui-kit`); node cannot resolve it.
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
 - **Issues pane** — the gh-dash that `; i` opens as a right split, or `; shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`; f`) owns "panel".
+- **Late refusal** — a reason the worktree stays that shows up only after `retire` detached.
 - **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. `; ;` types a `;` in a terminal.
 - **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
@@ -55,11 +58,14 @@
 - **Personal repository** — a repository whose `git remote get-url origin` contains `github.com:<owner>/` or `github.com/<owner>/` for a personal owner (`eirvandelden` or `eirvandelden-dev`); the same rule as `RemoteMatcher.personal?`.
 - **Personal space** — a space whose `machine` is null: this computer, the `default` core.
 - **Playbook** — `agents/.agents/PLAYBOOK.md`, the one rules file that all agents read in every repository.
+- **PR head** — the `headRefOid` that `gh pr view <branch> --json state,headRefOid` reports for the branch's pull request.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
 - **Repo agents file** — the root `agents.md`, which describes only this repository; `CLAUDE.md` is a symlink to it.
 - **Repo config** — the first of `lefthook.yml`, `.lefthook.yml` or `.config/lefthook.yml` at the git toplevel.
 - **Restore window** — the 10 minutes up to and including the shutdown moment.
 - **Resume line** — the shell-quoted command that restore types into a bare shell: `cd <cwd> && claude --resume <id> [flags]` or `cd <cwd> && codex resume <id> [flags]`.
+- **Retire log** — `<git-common-dir>/finish-retire.log`, one line per late outcome.
+- **Retirement** — the finish step that removes one merged change's worktree, its local branch and its change space. Avoid: cleanup, teardown.
 - **Reviewed commit** — the short SHA in the last `## Round <n> — <time> — <sha>` heading of `review.md`. The heading may end in `(claude)` or `(codex)`.
 - **Root** — the git toplevel of the focused pane's directory, where the viewer looks for changed files.
 - **Row** — the stage panes of one change, side by side in its change space, or beside the coordinator when no change space can be made; the slug names it.

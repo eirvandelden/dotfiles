@@ -135,6 +135,22 @@ class DeliveryContractTest < Minitest::Test
     assert_includes(skill("finish"), "~/.claude/skills/finish/scripts/ship")
   end
 
+  def test_finish_personal_retires_after_ship_merges
+    section = section_of(skill("finish"), "## 2. Personal")
+
+    assert_includes(section, "~/.claude/skills/finish/scripts/retire")
+    assert_operator(section.index("scripts/ship"), :<, section.index("scripts/retire"))
+    assert_includes(section, "--notify")
+    assert_includes(section, 'stow -R -t "$HOME" agents')
+  end
+
+  def test_finish_auto_mode_and_work_never_retire
+    text = skill("finish")
+
+    assert_match(/never retire/i, section_of(text, "## Auto mode"))
+    refute_includes(section_of(text, "## 3. Work"), "scripts/retire")
+  end
+
   def test_finish_auto_mode_runs_ship_no_merge
     section = section_of(skill("finish"), "## Auto mode")
 
