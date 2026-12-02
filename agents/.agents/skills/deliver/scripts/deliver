@@ -310,8 +310,6 @@ class Panes
   end
 end
 
-require_relative "rex_panes"
-
 # Closes the stage panes this change opened in herdr-app, once they are idle or done. herdr-app-pane knows
 # herdr-app's answers and the row record, <git-common-dir>/herdr-app/stage-panes-<slug>; this only runs it.
 # Best effort, like the gh-dash pane: the PR exists by now, so a failure only warns.
@@ -406,12 +404,11 @@ class Delivery
     panes_class.new(@slug, @common).close_stale
   end
 
-  # Herdr, then herdr-app, then Rex, as in every dispatcher.
+  # Herdr, then herdr-app, as in every dispatcher.
   def panes_class
     return Panes if ENV["HERDR_ENV"] == "1"
-    return HerdrAppPanes unless ENV.fetch("HC_TERMINAL_ID", "").empty?
 
-    ENV.fetch("REX_SESSION", "").empty? ? Panes : RexPanes
+    ENV.fetch("HC_TERMINAL_ID", "").empty? ? Panes : HerdrAppPanes
   end
 
   def open_dash(url)
