@@ -176,60 +176,19 @@ class HerdrAppMigrateCliTest < Minitest::Test
     assert_equal(0, calls.count { |call| call[1] == "space.close" })
   end
 
-  def test_move_rebuilds_the_work_spaces_on_this_computer_and_resumes_their_agents
-    seed_work_spaces
-    stdout, stderr, status = migrate("move", "--machine", "work")
-
-    assert_predicate(status, :success?, stderr)
-    moved = app_spaces.select { |space| space["machine"].nil? }
-    assert_equal(%w[alpha], moved.map { |space| space["name"] })
-    assert_equal(%w[main logs], moved.first["tabs"].map { |tab| tab["name"] })
-    assert_equal([ 2, 1 ], moved.first["tabs"].map { |tab| tab["terminals"].size })
-    assert_equal(%w[pane.split space.new tab.new], creates.map(&:first).sort)
-    resumed = creates.map { |call| JSON.parse(call.last)["argv"].last }.grep(/--resume/)
-    assert_equal([ "cd /work/alpha && claude --resume #{SESSION} --permission-mode auto; exec \"${SHELL:-/bin/sh}\" -l" ], resumed)
-    assert_equal(3, stdout.lines.size)
-    assert_equal(%w[ls space.new tab.new pane.split].sort, calls.map { |call| call.first == "do" ? call[1] : call.first }.uniq.sort)
-    assert_equal(1, app_spaces.count { |space| space["machine"] == "work" })
-  end
-
-  def test_a_second_move_creates_nothing
-    seed_work_spaces
-    migrate("move", "--machine", "work")
-    created = creates.size
-    stdout, _stderr, status = migrate("move", "--machine", "work")
-
-    assert_predicate(status, :success?)
-    assert_equal(created, creates.size)
-    assert_equal("skipped\talpha\n", stdout)
-  end
-
-  def test_move_without_a_machine_exits_1_with_the_usage_line
-    _stdout, stderr, status = migrate("move")
+  def test_move_is_an_unknown_command
+    _stdout, stderr, status = migrate("move", "--machine", "work")
 
     assert_equal(1, status.exitstatus)
-    assert_match(/usage: herdr-app-migrate/, stderr)
+    assert_match(/usage: herdr-app-migrate build.*stale\|close/, stderr)
+    refute_match(/move/, stderr)
+    assert_empty(creates)
   end
 
   private
 
-  SESSION = "0a1b2c3d-0000-4000-8000-0123456789ab".freeze
-
-  def seed_work_spaces
-    terminal = ->(id, app) { { "terminal" => "work/#{id}", "pane" => "pw#{id}", "status" => app && "idle", "app" => app } }
-    tabs = [ { "id" => "tabw1", "name" => "main", "terminals" => [ terminal.("t20", "claude-code"), terminal.("t21", nil) ] },
-             { "id" => "tabw2", "name" => "logs", "terminals" => [ terminal.("t22", nil) ] } ]
-    space = { "id" => "work/sp1", "name" => "alpha", "folder" => "/work/alpha", "machine" => "work", "tabs" => tabs }
-    File.write(File.join(@directory, "app.json"), JSON.generate("spaces" => [ space ], "n" => 100))
-    record = { "core" => "work", "terminal" => "t20", "kind" => "claude", "session_id" => SESSION, "cwd" => "/work/alpha",
-               "transcript_path" => "/work/none.jsonl", "flags" => %w[--permission-mode auto],
-               "recorded_at" => "2026-11-30T10:00:00.000Z", "resumed_at" => nil }
-    FileUtils.mkdir_p(File.join(@directory, "state/herdr-app/agents/work"))
-    File.write(File.join(@directory, "state/herdr-app/agents/work/t20.json"), JSON.generate(record))
-  end
-
   def migrate(*arguments)
-    env = { "PATH" => "#{@bin}:/usr/bin:/bin", "STUB_DIR" => @directory, "XDG_STATE_HOME" => File.join(@directory, "state") }
+    env = { "PATH" => "#{@bin}:/usr/bin:/bin", "STUB_DIR" => @directory }
     Open3.capture3(env, RbConfig.ruby, EXECUTABLE, *arguments)
   end
 

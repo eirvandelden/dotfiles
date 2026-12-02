@@ -6,8 +6,7 @@ require "tmpdir"
 require_relative "isolated_git"
 
 LIBRARY = File.expand_path("../herdr-app/.local/share/herdr-app-migrate", __dir__)
-%w[command_line agent_session layout workspace machine tui_session stale_spaces listed_space].each { |name| require File.join(LIBRARY, name) }
-require File.expand_path("../herdr-app/.local/share/herdr-app-agents/agent_record", __dir__)
+%w[command_line agent_session layout workspace machine tui_session stale_spaces].each { |name| require File.join(LIBRARY, name) }
 
 # The objects behind herdr-app-migrate, with a fake command line that answers canned JSON and logs every
 # call. Names, sessions and folders are invented. No test reaches a real herdr or herdr-app.
@@ -397,129 +396,6 @@ class HerdrAppWorkspaceTest < Minitest::Test
         pane 1: login shell in /work/api
         pane 2: codex session def in /work/api
     TEXT
-  end
-end
-
-class HerdrAppListedSpaceTest < Minitest::Test
-  include MigrationFixtures
-
-  SESSION = "0a1b2c3d-0000-4000-8000-0123456789ab".freeze
-
-  def terminal(id, app = nil)
-    { "terminal" => "work/#{id}", "pane" => "pw#{id}", "status" => nil, "app" => app }
-  end
-
-  def work_row(name = "alpha", tabs: nil)
-    tabs ||= [ { "id" => "tw1", "name" => "main", "terminals" => [ terminal("t20", "claude-code"), terminal("t21") ] },
-               { "id" => "tw2", "name" => "logs", "terminals" => [ terminal("t22") ] } ]
-    { "id" => "work/sp1", "name" => name, "folder" => "/work/alpha", "machine" => "work", "tabs" => tabs }
-  end
-
-  def record(core: "work", terminal: "t20", flags: %w[--permission-mode auto])
-    HerdrAppAgents::AgentRecord.new(core: core, terminal: terminal, kind: "claude", session_id: SESSION, cwd: "/work/alpha",
-                                    transcript_path: "/work/none.jsonl", flags: flags, recorded_at: Time.at(0),
-                                    resumed_at: nil, transcript_written_at: nil)
-  end
-
-  def source(*rows)
-    FakeCommandLine.new { |_command| { "spaces" => rows } }
-  end
-
-  def listed(*rows, records: [])
-    HerdrAppMigration::ListedSpace.listed("work", records: records, command_line: source(*rows))
-  end
-
-  def move(row, records: [], existing: [])
-    command_line = app_double(existing)
-    lines = listed(row, records: records).first.move_to(HerdrAppMigration::Machine.new("", command_line: command_line))
-    [ lines, command_line.calls.reject { |call| call[1] == "ls" } ]
-  end
-
-  def test_listed_keeps_only_the_named_machines_spaces
-    other = work_row("elsewhere").merge("machine" => "other")
-    here = work_row("here").merge("machine" => nil)
-
-    assert_equal(1, listed(work_row, other, here).size)
-  end
-
-  def test_listed_refuses_a_space_with_an_empty_tab
-    row = work_row(tabs: [ { "id" => "tw1", "name" => "main", "terminals" => [] } ])
-    error = assert_raises(HerdrAppMigration::Refusal) { listed(row) }
-
-    assert_match(/alpha.*main/, error.message)
-  end
-
-  def test_listed_refuses_a_space_without_a_tab
-    assert_raises(HerdrAppMigration::Refusal) { listed(work_row(tabs: [])) }
-  end
-
-  def test_the_space_is_sent_with_its_name_folder_first_tab_and_this_computer
-    _lines, calls = move(work_row)
-
-    assert_equal("space.new", calls.first[2])
-    assert_equal([ "alpha", "/work/alpha", "main", "" ], JSON.parse(calls.first.last).values_at("name", "folder", "tab", "machine"))
-  end
-
-  def test_each_further_tab_is_sent_as_a_tab_of_the_created_space
-    _lines, calls = move(work_row)
-    tab = calls.find { |call| call[2] == "tab.new" }
-
-    assert_equal(%w[sp0 logs], JSON.parse(tab.last).values_at("space", "name"))
-  end
-
-  def test_further_terminals_split_right_of_the_pane_made_before
-    _lines, calls = move(work_row)
-    split = calls.find { |call| call[2] == "pane.split" }
-
-    assert_equal(%w[p-tab0 right], JSON.parse(split.last).values_at("pane", "direction"))
-  end
-
-  def test_a_shown_agent_with_a_record_resumes_its_session
-    lines, calls = move(work_row, records: [ record ])
-    argv = JSON.parse(calls.first.last)["argv"]
-
-    assert_equal(HerdrAppMigration::ListedSpace::AGENT_THEN_SHELL, argv[2])
-    assert_equal("cd /work/alpha && claude --resume #{SESSION} --permission-mode auto; exec \"${SHELL:-/bin/sh}\" -l", argv.last)
-    assert_equal("alpha\tmain\twork/t20\tp-tab0\tclaude-code #{SESSION} resumed", lines.first)
-  end
-
-  def test_a_shown_agent_without_a_record_gets_a_shell
-    lines, calls = move(work_row)
-
-    assert_equal([ "sh", "-c", HerdrAppMigration::Pane::SHELL_IN, "sh", "/work/alpha" ], JSON.parse(calls.first.last)["argv"])
-    assert_match(/shell\z/, lines.first)
-  end
-
-  def test_a_shell_row_with_a_record_gets_a_shell
-    _lines, calls = move(work_row, records: [ record(terminal: "t21") ])
-
-    assert(calls.all? { |call| JSON.parse(call.last)["argv"][2] == HerdrAppMigration::Pane::SHELL_IN })
-  end
-
-  def test_a_record_of_another_core_is_ignored
-    _lines, calls = move(work_row, records: [ record(core: "other") ])
-
-    assert_equal(HerdrAppMigration::Pane::SHELL_IN, JSON.parse(calls.first.last)["argv"][2])
-  end
-
-  def test_a_name_this_computer_lists_is_skipped
-    lines, calls = move(work_row, existing: [ [ "alpha", nil ] ])
-
-    assert_equal([ "skipped\talpha" ], lines)
-    assert_empty(calls)
-  end
-
-  def test_a_split_refusal_names_the_incomplete_space
-    command_line = FakeCommandLine.new do |command|
-      next listing([ "other", nil ]) if command[1] == "ls"
-
-      command[2] == "space.new" ? { "space" => "sp0", "tab" => "tab0", "terminal" => "t1" } : raise(HerdrAppMigration::Refusal, "split failed")
-    end
-    error = assert_raises(HerdrAppMigration::Refusal) do
-      listed(work_row).first.move_to(HerdrAppMigration::Machine.new("", command_line: command_line))
-    end
-
-    assert_match(/space alpha \(sp0\) is incomplete: split failed/, error.message)
   end
 end
 
