@@ -164,6 +164,13 @@ class FinishRetireTest < Minitest::Test
     assert_equal([ "hc wait t10 --timeout 300", "pane close-at #{@worktree} --including-own" ], calls)
   end
 
+  def test_goes_straight_to_the_delay_when_the_caller_terminal_runs_no_agent
+    retire(chdir: @worktree, env: herdr_app_env.merge("HC_GET_JSON" => '{"status":null}'))
+    wait_for_outcome
+
+    assert_equal([ "pane close-at #{@worktree} --including-own" ], calls)
+  end
+
   def test_logs_started_before_the_delay
     retire(chdir: @worktree, env: herdr_app_env.merge("RETIRE_DELAY" => "3"))
 
@@ -340,7 +347,15 @@ class FinishRetireTest < Minitest::Test
 
   def install_stubs
     write_stub("pane", "#!/bin/sh\necho \"pane $*\" >> \"$RETIRE_CALLS\"\n")
-    write_stub("hc", "#!/bin/sh\necho \"hc $*\" >> \"$RETIRE_CALLS\"\n")
+    write_stub("hc", <<~'SH')
+      #!/bin/sh
+      WORKING='{"status":{"app":"claude-code","state":"working"}}'
+      if [ "$1" = get ]; then
+        echo "${HC_GET_JSON:-$WORKING}"
+        exit 0
+      fi
+      echo "hc $*" >> "$RETIRE_CALLS"
+    SH
     write_stub("gh", <<~'RUBY')
       #!/usr/bin/env ruby
       line = File.readlines(ENV["GH_STUB_PRS"], chomp: true).find { |entry| entry.start_with?("#{ARGV[2]}=") }

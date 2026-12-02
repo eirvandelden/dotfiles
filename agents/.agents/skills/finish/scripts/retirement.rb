@@ -1,3 +1,4 @@
+require "json"
 require "open3"
 require "time"
 $LOAD_PATH.unshift(File.expand_path("../../../../../git/.config/git/worktree-tools/lib", __dir__))
@@ -36,8 +37,8 @@ class Retirement
 
   # Raises Refused when the change scope is not personal or Sweep#refusal names a reason. When the caller sits
   # inside the worktree: prints when it goes, detaches, logs started, runs `hc wait <caller> --timeout <wait>`
-  # (herdr-app only), sleeps the delay, retires it with including_own under the repository lock and records the
-  # outcome. From outside the worktree it retires without including_own and prints the outcome.
+  # (herdr-app only, and only when the caller terminal runs an agent), sleeps the delay, retires it with
+  # including_own under the repository lock and records the outcome. From outside the worktree it retires without including_own and prints the outcome.
   #: -> void
   def run
     raise Refused, "not a personal repository: the pull-hook sweep removes merged worktrees here" unless @scope == "personal"
@@ -74,11 +75,24 @@ class Retirement
 
   def wait_for_caller
     terminal = ENV.fetch("HC_TERMINAL_ID", "")
-    return if terminal.empty?
+    return if terminal.empty? || !agent?(terminal)
 
-    Open3.capture2e(ENV.fetch("HC_BIN", "hc"), "wait", terminal, "--timeout", @wait.ceil.to_s)
+    Open3.capture2e(hc, "wait", terminal, "--timeout", @wait.ceil.to_s)
   rescue SystemCallError
     nil
+  end
+
+  # hc wait returns only when the terminal stops working, so a shell would run to the full timeout. `hc get`
+  # reports a status record only while an agent runs in the terminal.
+  def agent?(terminal)
+    output, status = Open3.capture2(hc, "get", terminal, "--json", err: File::NULL)
+    status.success? && JSON.parse(output)["status"].is_a?(Hash)
+  rescue JSON::ParserError
+    false
+  end
+
+  def hc
+    ENV.fetch("HC_BIN", "hc")
   end
 
   def inside?
