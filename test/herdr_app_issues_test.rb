@@ -35,7 +35,12 @@ class HerdrAppIssuesTest < Minitest::Test
   end
 
   def test_limits_the_pane_to_an_https_origin
-    [ "https://github.com/eirvandelden/dotfiles.git", "https://github.com/eirvandelden/dotfiles" ].each do |url|
+    urls = [
+      "https://github.com/eirvandelden/dotfiles.git",
+      "https://github.com/eirvandelden/dotfiles",
+      "https://github.com/eirvandelden/dotfiles/"
+    ]
+    urls.each do |url|
       assert_equal(repo_call("eirvandelden/dotfiles"), launch(repo(origin: url)), url)
     end
   end

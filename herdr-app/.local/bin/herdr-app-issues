@@ -5,7 +5,7 @@ set -euo pipefail
 
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/gh-dash"
 origin=$(git remote get-url origin 2>/dev/null || true)
-github='^(git@github\.com:|(ssh|https)://([^@/]+@)?github\.com/)([^/]+/[^/]+)$'
+github='^(git@github\.com:|(ssh|https)://([^@/]+@)?github\.com/)([^/]+/[^/]+)/?$'
 
 if [[ $origin =~ $github ]]; then
   export GH_REPO="${BASH_REMATCH[4]%.git}"
