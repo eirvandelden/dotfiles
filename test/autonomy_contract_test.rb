@@ -86,7 +86,7 @@ class AutonomyContractTest < Minitest::Test
 
   def test_the_delivery_done_line_names_the_in_repo_account_path
     section = delivery_reference
-    paragraph = section[/^A stage pane started by.*$/]
+    paragraph = section[/^A stage terminal started by.*$/]
 
     assert_includes(paragraph, "Delivery done: docs/changes/<slug>/deliver.md")
   end
