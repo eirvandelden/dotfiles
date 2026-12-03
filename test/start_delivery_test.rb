@@ -36,14 +36,13 @@ class StartDeliveryTest < Minitest::Test
     build_repo(PLAN)
     install_claude_stub
     install_preflight_stub(exit_status: 0)
-    install_hand_off_stub
   end
 
   def teardown
     FileUtils.rm_rf(@root)
   end
 
-  def test_outside_herdr_starts_a_background_claude_coordinator_in_the_worktree
+  def test_starts_a_background_claude_coordinator_in_the_worktree
     _, stderr, status = run_script
 
     assert_predicate(status, :success?, stderr)
@@ -60,7 +59,7 @@ class StartDeliveryTest < Minitest::Test
     assert_equal(@repo, File.realpath(File.read(claude_cwd_log).strip))
   end
 
-  def test_outside_herdr_reports_how_to_attach_and_where_the_report_lands
+  def test_reports_how_to_attach_and_where_the_report_lands
     stdout, _, status = run_script
     handoff = File.join(@repo, ".git", "herdr", "deliver-fix-login-handoff.md")
 
@@ -178,7 +177,7 @@ class StartDeliveryTest < Minitest::Test
     assert_includes(stdout, "Stop: claude stop 8eb97c3b\n")
   end
 
-  def test_outside_herdr_a_prefixed_branch_still_starts
+  def test_a_prefixed_branch_still_starts
     git("checkout", "-q", "-b", "ai/fix-login")
 
     _, stderr, status = run_script
@@ -237,9 +236,6 @@ class StartDeliveryTest < Minitest::Test
     output = exit_status.zero? ? "No blockers." : "Blockers: github"
     write_executable("delivery-preflight",
                      "#!/bin/sh\necho \"$*\" > \"$PREFLIGHT_LOG\"\necho '#{output}'\nexit #{exit_status}\n")
-  end
-
-  def install_hand_off_stub
   end
 
   def write_executable(name, content)

@@ -9,9 +9,10 @@ require_relative "git_fixture"
 require_relative "herdr_app_harness"
 require_relative "isolated_git"
 
-# In a herdr-app terminal (HC_TERMINAL_ID set) worktree-pane hands its work to herdr-app-pane: open runs
-# `herdr-app-pane open <path> --worktree`, close runs `herdr-app-pane close-at <path>`, and label is refused. Most tests use the logging herdr-app-pane stub; the worktree-create test runs the real
-# CLI against stub herdr-app and hc. HC_TERMINAL_ID is set in the child environment only.
+# In a herdr-app terminal (HC_TERMINAL_ID set) worktree-pane hands its work to herdr-app-pane:
+# open runs `herdr-app-pane open <path> --worktree`, close runs `herdr-app-pane close-at <path>`,
+# and label is refused. Most tests use the logging herdr-app-pane stub; the worktree-create test
+# runs the real CLI against stub herdr-app and hc. HC_TERMINAL_ID is set in the child environment only.
 class WorktreePaneHerdrAppTest < Minitest::Test
   include HerdrAppHarness
   include HerdrAppHarness::Fixtures
