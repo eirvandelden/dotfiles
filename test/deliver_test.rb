@@ -323,6 +323,20 @@ class DeliverTest < Minitest::Test
     assert_equal([ [ "close-idle", SLUG ] ], herdr_app_pane_cli_calls)
   end
 
+  def test_a_failed_close_idle_after_the_pr_exists_only_warns
+    commit_change_work
+    herdr_app_setup(HerdrAppHarness::Fixtures.default_world(cwd: toplevel))
+    herdr_app_world_change { |world| world["pane_cli"] = { "stdout" => "", "stderr" => "refused\n", "exit" => 1 } }
+    env = herdr_app_env.merge("PATH" => "#{@herdr_app_bin}:#{@stub_bin}:#{ENV.fetch('PATH')}",
+                              "HERDR_APP_SCRIPTS_DIR" => @dash_scripts)
+
+    stdout, stderr, status = deliver(env: env)
+
+    assert(status.success?, stderr)
+    assert_includes(stdout, PR_URL)
+    assert_match(/The stage terminals stay open/, stderr)
+  end
+
   def test_resumes_after_a_failed_push_without_the_folder
     commit_change_work
     git("remote", "set-url", "--push", "origin", File.join(@origin, "does-not-exist"))
