@@ -240,11 +240,20 @@ class DeliveryPreflightTest < Minitest::Test
 
   def test_a_node_version_mismatch_is_missing
     File.write(File.join(@repo, ".node-version"), "99.0.0\n")
-    install_stub("node", "echo v22.1.0")
+    install_stub("node", "echo v26.1.0")
 
     stdout, = run_script
 
     assert_match(/^missing  runtime: .*99\.0\.0/, stdout)
+  end
+
+  def test_a_node_prefix_in_node_version_matches
+    File.write(File.join(@repo, ".node-version"), "node-26.1.0\n")
+    install_stub("node", "echo v26.1.0")
+
+    stdout, = run_script
+
+    assert_match(/^pass     runtime: .*node 26\.1\.0/, stdout)
   end
 
   def test_declared_node_dependency_missing_from_node_modules_is_missing
