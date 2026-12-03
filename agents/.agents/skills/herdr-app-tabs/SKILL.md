@@ -1,6 +1,6 @@
 ---
 name: herdr-app-tabs
-description: Use when an agent opens a tab, a pane beside itself or a terminal in herdr-app — which command to run, in which core, and what never to run (the herdr TUI, `HERDR_ENV`, the stale herdr-gpui-browser and herdr-automations skills).
+description: Use when an agent opens a tab, a pane beside itself or a terminal in herdr-app — which command to run, in which core, and what never to run (`herdr-automate`, the stale herdr-gpui-browser and herdr-automations skills).
 ---
 
 # Open tabs in herdr-app
@@ -40,7 +40,6 @@ herdr-app-pane close [<terminal>]
 
 ## Never
 
-- Never run `herdr tab`, a `herdr` pane command or any other `herdr` command. The old herdr TUI serves no herdr-app terminal.
-- Never use `HERDR_ENV` or `herdr-automate`. Never follow the stale skills `herdr-gpui-browser` and `herdr-automations`.
+- Never use `herdr-automate`. Never follow the stale skills `herdr-gpui-browser` and `herdr-automations`.
 - Never run a bare `herdr-app do tab.new` without `space`. It opens the tab in the selected space, which can be the wrong space.
 - herdr-app has no browser tab. Give Etienne the URL or the file path instead.

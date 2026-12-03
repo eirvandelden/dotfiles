@@ -11,20 +11,20 @@ class HerdrAppTabsSkillTest < Minitest::Test
     assert_match(/^herdr-app-pane tab "<folder>" --name "<name>"/, SKILL)
   end
 
-  def test_the_skill_forbids_the_herdr_tui_herdr_env_and_the_stale_skills
+  def test_the_skill_forbids_herdr_automate_and_the_stale_skills
     never = SKILL[/^## Never\n(.*)/m, 1]
 
-    %w[herdr\ tab HERDR_ENV herdr-automate herdr-gpui-browser herdr-automations].each do |word|
+    %w[herdr-automate herdr-gpui-browser herdr-automations].each do |word|
       assert_includes(never, word)
     end
     assert_match(/bare `herdr-app do tab.new` without `space`/, never)
   end
 
-  def test_no_code_fence_runs_the_herdr_tui
+  def test_no_code_fence_runs_herdr
     fences = SKILL.scan(/```.*?\n(.*?)```/m).flatten.join
 
     refute_match(/^\s*herdr\s/, fences)
-    refute_match(/HERDR_ENV|herdr-automate/, fences)
+    refute_match(/herdr-automate/, fences)
   end
 
   def test_the_skill_states_how_hc_session_names_the_own_core
