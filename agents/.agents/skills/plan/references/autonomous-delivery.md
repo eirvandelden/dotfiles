@@ -4,7 +4,7 @@ Runs only when `plan.md` has `Delivery: autonomous`, which the `plan` skill writ
 
 Before this file applies, the plan carries a closed critique: an interactive session produces it through "Interactive autonomous plan" in the `plan` skill, a pane through `hand-off-plan plan <slug> --auto --codex yes|no`.
 
-Claude coordinates. A Claude session that accepted the plan is the coordinator. A Codex session that accepted it runs `~/.claude/skills/plan/scripts/start-delivery` from the change's worktree and stops: the script checks the committed plan, its closed critique and the preflight, then starts a Claude coordinator. Inside herdr that is a pane below (`hand-off-plan.sh deliver <slug>`); outside herdr it is a background session (`claude --bg`), and the script prints how to attach to it and where its report lands. If the script refuses, report its output to Etienne and stop. Codex coordinates only on Etienne's explicit instruction; Codex otherwise stays the plan critic and the second reviewer, only when the Codex field is yes (plan skill, header fields).
+Claude coordinates. A Claude session that accepted the plan is the coordinator. A Codex session that accepted it runs `~/.claude/skills/plan/scripts/start-delivery` from the change's worktree and stops: the script checks the committed plan, its closed critique and the preflight, then starts a Claude coordinator. The coordinator is a background session (`claude --bg`), and the script prints how to attach to it and where its report lands. If the script refuses, report its output to Etienne and stop. Codex coordinates only on Etienne's explicit instruction; Codex otherwise stays the plan critic and the second reviewer, only when the Codex field is yes (plan skill, header fields).
 
 The coordinator keeps a progress note, `deliver-<slug>.md` in the `herdr` folder of the git common dir, current after every stage: the stage reached, the blockers, the report paths and the next action. A resumed or restarted coordinator reads the progress note first, then `~/.claude/skills/finish/scripts/delivery-evidence status`, then `review.md`, and resumes from the next action. It never repeats a stage whose result is committed and fresh.
 
@@ -23,4 +23,4 @@ A stage pane started by `hand-off-plan plan` or `hand-off-plan deliver` is still
 
 Escalation: stop and ask Etienne one concrete question when a choice changes the agreed behaviour, a step needs a permission he has not approved, one problem fails three times, or a finding is still disputed after two rounds. A `Decision needed:` line in a stage report is how a pane raises one of these.
 
-Outside herdr and herdr-app, run the `implement` stage's `here` backend with the `auto` argument in this session instead of a pane.
+Outside herdr-app, run the `implement` stage's `here` backend with the `auto` argument in this session instead of a pane.

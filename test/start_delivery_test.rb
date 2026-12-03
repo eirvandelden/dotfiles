@@ -5,9 +5,9 @@ require "open3"
 require "tmpdir"
 require_relative "isolated_git"
 
-# start-delivery hands an accepted autonomous plan to a Claude coordinator: a pane inside Herdr,
-# a background session outside it. A stub `claude`, a stub preflight and a stub hand-off script
-# record what it starts, so no network, no login and no real session is involved.
+# start-delivery hands an accepted autonomous plan to a Claude coordinator in a background session.
+# A stub `claude` and a stub preflight record what it starts, so no network, no login and no real
+# session is involved.
 class StartDeliveryTest < Minitest::Test
   SCRIPT = File.expand_path("../agents/.agents/skills/plan/scripts/start-delivery", __dir__)
   PERSONAL_ORIGIN = "git@github.com:eirvandelden/foo.git".freeze
