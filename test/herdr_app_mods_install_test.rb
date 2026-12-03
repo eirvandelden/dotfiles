@@ -12,6 +12,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
   SCRIPT = File.join(REPO_ROOT, "install/tasks/55_install_herdr_app_mods.sh")
   ENTRY = "space-folders=jankeesvw/herdr-space-folders:mods/space-folders".freeze
+  FINDER_ENTRY = "space-finder=eirvandelden/herdr-space-finder:mods/space-finder".freeze
 
   def setup
     @tmp = Dir.mktmpdir("mods-install")
@@ -33,7 +34,8 @@ class HerdrAppModsInstallTest < Minitest::Test
     assert_predicate(status, :success?, stderr)
     assert_path_exists(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders/mod.json"))
     assert_equal(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders"), File.readlink(link))
-    assert_equal([ "check #{link}" ], stub_calls)
+    assert_equal(File.join(mods_dir, "eirvandelden/herdr-space-finder/mods/space-finder"), File.readlink(finder_link))
+    assert_equal([ "check #{finder_link}", "check #{link}" ], stub_calls.sort)
     assert_match(/restart/, stdout + stderr)
   end
 
@@ -102,6 +104,10 @@ class HerdrAppModsInstallTest < Minitest::Test
     assert_includes(bash_array("HERDR_APP_MODS"), ENTRY)
   end
 
+  def test_packages_conf_lists_space_finder
+    assert_includes(bash_array("HERDR_APP_MODS"), FINDER_ENTRY)
+  end
+
   def test_install_sh_runs_the_task_after_stow
     lines = File.readlines(File.join(REPO_ROOT, "install.sh"))
     stow = lines.index { |line| line.include?(%(run_task "50_stow_all.sh")) }
@@ -120,6 +126,7 @@ class HerdrAppModsInstallTest < Minitest::Test
 
   def mods_dir = File.join(@tmp, "mods")
   def link = File.join(@home, ".config/herdr-app/mods/space-folders")
+  def finder_link = File.join(@home, ".config/herdr-app/mods/space-finder")
   def log_path = File.join(@tmp, "herdr-app.log")
 
   def stub_calls
@@ -138,12 +145,17 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def make_upstream
-    bare = File.join(@base, "jankeesvw/herdr-space-folders")
-    upstream_work = File.join(@tmp, "upstream_work")
+    make_bare("jankeesvw/herdr-space-folders", "space-folders", work: "upstream_work")
+    make_bare("eirvandelden/herdr-space-finder", "space-finder", work: "finder_work")
+  end
+
+  def make_bare(repository, mod, work:)
+    bare = File.join(@base, repository)
+    upstream_work = File.join(@tmp, work)
     FileUtils.mkdir_p(File.dirname(bare))
     git(@tmp, "init", "--quiet", "--initial-branch=main", upstream_work)
-    FileUtils.mkdir_p(File.join(upstream_work, "mods/space-folders"))
-    File.write(File.join(upstream_work, "mods/space-folders/mod.json"), "{}")
+    FileUtils.mkdir_p(File.join(upstream_work, "mods/#{mod}"))
+    File.write(File.join(upstream_work, "mods/#{mod}/mod.json"), "{}")
     git(upstream_work, "add", "-A")
     commit(upstream_work, "initial")
     git(@tmp, "clone", "--quiet", "--bare", upstream_work, bare)

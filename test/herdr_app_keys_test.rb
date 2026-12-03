@@ -1,14 +1,16 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
 require "json"
+require "open3"
 require_relative "isolated_git"
 
 # keys.json gives herdr-app a `;` leader: `; t` and its siblings, written once in the `global` section,
-# which GPUI applies inside terminals too, so `; space` opens the `picker` mod there as well. The file
+# which GPUI applies inside terminals too, so `; space` opens the `space-finder` mod there as well. The file
 # must also work on Linux, where `cmd` is the Super key, and keep herdr-app's own defaults. The tests
 # read the tracked file only; CI runs on Linux without herdr-app.
 class HerdrAppKeysTest < Minitest::Test
   KEYS = File.expand_path("../herdr-app/.config/herdr-app/keys.json", __dir__)
+  PACKAGES = File.expand_path("../packages.conf", __dir__)
 
   ARROWS = %w[left right up down].freeze
 
@@ -31,7 +33,7 @@ class HerdrAppKeysTest < Minitest::Test
     "; shift-x" => "tab.close",
     "; z" => "pane.zoom",
     "; shift-b" => "layout.toggle:sidebar",
-    "; space" => "mod.open:picker",
+    "; space" => "mod.open:space-finder",
     "; shift-n" => "space.new",
     "; shift-w" => "space.rename",
     "; shift-t" => "tab.rename",
@@ -273,15 +275,23 @@ class HerdrAppKeysTest < Minitest::Test
     end
   end
 
+  #: -> void
+  def test_every_opened_mod_exists
+    opened = all_actions.grep(String).filter_map { |action| action.delete_prefix("mod.open:") if action.start_with?("mod.open:") }
+
+    refute_empty(opened, "keys.json opens no mod")
+    assert_empty(opened - mods - installed_mods, "mod.open names a mod that is neither shipped, stowed nor installed")
+  end
+
   def test_semicolon_twice_types_one_semicolon
     assert_equal("send:;", terminal_bindings["; ;"])
     refute(all_keys.any? { |key| key.match?(/\A; (shift-)?enter\z/) }, "`; enter` must stay unbound")
   end
 
   #: -> void
-  def test_space_opens_the_picker_in_a_terminal
-    refute(section("terminal").key?("; space"), "a terminal override hides the `picker` mod")
-    assert_equal("mod.open:picker", terminal_bindings["; space"])
+  def test_space_opens_the_space_finder_in_a_terminal
+    refute(section("terminal").key?("; space"), "a terminal override hides the `space-finder` mod")
+    assert_equal("mod.open:space-finder", terminal_bindings["; space"])
   end
 
   def test_terminal_copy_and_paste_work_without_super
@@ -376,5 +386,13 @@ class HerdrAppKeysTest < Minitest::Test
   #: -> Array[String]
   def mods
     SHIPPED_MODS + Dir.children(File.join(File.dirname(KEYS), "mods"))
+  end
+
+  # The names of the third-party mods that packages.conf installs (HERDR_APP_MODS, `<name>=<owner>/<repo>:<path>`).
+  #: -> Array[String]
+  def installed_mods
+    stdout, status = Open3.capture2("bash", "-c", %(source "$0"; printf "%s\\n" "${HERDR_APP_MODS[@]}"), PACKAGES)
+    assert_predicate(status, :success?, "packages.conf does not source")
+    stdout.lines(chomp: true).map { |entry| entry.split("=", 2).first }
   end
 end

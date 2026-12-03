@@ -81,6 +81,7 @@
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
 - **Solunized block** — the lines of `herdr/.config/herdr/config.toml` between `# BEGIN solunized` and `# END solunized`, markers excluded.
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
+- **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `; space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
 - **Stage pane** — a pane the pipeline opens for one change: a stage worker, a reviewer or gh-dash.
 - **Stale space** — a space on this computer left from the 2026-10-30 import, whose agents were lost on 2026-11-05.
 - **Starter config** — the documented `lefthook.yml` with the `remotes:` block that a personal repository copies. Avoid: template.
