@@ -352,8 +352,7 @@ module HerdrAppPane
 
     #: (Hash[String, untyped] space, String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
     def open_in(space, cwd, command, row, placement, focus)
-      return show_only(space) if SHELL_SPACES.include?(placement) && focus
-      return if SHELL_SPACES.include?(placement)
+      return focus ? show_only(space) : nil if SHELL_SPACES.include?(placement)
 
       opened = split(space_anchors(space, row), direction(placement), rooted(cwd, command), cwd)
       finish_open(opened, row, placement) { |pane| show_and_focus(space, pane) if focus }
