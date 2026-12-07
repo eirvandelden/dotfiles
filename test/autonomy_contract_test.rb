@@ -182,13 +182,34 @@ class AutonomyContractTest < Minitest::Test
     assert_includes(autonomy_section, CODEX_CRITIQUE)
   end
 
+  def test_plan_auto_mode_runs_a_fresh_claude_critique_without_codex
+    section = section_of(skill("plan"), "## Auto mode")
+
+    assert_match(/Codex field is yes.*#{Regexp.escape(CODEX_CRITIQUE)}/m, section)
+    assert_match(/Codex field is no.*fresh Claude.*claude -p --model opus --permission-mode plan/m, section)
+    refute_includes(section, "other model family")
+  end
+
+  def test_playbook_gates_the_codex_critique_on_the_codex_field
+    critique = autonomy_section.lines.find { |entry| entry.start_with?("- The critique comes before") }
+    review = autonomy_section.lines.find { |entry| entry.start_with?("- Independent review") }
+
+    assert_includes(critique, CODEX_CRITIQUE)
+    assert_includes(critique, "Codex field")
+    assert_includes(critique, "claude -p --model opus --permission-mode plan")
+    refute_includes(critique, "other model family")
+    assert_includes(review, "Codex field")
+    assert_match(/critique/, PLAYBOOK[/^17\. Plan before implementing:.*?(?=^18\. )/m])
+    refute_match(/cross-model/, PLAYBOOK)
+  end
+
   def test_review_auto_mode_skips_codex_unless_the_plan_opts_in
     section = section_of(skill("review"), "## Auto mode")
 
     assert_includes(section, "start-review")
     assert_includes(section, "code-review")
     assert_match(/transcribe/i, section)
-    assert_match(/Codex round only when .*`Codex review: yes`/i, section)
+    assert_match(/Codex round only when the Codex field is yes/i, section)
     assert_match(/never .*`codex review`/i, section)
   end
 
@@ -196,15 +217,19 @@ class AutonomyContractTest < Minitest::Test
     section = section_of(skill("review"), "## Auto mode")
 
     assert_includes(section, "codex review --base")
-    assert_match(/`Codex review: yes`.*Codex round before the Claude round/m, section)
+    assert_match(/Codex field is yes.*Codex round before the Claude round/m, section)
   end
 
-  def test_plan_offers_codex_review_only_for_autonomous_delivery_defaulting_to_no
+  def test_plan_delivery_mode_offers_three_options_and_no_codex_review_question
     delivery = section_of(skill("plan"), "#### 2. Interview")[/\*\*Delivery mode\.\*\*.*?(?=^Batch )/m]
 
-    assert_match(/Also review with Codex\?.*default: no/i, delivery)
-    assert_includes(delivery, "`Codex review: yes`")
-    assert_match(/only .*autonomous/i, delivery)
+    refute_includes(delivery, "Also review with Codex?")
+    refute_match(/^3\. /, delivery)
+    assert_match(/step-by-step/, delivery)
+    assert_match(/autonomous with Codex/, delivery)
+    assert_match(/autonomous without Codex/, delivery)
+    assert_includes(delivery, "`Codex: yes`")
+    assert_includes(delivery, "`Codex: no`")
   end
 
   def test_autonomous_delivery_waits_for_each_enabled_reviewer
@@ -216,7 +241,7 @@ class AutonomyContractTest < Minitest::Test
     line = PLAYBOOK.lines.find { |entry| entry.start_with?("- Independent review") }
 
     assert_match(/Claude `reviewer` agent.*always/i, line)
-    assert_includes(line, "`Codex review: yes`")
+    assert_includes(line, "Codex field")
   end
 
   def test_codex_auto_review_uses_a_read_only_claude_cli_backend
@@ -301,13 +326,52 @@ class AutonomyContractTest < Minitest::Test
   def test_code_review_codex_section_gates_the_codex_findings_on_the_opt_in
     codex = section_of(skill("code-review"), "## Codex")
 
-    assert_includes(codex, "`Codex review: yes`")
+    assert_includes(codex, "Codex field")
   end
 
   def test_plan_template_step_names_the_codex_review_field
     line = skill("plan").lines.find { |entry| entry.include?("for autonomous delivery, `Delivery: autonomous`") }
 
-    assert_includes(line, "`Codex review: yes|no`")
+    assert_includes(line, "`Codex: yes|no`")
+  end
+
+  def test_plan_header_fields_define_the_codex_field_with_alias_and_conflict_rule
+    line = skill("plan").lines.find { |entry| entry.start_with?("Header fields are") }
+
+    assert_includes(line, "`Codex:`")
+    assert_includes(line, "`Codex review:`")
+    assert_match(/legacy/i, line)
+    assert_match(/disagree/i, line)
+    assert_match(/missing/i, line)
+  end
+
+  def test_codex_gates_name_the_codex_field_not_one_spelling
+    gates = {
+      "review Auto mode" => section_of(skill("review"), "## Auto mode"),
+      "review Codex" => section_of(skill("review"), "## Codex"),
+      "code-review Codex" => section_of(skill("code-review"), "## Codex"),
+      "delivery reference" => delivery_reference,
+      "playbook 7a" => autonomy_section
+    }
+
+    gates.each do |name, text|
+      assert_includes(text, "Codex field", name)
+      refute_includes(text, "`Codex review: yes`", name)
+    end
+  end
+
+  def test_interrogate_offers_a_second_model_critique_only_for_step_by_step
+    line = skill("plan").lines.find { |entry| entry.include?("interrogation question") }
+
+    assert_match(/step-by-step.*second-model critique/, line)
+    assert_match(/autonomous plan follows its Codex field/, line)
+  end
+
+  def test_autonomous_plan_critic_follows_the_codex_field
+    interactive = skill("plan")[/^\*\*Interactive autonomous plan\.\*\*.*$/]
+
+    assert_includes(interactive, "the critic Auto mode step 2 names")
+    refute_includes(interactive, "other model family")
   end
 
   def test_a_codex_session_hands_autonomous_delivery_to_claude
