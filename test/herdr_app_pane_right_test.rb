@@ -3,6 +3,7 @@ require "minitest/autorun"
 require "json"
 require "open3"
 require_relative "herdr_app_mod_copy"
+require_relative "isolated_git"
 
 # Tests for the herdr-app pane-right mod's exported programInk: the header text colors that stay readable on
 # a full-screen program's own background. It runs through `node` on a mod copy with host module stubs.
