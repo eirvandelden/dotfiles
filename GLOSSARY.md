@@ -15,6 +15,7 @@
 - **Change folder** — `docs/changes/<slug>/`, as `plan/scripts/change-folder` prints it.
 - **Change scope** — `personal` or `work`, as `agents/.agents/skills/finish/scripts/change-scope` prints it from the origin URL. It is not the glossary's **Scope**, which names the secrets `unlock` loads. Never write bare "scope" for this concept. Avoid: work scope, repo scope.
 - **Changed file** — a path that differs from the base, in the working tree, or is untracked, with status `M`, `A`, `D` or `?`.
+- **Codex field** — the `plan.md` header field `Codex: yes|no` of an autonomous plan. One answer decides all Codex use in the delivery: the plan critique, the preflight's Codex check and the code review. `Codex review:` is its legacy name. Yes only when every value is yes; missing or disagreeing values mean no.
 - **Column config** — the temporary yazi config folder `yazi-column` builds for one run: links to every entry of the shared yazi config except `yazi.toml`, plus that `yazi.toml` with `ratio = [0, 1, 0]` in its `[mgr]` table. It exists only while yazi runs.
 - **Coordinator** — the terminal a stage worker reports to. In herdr-app it is `HERDR_APP_COORDINATOR`, set by a dispatcher from `COORDINATOR`, else the caller's own `HC_TERMINAL_ID`.
 - **Core** — one herdr-core session, such as `default`, with its own terminals and spaces. Avoid: server.
