@@ -70,3 +70,34 @@ Round 5: `autonomous-delivery.md:22` now says stage terminal and terminal addres
 Compliance: every test named in `## Proof` exists. The arrival check through a real coordinator is for the delivery account, not the diff. Security: no finding. Bugs: no finding. Design: no glossary `Avoid:` word in the added lines, except the guard's own `RETIRED` list (built from parts on purpose) and "plan template" / "PR template", which do not mean a git fixture or a starter config. The progress note stays in the `herdr` folder of the git common dir; that path matches `start-delivery` and `delivery_evidence/store.rb`.
 
 Nothing found.
+
+## Round 7 — 2026-12-07T10:48Z — c7cee017
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root; the reviewer defaults applied. Checks run after `git fetch`: the branch is level with `origin/main`. The only new code commit since round 6 is `c7cee017`, which replaces `grep -q` in pipelines with `grep … >/dev/null` in `install/utils.sh` and `fetch-changelogs.sh`. `bin/test` ran 119 files with 1 failure, in `delivery_preflight_test.rb`: the pre-existing parallel-load flake noted in round 5; the file passed alone twice. `rubocop -c rubocop/.rubocop.yml` on the changed Ruby files plus `deliver`, `worktree-create`, `worktree-pane` and `start-delivery` is clean (29 files). The Proof grep for the herdr TUI is empty. The pre-push `shellcheck -x -S warning` on the branch's shell files fails (first finding).
+
+Bugs: the `c7cee017` rewrite keeps each exit status and removes the pipefail race, so it is correct where it applies. Security: no finding. Design: no finding.
+
+- [ ] Important: The pre-push hook refuses this branch. It runs `shellcheck -x -S warning` on every shell file the branch changed, and `install/tasks/24_configure_launchd_path.sh` is one of them (its header comment). Line 48 still has `plutil -p … | grep -qF "$LAUNCHD_USER_PATH"`, which reports SC2337 (warning). `c7cee017` fixed the same pattern in `install/utils.sh` but missed this line. Rewrite it the same way (`grep -F "$LAUNCHD_USER_PATH" >/dev/null`), then run the pre-push shellcheck again — `install/tasks/24_configure_launchd_path.sh:48` → fixed (Silence shellcheck SC2337 on grep in pipelines)
+- [ ] Nit: `c7cee017` also edits `fetch-changelogs.sh`, which no other commit on this branch touches, so the pre-push check never reads it. That hunk fixes a pre-existing lint warning and is not required by the task (playbook rules 21 and 25). Move it to its own branch from `main`, or record in `plan.md` why it rides along — `agents/.agents/skills/rails-upgrade/scripts/fetch-changelogs.sh:392` → fixed (Silence shellcheck SC2337 on grep in pipelines)
+
+## Round 8 — 2026-12-07T10:53Z — 86958ab4
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root; the reviewer defaults applied. Checks run after `git fetch`: the branch is level with `origin/main` and `git merge-tree` finds no conflict. The only new commit since round 7 is `86958ab4`. `bin/test` ran 119 files with 0 failures. The pre-push `shellcheck -x -S warning` (shellcheck 0.12.0) on the branch's four shell files is clean, and so is the zsh check. `rubocop -c rubocop/.rubocop.yml` on the changed Ruby files plus `deliver`, `worktree-create` and `worktree-pane` is clean (28 files). The `no-hardwrap` markdownlint on the changed markdown files is clean. The Proof grep for the herdr TUI is empty.
+
+Round 7: `86958ab4` rewrites line 48 of the launchd path task to `grep -F … >/dev/null`, so the Important finding is fixed. The nit on `fetch-changelogs.sh` stays open: `c7cee017` still carries that hunk, and `plan.md` does not record why. Main's `Lint` workflow is green, because its apt shellcheck predates SC2337, so rule 25 does not require the fix on this branch. One correction to the nit's wording: because `c7cee017` touches the file, the pre-push check now reads it, and it passes. The hunk is still not required by the task (playbook rule 21).
+
+Bugs: the `86958ab4` rewrite keeps the function's exit status. Security: no finding. Design: no finding. Compliance: every test named in `## Proof` exists.
+
+Nothing new found; the round 7 nit stays open.
+
+## Round 9 — 2026-12-07T10:56Z — 6e968dc9
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root; the reviewer defaults applied. Checks run after `git fetch`: the branch is level with `origin/main` (0 commits behind). `add14c2d` (round 6) is an ancestor of HEAD; since then the branch holds only the review commit `12e37d93` and `6e968dc9`, which replaces `c7cee017` and `86958ab4` from rounds 7 and 8. `bin/test` ran 119 files with 0 failures. `shellcheck -x -S warning` (0.12.0) on `install/utils.sh`, task 24, the three dispatchers and `quieter-tones` is clean. `rubocop -c rubocop/.rubocop.yml` on the 25 changed Ruby files plus `deliver`, `worktree-create` and `worktree-pane` is clean (28 files). `settings.json` parses. The step 12 and Proof greps are empty, the glossary grep is empty, and `git diff --name-status origin/main...HEAD -- herdr-app/` lists only `D` lines for the migration tool.
+
+Rounds 7 and 8: `6e968dc9` touches only `install/utils.sh` and task 24, two files this branch already changes, so the pre-push shellcheck needs both hunks. The `fetch-changelogs.sh` hunk from the round 7 nit is gone (`git diff origin/main...HEAD` does not list the file), so that nit is fixed in substance; its `→` slot is still empty, so it stays open until it is closed as `fixed (Silence shellcheck SC2337 on grep in pipelines)`. The round 7 Important slot names the subject "Fix SC2337 in the launchd path task", which no commit on the branch carries any more; the fix itself is in `6e968dc9`.
+
+Bugs: the `6e968dc9` rewrite keeps each exit status (`grep` without `-q` still exits 0 only on a match) and reads all input, so a `pipefail` caller no longer sees SIGPIPE from the producer. Security: no finding. Design: no finding. Compliance: every test named in `## Proof` exists.
+
+Push note: `origin/hand-off-plan-hc` is at `8cc1b041` (round 2); the local branch is 41 ahead and 17 behind it after the rebases, so a plain `git push -u origin HEAD` is refused as non-fast-forward. The push needs `--force-with-lease` through the `sync` skill (playbook rule 20).
+
+Nothing new found; the round 7 nit stays open until its slot is closed.
