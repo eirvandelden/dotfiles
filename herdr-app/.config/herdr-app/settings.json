@@ -9,6 +9,6 @@
   "font_ligatures": true,
   "telemetry": false,
   "minimum_contrast": 1,
-  "font_size": 14,
-  "font_weight": 300
+  "font_size": 15,
+  "font_weight": 400
 }
