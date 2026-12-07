@@ -241,6 +241,8 @@ module HerdrAppPane
     # Placements that are a login shell in the change space.
     SHELL_SPACES = %i[worktree change_space].freeze
     STAGES = %i[column new_row].freeze
+    # Placements that take a focus request: the stages, and the shell spaces.
+    FOCUSABLE = %i[column new_row worktree change_space].freeze
     CLOSABLE = %w[idle done].freeze
     # Starts the command in its folder, or not at all.
     ROOTED = 'cd "$1" || exit 1; shift; exec "$@"'.freeze
@@ -262,12 +264,13 @@ module HerdrAppPane
     # pane beside the coordinator. column: right of the row's last live pane, else right of the first pane; new_row: below it;
     # unlisted: placed like column, never recorded; worktree: a login shell. Focus goes back where it was. A
     # column or new_row pane is recorded and waits until hc shows an agent; with none by HERDR_APP_READY_TIMEOUT
-    # seconds it closes and raises Refusal. focus: true (column or new_row only) then shows the change space and
-    # moves focus to the new pane; a refused focus warns, the pane stays.
+    # seconds it closes and raises Refusal. focus: true (FOCUSABLE only) shows the change space and moves focus to
+    # the new pane; a worktree or change_space open whose space exists only shows that space and answers nil. A
+    # refused focus warns, the pane stays.
     #: (String cwd, ?command: Array[String], ?row: String?, ?placement: Symbol, ?focus: bool) -> String?
     def open(cwd, command: [], row: nil, placement: :column, focus: false)
       raise ArgumentError, "unknown placement #{placement}" unless PLACEMENTS.include?(placement)
-      raise ArgumentError, "focus needs a column or new_row placement" if focus && !STAGES.include?(placement)
+      raise ArgumentError, "focus is refused for #{placement}" if focus && !FOCUSABLE.include?(placement)
       return open_beside(cwd, command, row, placement, focus) unless row || SHELL_SPACES.include?(placement)
 
       space = @window.space_at(cwd)
@@ -347,10 +350,20 @@ module HerdrAppPane
 
     #: (Hash[String, untyped] space, String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
     def open_in(space, cwd, command, row, placement, focus)
+      return show_only(space) if SHELL_SPACES.include?(placement) && focus
       return if SHELL_SPACES.include?(placement)
 
       opened = split(space_anchors(space, row), direction(placement), rooted(cwd, command), cwd)
       finish_open(opened, row, placement) { |pane| show_and_focus(space, pane) if focus }
+    end
+
+    # Shows an existing change space for a focus request; a refusal warns.
+    #: (Hash[String, untyped] space) -> nil
+    def show_only(space)
+      @window.show(space)
+      nil
+    rescue Refusal => error
+      warn("herdr-app-pane: #{error.message}")
     end
 
     # The first terminal of a space the window just made is the pane that was asked for.
