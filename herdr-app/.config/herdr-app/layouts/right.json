@@ -2,13 +2,214 @@
   "id": "root",
   "cloned_from": {
     "name": "main",
-    "version": "0.1.15"
+    "version": "0.1.19"
   },
   "type": "row",
+  "options": {
+    "pane_gaps": {
+      "kind": "choice",
+      "label": "Pane gaps",
+      "description": "Space between split panes.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "8",
+          "label": "8"
+        },
+        {
+          "value": "12",
+          "label": "12"
+        }
+      ],
+      "set": {
+        "4": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 4,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 4,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          }
+        },
+        "8": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 8,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 8,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          }
+        },
+        "12": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 12,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 12,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sheet_margin": {
+      "kind": "choice",
+      "label": "Sheet margin",
+      "description": "Space around the sheet on the left, right and bottom.",
+      "default": "8",
+      "choices": [
+        {
+          "value": "0",
+          "label": "0"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "8",
+          "label": "8"
+        },
+        {
+          "value": "12",
+          "label": "12"
+        }
+      ],
+      "set": {
+        "0": {
+          "sheet-left-margin": {
+            "hidden": true
+          },
+          "sheet-right-margin": {
+            "hidden": true
+          },
+          "work-bottom": {
+            "hidden": true
+          }
+        },
+        "4": {
+          "sheet-left-margin": {
+            "size": {
+              "px": 4
+            }
+          },
+          "sheet-right-margin": {
+            "size": {
+              "px": 4
+            }
+          },
+          "work-bottom": {
+            "size": {
+              "px": 4
+            }
+          }
+        },
+        "12": {
+          "sheet-left-margin": {
+            "size": {
+              "px": 12
+            }
+          },
+          "sheet-right-margin": {
+            "size": {
+              "px": 12
+            }
+          },
+          "work-bottom": {
+            "size": {
+              "px": 12
+            }
+          }
+        }
+      }
+    }
+  },
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    16
+  ],
+  "background": "chrome",
+  "terminal_padding": [
+    6,
+    18
+  ],
+  "theme": {
+    "light": "solunized-light-blue",
+    "dark": "solunized-dark-blue"
+  },
   "children": [
     {
       "id": "work",
       "type": "column",
+      "resizable": false,
       "children": [
         {
           "id": "tabs",
@@ -24,39 +225,83 @@
         {
           "id": "work-body",
           "type": "row",
+          "resizable": false,
           "children": [
             {
-              "id": "main",
-              "type": "block",
-              "content": {
-                "tab": "active",
-                "pane": {
-                  "header": {
-                    "content": {
-                      "mod": "pane"
-                    },
-                    "reveal": "always",
-                    "height": 30,
-                    "position": "top"
-                  },
-                  "background": "background",
-                  "border": {
-                    "width": 1,
-                    "color": "border"
-                  },
-                  "focus": {
-                    "width": 1,
-                    "color": "accent"
-                  },
-                  "radius": 10,
-                  "gap": 8,
-                  "lone": true
+              "id": "sheet-left-margin",
+              "type": "row",
+              "size": {
+                "px": 8
+              },
+              "children": []
+            },
+            {
+              "id": "sheet",
+              "type": "row",
+              "background": "background",
+              "corners": {
+                "radii": [
+                  11,
+                  11,
+                  11,
+                  11
+                ],
+                "outside": "chrome"
+              },
+              "children": [
+                {
+                  "id": "main",
+                  "type": "block",
+                  "background": "border",
+                  "content": {
+                    "tab": "active",
+                    "pane": {
+                      "gap": 1,
+                      "background": "background",
+                      "border": {
+                        "width": 1,
+                        "color": "background"
+                      },
+                      "focus": {
+                        "width": 1,
+                        "color": "accent"
+                      },
+                      "focus_lone": false,
+                      "veil": 0.15,
+                      "lone": true,
+                      "header": {
+                        "content": {
+                          "mod": "pane-right"
+                        },
+                        "program_background": true,
+                        "height": 32
+                      }
+                    }
+                  }
                 }
+              ],
+              "divider": {
+                "width": 1,
+                "color": "border"
               }
+            },
+            {
+              "id": "sheet-right-margin",
+              "type": "row",
+              "size": {
+                "px": 8
+              },
+              "children": []
             }
-          ],
-          "padding": 8,
-          "gap": 8
+          ]
+        },
+        {
+          "id": "work-bottom",
+          "type": "row",
+          "size": {
+            "px": 8
+          },
+          "children": []
         },
         {
           "id": "status",
@@ -83,8 +328,7 @@
             "px": 0
           }
         }
-      ],
-      "resizable": false
+      ]
     },
     {
       "id": "sidebar",
@@ -151,23 +395,5 @@
       "background": "chrome",
       "resizable": false
     }
-  ],
-  "theme": {
-    "light": "solunized-light-blue",
-    "dark": "solunized-dark-blue"
-  },
-  "background": "canvas",
-  "terminal_padding": [
-    14,
-    12
-  ],
-  "divider": {
-    "width": 1,
-    "color": "border"
-  },
-  "titlebar": "none",
-  "traffic_lights": [
-    12,
-    16
   ]
 }
