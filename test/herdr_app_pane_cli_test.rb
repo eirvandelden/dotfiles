@@ -66,9 +66,11 @@ class HerdrAppPaneCliTest < Minitest::Test
   end
 
   def test_worktree_focus_reaches_open_and_the_change_space_holds_focus
-    herdr_app_world_change { |world| world["new_terminal"] = [ terminal("new", cwd: @repo) ] }
+    folder = File.join(@repo, "fresh")
+    FileUtils.mkdir_p(folder)
+    herdr_app_world_change { |world| world["new_terminal"] = [ terminal("new", cwd: folder) ] }
 
-    stdout, stderr, status = pane_cli("open", @repo, "--worktree", "--focus")
+    stdout, stderr, status = pane_cli("open", folder, "--worktree", "--focus")
 
     assert(status.success?, stderr)
     assert_equal("t61\n", stdout)
@@ -88,9 +90,11 @@ class HerdrAppPaneCliTest < Minitest::Test
   end
 
   def test_change_space_open_with_focus_shows_the_change_space
-    herdr_app_world_change { |world| world["new_terminal"] = [ terminal("new", cwd: @repo) ] }
+    folder = File.join(@repo, "fresh")
+    FileUtils.mkdir_p(folder)
+    herdr_app_world_change { |world| world["new_terminal"] = [ terminal("new", cwd: folder) ] }
 
-    stdout, stderr, status = pane_cli("open", @repo, "--change-space", "--focus")
+    stdout, stderr, status = pane_cli("open", folder, "--change-space", "--focus")
 
     assert(status.success?, stderr)
     assert_equal("t61\n", stdout)
