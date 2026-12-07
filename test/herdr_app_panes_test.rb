@@ -347,6 +347,17 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_empty(splits)
   end
 
+  def test_worktree_open_with_focus_focuses_the_shell_beside_the_coordinator_when_no_space_can_be_made
+    @world["refuse_space_new"] = "space.new is not available"
+    add_shell("t40", "p40", cwd: @cwd)
+
+    capture_io { assert_nil(panes.open(@cwd, placement: :worktree, focus: true)) }
+
+    assert_empty(splits)
+    assert_equal([ { "pane" => "p40" } ], actions("pane.focus"))
+    assert_equal("p40", @world[HerdrAppHarness::FOCUS_KEY])
+  end
+
   def test_worktree_open_without_focus_keeps_focus_on_a_new_change_space
     @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
 

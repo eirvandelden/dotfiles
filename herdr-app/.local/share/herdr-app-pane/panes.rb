@@ -265,8 +265,9 @@ module HerdrAppPane
     # unlisted: placed like column, never recorded; worktree: a login shell. Focus goes back where it was. A
     # column or new_row pane is recorded and waits until hc shows an agent; with none by HERDR_APP_READY_TIMEOUT
     # seconds it closes and raises Refusal. focus: true (FOCUSABLE only) shows the change space and moves focus to
-    # the new pane; a worktree or change_space open whose space exists only shows that space and answers nil. A
-    # refused focus warns, the pane stays.
+    # the new pane; a worktree or change_space open whose space exists only shows that space and answers nil, and a
+    # worktree open whose shell already sits beside the coordinator focuses that shell. A refused focus warns, the
+    # pane stays.
     #: (String cwd, ?command: Array[String], ?row: String?, ?placement: Symbol, ?focus: bool) -> String?
     def open(cwd, command: [], row: nil, placement: :column, focus: false)
       raise ArgumentError, "unknown placement #{placement}" unless PLACEMENTS.include?(placement)
@@ -342,7 +343,8 @@ module HerdrAppPane
     #: (String cwd, Array[String] command, String? row, Symbol placement, bool focus) -> String?
     def open_beside(cwd, command, row, placement, focus)
       panes = @window.space_of(@coordinator)
-      return if placement == :worktree && shown?(panes, cwd)
+      shown = placement == :worktree && shown_pane(panes, cwd)
+      return focus_shown(shown, focus) if shown
 
       opened = split(anchors(panes, row, placement), direction(placement), rooted(cwd, command), cwd)
       finish_open(opened, row, placement) { |pane| focus_pane(pane) if focus }
@@ -442,9 +444,17 @@ module HerdrAppPane
       RowRecord.new(@common_dir ||= RowRecord.common_dir, row)
     end
 
-    #: (Array[Hash[String, untyped]] panes, String cwd) -> bool
-    def shown?(panes, cwd)
-      panes.any? { |entry| @window.shows?(entry["terminal"], cwd) }
+    # The pane beside the coordinator whose terminal runs in cwd, or nil.
+    #: (Array[Hash[String, untyped]] panes, String cwd) -> String?
+    def shown_pane(panes, cwd)
+      panes.find { |entry| @window.shows?(entry["terminal"], cwd) }&.fetch("pane")
+    end
+
+    # A worktree shell already beside the coordinator: a focus request focuses it. Answers nil.
+    #: (String pane, bool focus) -> nil
+    def focus_shown(pane, focus)
+      focus_pane(pane) if focus
+      nil
     end
 
     #: (Array[Hash[String, untyped]] panes, String? row, Symbol placement) -> Array[String]
