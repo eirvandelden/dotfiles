@@ -45,7 +45,7 @@ readonly LAUNCHD_USER_PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:
 launchd_path_already_set() {
   [[ -f "$LAUNCHD_CONFIG_PLIST" ]] || return 1
 
-  plutil -p "$LAUNCHD_CONFIG_PLIST" 2>/dev/null | grep -qF "$LAUNCHD_USER_PATH"
+  plutil -p "$LAUNCHD_CONFIG_PLIST" 2>/dev/null | grep -F "$LAUNCHD_USER_PATH" >/dev/null
 }
 
 main() {

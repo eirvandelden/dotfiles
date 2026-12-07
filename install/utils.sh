@@ -240,7 +240,7 @@ brew_tap_one() {
   # Taps a Homebrew tap if not already tapped.
   local tap="$1"
 
-  if brew tap | grep -qx "$tap"; then
+  if brew tap | grep -x "$tap" >/dev/null; then
     return 0
   fi
 
@@ -414,7 +414,7 @@ ensure_flathub_remote() {
   # Add flathub remote for the current user if missing.
   # This is safe/idempotent.
   require_cmd flatpak
-  if flatpak remotes --user 2>/dev/null | grep -qx "flathub"; then
+  if flatpak remotes --user 2>/dev/null | grep -x "flathub" >/dev/null; then
     return 0
   fi
   log "flatpak: adding flathub remote (user)…"
@@ -482,7 +482,7 @@ rv_is_ruby_installed() {
   local v_escaped
   v_escaped="$(printf '%s' "$version" | sed 's/[.[\*^$()+?{|\\]/\\&/g')"
 
-  rv ruby list 2>/dev/null | tr -d '\r' | grep -Eq "^[[:space:]]*\*?[[:space:]]*(ruby-)?${v_escaped}[[:space:]]+\\[installed\\]([[:space:]]|$)"
+  rv ruby list 2>/dev/null | tr -d '\r' | grep -E "^[[:space:]]*\*?[[:space:]]*(ruby-)?${v_escaped}[[:space:]]+\\[installed\\]([[:space:]]|$)" >/dev/null
 }
 
 install_ruby_runtime() {
@@ -612,7 +612,7 @@ install_npm_packages() {
 
 gh_extension_is_installed() {
   # Usage: gh_extension_is_installed <owner/repo>
-  gh extension list 2>/dev/null | awk -F'\t' '{print $2}' | grep -qx "$1"
+  gh extension list 2>/dev/null | awk -F'\t' '{print $2}' | grep -x "$1" >/dev/null
 }
 
 install_gh_extensions() {
