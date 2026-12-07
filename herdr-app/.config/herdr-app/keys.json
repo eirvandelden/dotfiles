@@ -77,14 +77,40 @@
     "; p": "tab.prev",
     "; ]": "space.next",
     "; [": "space.prev",
-    "; a": "agent.next",
-    "; shift-a": "agent.prev",
+    "; a c": {
+      "command": "tab.new",
+      "args": {
+        "argv": [
+          "claude"
+        ]
+      }
+    },
+    "; a o": {
+      "command": "tab.new",
+      "args": {
+        "argv": [
+          "codex"
+        ]
+      }
+    },
+    "; a n": "agent.next",
+    "; a p": "agent.prev",
     "; d": "mod.open:agents-done",
     "; b": "mod.open:agents-blocked",
     "; v": "pane.split:right",
     "; -": "pane.split:down",
     "; x": "pane.close",
-    "; w": "pane.close",
+    "; w n": {
+      "command": "pane.split",
+      "args": {
+        "direction": "down",
+        "argv": [
+          "sh",
+          "-c",
+          "printf 'Branch: '\nread -r name\n[ -n \"$name\" ] || exec herdr-app-pane close\nif path=$(\"$HOME/.config/git/worktree-tools/worktree-create\" --no-space \"$name\") && herdr-app-pane open \"$path\" --worktree --focus; then\n  :\nelse\n  printf 'Press a key to close.\\n'\n  if [ -t 0 ]; then stty -icanon -echo; fi\n  dd bs=1 count=1 >/dev/null 2>&1\nfi\nexec herdr-app-pane close\n"
+        ]
+      }
+    },
     "; shift-x": "tab.close",
     "; z": "pane.zoom",
     "; shift-b": "layout.toggle:sidebar",
