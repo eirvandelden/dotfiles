@@ -25,7 +25,7 @@
 - **Files split** — the pane `; f` opens to the right of the focused pane, running `yazi-column`: yazi with only the current column. Avoid: viewer, file viewer, panel.
 - **Files tab** — the tab named Files that `; shift-f` opens, running plain `yazi` with the shared yazi config.
 - **Fixture copy** — one test's own copy of the original, with every git path repointed into the copy.
-- **Focus request** — `focus: true` on `Panes#open`, or `--focus` on `herdr-app-pane open`: the new stage pane holds focus once its agent is up. Without it, `open` restores the previously focused pane.
+- **Focus request** — `focus: true` on `Panes#open`, or `--focus` on `herdr-app-pane open`. A stage pane holds focus once its agent is up. A worktree or change-space open shows its change space and focuses its first pane; when the space already exists, it only shows it. Without it, `open` restores the previously focused pane.
 - **Git fixture** — the git repositories that one test file builds once and then copies for each test. Avoid: template, shared repo.
 - **herdr-app** — the Herdr desktop app (`/Applications/Herdr.app`), a window onto herdr-core. Avoid: Herdr UI, herdr GUI.
 - **hc address** — the id the own core's `hc` uses for a space, tab, pane or terminal, never prefixed, such as `t25`: the part of a herdr-app address after its last `/`. Avoid: local id.
@@ -36,7 +36,8 @@
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
 - **Issues pane** — the gh-dash that `; i` opens as a right split, or `; shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`; f`) owns "panel".
 - **Late refusal** — a reason the worktree stays that shows up only after `retire` detached.
-- **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. `; ;` types a `;` in a terminal.
+- **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. A leader category takes a third key, such as `; a c`. `; ;` types a `;` in a terminal.
+- **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `; a` is the agent category, `; w` the worktree category.
 - **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
@@ -92,3 +93,4 @@
 - **View** — how the viewer previews a file, `default` or `alternate`. Default: markdown rendered, an untracked file as content, anything else as a diff.
 - **Work repository** — a repository whose change scope is `work`: its origin matches an entry of `~/.claude/consent-guard-allowed-remotes.txt`. Avoid: employer repo.
 - **Workspace** — a herdr TUI workspace, the source of one space.
+- **Worktree prompt** — the pane that `; w n` splits below the focused pane: it reads a branch name, runs `worktree-create --no-space`, opens the change space with a focus request, shows any error until a key press, and closes itself. Avoid: dialog (the shipped mod), panel.
