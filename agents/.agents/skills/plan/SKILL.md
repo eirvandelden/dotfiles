@@ -297,7 +297,7 @@ A critique CLI that fails or is missing is a blocker: put it in the report as a 
 
 ## Critique
 
-Read the plan, then read the actual code it touches. Be critical: does the approach hold? Can it be done better? Verify the plan's claims against the code — a file it says exists, a pattern it says is already used, a test level it assumes. Check the plan against its `## Decisions` too, and report any step that contradicts one. Report disagreements with reasons and propose the better alternative. Meant for a second model: `codex exec -m gpt-6.1-sol -c model_reasoning_effort=medium` reviewing a Claude-written plan, or an Opus session reviewing one Sonnet wrote.
+Read the plan, then read the actual code it touches. Be critical: does the approach hold? Can it be done better? Verify the plan's claims against the code — a file it says exists, a pattern it says is already used, a test level it assumes. Check the plan against its `## Decisions` too, and report any step that contradicts one. Report disagreements with reasons and propose the better alternative. Meant for a second model, chosen by the Codex field as Auto mode step 2 says: when the Codex field is yes, `codex exec -m gpt-6.1-sol -c model_reasoning_effort=medium` reviewing a Claude-written plan; otherwise a fresh Claude, `claude -p --model opus --permission-mode plan`. Outside autonomous delivery, an Opus session may also review a plan Sonnet wrote.
 
 ## Execute a handed-over plan
 

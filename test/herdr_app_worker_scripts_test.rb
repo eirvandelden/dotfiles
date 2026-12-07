@@ -99,6 +99,14 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_empty(herdr_app_calls)
   end
 
+  def test_a_forgotten_slug_with_codex_names_the_slug
+    _, stderr, status = hand_off("plan", "--auto", "--codex", "yes")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/looks like an option/, stderr)
+    assert_empty(herdr_app_calls)
+  end
+
   def test_plan_hand_off_opens_a_change_space_and_shows_it
     _, stderr, status = hand_off("plan", SLUG)
 

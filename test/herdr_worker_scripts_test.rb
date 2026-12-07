@@ -429,6 +429,14 @@ class HerdrWorkerScriptsTest < Minitest::Test
     assert_empty(herdr_calls)
   end
 
+  def test_a_forgotten_slug_with_codex_names_the_slug
+    _, stderr, status = run_script(HAND_OFF_PLAN, "plan", "--auto", "--codex", "yes")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/looks like an option/, stderr)
+    assert_empty(herdr_calls)
+  end
+
   def test_the_plan_worker_coordinates_an_autonomous_delivery_itself
     worktree_creatable!
 

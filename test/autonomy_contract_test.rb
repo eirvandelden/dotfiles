@@ -230,6 +230,22 @@ class AutonomyContractTest < Minitest::Test
     assert_match(/autonomous without Codex/, delivery)
     assert_includes(delivery, "`Codex: yes`")
     assert_includes(delivery, "`Codex: no`")
+    assert_match(/only .*autonomous/i, delivery)
+  end
+
+  def test_the_critique_role_names_the_critic_by_the_codex_field
+    critique = section_of(skill("plan"), "## Critique")
+
+    assert_match(/Codex field is yes.*#{Regexp.escape(CODEX_CRITIQUE)}/m, critique)
+    assert_match(/claude -p --model opus --permission-mode plan/, critique)
+  end
+
+  def test_the_delivery_reference_hands_off_the_plan_with_the_codex_option
+    assert_includes(delivery_reference, "hand-off-plan plan <slug> --auto --codex yes|no")
+  end
+
+  def test_the_coordinator_passes_needs_codex_only_on_codex_yes
+    assert_match(/`--needs codex` only when the Codex field is yes/, delivery_reference)
   end
 
   def test_autonomous_delivery_waits_for_each_enabled_reviewer

@@ -106,15 +106,6 @@ esac
 
 permission_args="${permission_args:-}"
 
-if [ -n "$codex" ] && { [ "$auto" = 0 ] || [ "$stage" != "plan" ]; }; then
-  echo "--codex is valid only with plan --auto." >&2
-  exit 1
-fi
-if [ "$auto" = 1 ] && [ "$stage" = "plan" ] && [ -z "$codex" ]; then
-  echo "plan --auto requires --codex yes|no: Etienne's answer on Codex for this autonomous delivery." >&2
-  exit 1
-fi
-
 # Autonomous delivery: the skill's auto mode drafts and critiques the plan but never accepts it.
 # Etienne accepts, and the coordinator, not the worker, starts the next stage.
 auto_instruction=""
@@ -151,6 +142,16 @@ fi
 # "plan --auto" with the slug forgotten would otherwise run a non-auto worker on a folder named --auto.
 if [[ "$slug" == --* ]]; then
   echo "The change slug \"$slug\" looks like an option: give the slug before --auto." >&2
+  exit 1
+fi
+
+# The slug checks come first, so a forgotten slug is named before an option that depends on it.
+if [ -n "$codex" ] && { [ "$auto" = 0 ] || [ "$stage" != "plan" ]; }; then
+  echo "--codex is valid only with plan --auto." >&2
+  exit 1
+fi
+if [ "$auto" = 1 ] && [ "$stage" = "plan" ] && [ -z "$codex" ]; then
+  echo "plan --auto requires --codex yes|no: Etienne's answer on Codex for this autonomous delivery." >&2
   exit 1
 fi
 
