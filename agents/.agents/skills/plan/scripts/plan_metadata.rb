@@ -2,11 +2,13 @@
 # agree on what "accepted" and "Delivery: autonomous" mean.
 #
 # The paragraph is the lines straight after the "# Plan: <title>" line. Only Author, Status,
-# Type, Delivery and Codex review fields at column zero belong to it, so a Markdown example further down never
-# grants autonomy. Fields may share a line, separated by ". ". Conflicting values refuse.
+# Type, Delivery, Codex and Codex review fields at column zero belong to it, so a Markdown example further
+# down never grants autonomy. Fields may share a line, separated by ". ". Conflicting values refuse.
 module PlanMetadata
-  FIELD = /\A(Author|Status|Type|Delivery|Codex review): (.*)\z/
-  SEPARATOR = /\. (?=(?:Author|Status|Type|Delivery|Codex review): )/
+  NAMES = "Author|Status|Type|Delivery|Codex review|Codex"
+  FIELD = /\A(#{NAMES}): (.*)\z/
+  SEPARATOR = /\. (?=(?:#{NAMES}): )/
+  HEADER_LINE = /\A(?:#{NAMES}): /
   ACCEPTED = /\Aaccepted(?: \(\d{4}-\d{2}-\d{2}\))?\z/
 
   module_function
@@ -22,12 +24,20 @@ module PlanMetadata
     values(fields(header(text)), "Delivery") == [ "autonomous" ]
   end
 
+  # Yes only when every value of "Codex" and its legacy name "Codex review" is yes. Missing, no or
+  # disagreeing values mean no.
+  #: (String text) -> bool
+  def codex?(text)
+    fields = fields(header(text))
+    (values(fields, "Codex") + values(fields, "Codex review")).uniq == [ "yes" ]
+  end
+
   #: (String text) -> String
   def header(text)
     return "" unless text.lines.first&.match?(/\A# Plan: \S/)
 
     metadata = text.lines.drop(1).drop_while { |line| line.strip.empty? }
-    metadata.take_while { |line| line.match?(/\A(?:Author|Status|Type|Delivery|Codex review): /) }.join
+    metadata.take_while { |line| line.match?(HEADER_LINE) }.join
   end
 
   #: (String header) -> Array[[String, String]]

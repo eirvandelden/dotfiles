@@ -44,6 +44,12 @@ class CommitPlanTest < Minitest::Test
     assert_refused_without_commit(/open critique findings/)
   end
 
+  def test_refuses_an_autonomous_plan_whose_codex_line_precedes_delivery_without_a_critique
+    write("plan.md", "# Plan: Ship the widget\n\nAuthor: E. Status: accepted. Type: feature.\nCodex: no\nDelivery: autonomous\n\n## Proof\n\n- Widgets ship\n")
+
+    assert_refused_without_commit(/no Critique section/)
+  end
+
   def test_refuses_an_accepted_autonomous_plan_without_a_critique
     write_plan("accepted", delivery: "autonomous")
 

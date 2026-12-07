@@ -1,5 +1,5 @@
 #!/usr/bin/env ruby
-# delivery-preflight [--needs database,browser]
+# delivery-preflight [--needs database,browser,codex]
 #
 # Answers one question before autonomous delivery starts: can this machine finish the job
 # unattended? One line per check, in a fixed order:
@@ -19,7 +19,7 @@ require "json"
 require "tempfile"
 require "tmpdir"
 
-NEEDS = %w[database browser].freeze
+NEEDS = %w[database browser codex].freeze
 ORDER = %w[claude codex github origin signing runtime database browser].freeze
 BROWSERS = %w[google-chrome chromium chromium-browser].freeze
 BROWSER_APPS = [ "Google Chrome.app", "Chromium.app" ].freeze
@@ -38,7 +38,7 @@ Outcome = Struct.new(
 
 #: (String message) -> bot
 def usage_error(message)
-  warn("delivery-preflight: #{message}\nusage: delivery-preflight [--needs database,browser]")
+  warn("delivery-preflight: #{message}\nusage: delivery-preflight [--needs database,browser,codex]")
   exit(2)
 end
 
@@ -120,8 +120,10 @@ rescue JSON::ParserError
   [ "missing", "could not read the login status" ]
 end
 
-#: -> [String, String]
-def check_codex
+#: (bool needed) -> [String, String]
+def check_codex(needed)
+  return [ "n/a", "the plan records no Codex" ] unless needed
+
   outcome = run("codex", "login", "status")
   outcome.ok ? [ "pass", "logged in" ] : [ "missing", outcome.reason.sub(/\Acodex exited.*/, "not logged in") ]
 end
@@ -339,7 +341,7 @@ end
 def run_check(name, needs)
   case name
   when "claude" then check_claude
-  when "codex" then check_codex
+  when "codex" then check_codex(needs.include?("codex"))
   when "github" then check_github
   when "origin" then check_origin
   when "signing" then check_signing

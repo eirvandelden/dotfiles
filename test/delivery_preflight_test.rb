@@ -158,10 +158,19 @@ class DeliveryPreflightTest < Minitest::Test
     assert_match(/^missing  claude: /, stdout)
   end
 
-  def test_codex_that_is_not_logged_in_is_missing
+  def test_codex_is_not_applicable_without_needs
     install_stub("codex", "exit 1")
 
     stdout, = run_script
+
+    assert_match(/^n\/a      codex: /, stdout)
+    assert_equal("", log("codex"), "codex must not start without --needs codex")
+  end
+
+  def test_codex_that_is_not_logged_in_is_missing
+    install_stub("codex", "exit 1")
+
+    stdout, = run_script("--needs", "codex")
 
     assert_match(/^missing  codex: /, stdout)
   end

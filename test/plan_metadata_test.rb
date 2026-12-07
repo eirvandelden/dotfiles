@@ -25,6 +25,33 @@ class PlanMetadataTest < Minitest::Test
     assert(PlanMetadata.autonomous?(plan("Author: E. Status: accepted. Type: feature.\nCodex review: no\nDelivery: autonomous")))
   end
 
+  def test_codex_reads_codex_and_legacy_codex_review_yes
+    assert(PlanMetadata.codex?(plan("Status: accepted. Delivery: autonomous. Codex: yes.")))
+    assert(PlanMetadata.codex?(plan("Status: accepted. Delivery: autonomous. Codex review: yes.")))
+    assert(PlanMetadata.codex?(plan("Status: accepted.\nCodex: yes\nCodex review: yes\nDelivery: autonomous")))
+  end
+
+  def test_codex_is_false_when_missing_no_or_conflicting
+    refute(PlanMetadata.codex?(plan("Status: accepted. Delivery: autonomous.")))
+    refute(PlanMetadata.codex?(plan("Status: accepted. Delivery: autonomous. Codex: no.")))
+    refute(PlanMetadata.codex?(plan("Status: accepted. Delivery: autonomous. Codex review: no.")))
+    refute(PlanMetadata.codex?(plan("Status: accepted. Delivery: autonomous. Codex: yes. Codex review: no.")))
+  end
+
+  def test_a_codex_line_does_not_hide_a_later_delivery_field
+    text = plan("Author: E. Status: accepted. Type: feature.\nCodex: no\nDelivery: autonomous")
+
+    assert(PlanMetadata.accepted?(text))
+    assert(PlanMetadata.autonomous?(text))
+  end
+
+  def test_an_inline_codex_field_does_not_swallow_delivery
+    text = plan("Status: accepted. Codex: no. Delivery: autonomous.")
+
+    assert(PlanMetadata.accepted?(text))
+    assert(PlanMetadata.autonomous?(text))
+  end
+
   def test_a_draft_is_not_accepted
     refute(PlanMetadata.accepted?(plan("Status: draft. Delivery: autonomous.")))
   end
