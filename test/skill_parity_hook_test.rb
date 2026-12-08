@@ -9,8 +9,10 @@ require_relative "lefthook_binary"
 class SkillParityHookTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
   NATIVE_LEFTHOOK = LefthookBinary.locate
-  # Lefthook prints this summary line only for a job that ran, never for a skipped or missing one.
-  JOB_RAN = /skill-parity \(\d+(\.\d+)? seconds\)/
+  # Lefthook prints one of these only for a job that ran, never for a skipped or missing one:
+  # 2.2 summary "skill-parity (0.05 seconds)"; 2.3 job row "✓ skill-parity · 204ms", "✗ skill-parity · 1.20s"
+  # or a bare "✓ skill-parity".
+  JOB_RAN = /skill-parity \(\d+(\.\d+)? seconds\)|[✓✗] +skill-parity(?= |$)/
 
   def setup
     skip(LefthookBinary::MISSING_MESSAGE) unless NATIVE_LEFTHOOK
