@@ -378,11 +378,10 @@ class HerdrAppLookTest < Minitest::Test
   end
 
   def with_the_work_extras(work)
-    find_node(work, "tabs").merge!("content" => { "mod" => "tabs-right" }, "size" => { "px" => 46 })
+    find_node(work, "tabs").merge!("content" => { "mod" => "tabs-right" })
     find_node(work, "sheet")["children"].reject! { |child| child["id"] == "panel" }
     find_node(work, "main").dig("content", "pane", "header", "content")["mod"] = "pane-right"
-    work["children"].reject! { |child| child["id"] == "status" }
-    work["children"] += %w[golden-ratio].map { |id| find_node(layout, id) }
+    work["children"] << find_node(layout, "golden-ratio")
     work
   end
 
@@ -453,7 +452,10 @@ class HerdrAppLookTest < Minitest::Test
   # the window icons from this mod's own folder.
   def cloned_main(shipped)
     source = shipped.gsub("mods/sheet-tabs/", "mods/tabs-right/").gsub("mods/tabs/win-", "mods/tabs-right/win-")
-    TABS_EDITS.reduce(source) { |text, (pattern, replacement)| text.sub(pattern, replacement) }
+    TABS_EDITS.reduce(source) do |text, (pattern, replacement)|
+      assert_match(pattern, text, "the shipped sheet-tabs mod changed #{pattern.inspect}: re-clone it")
+      text.sub(pattern, replacement)
+    end
   end
 
   # mod.clone adds cloned_from to mod.json and changes nothing else in it.
