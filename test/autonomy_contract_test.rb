@@ -231,6 +231,7 @@ class AutonomyContractTest < Minitest::Test
     assert_includes(delivery, "`Codex: yes`")
     assert_includes(delivery, "`Codex: no`")
     assert_match(/only .*autonomous/i, delivery)
+    refute_match(/\byou\b/i, delivery[/^2\. .*$/], "playbook rule 27: name Etienne, never you")
   end
 
   def test_the_critique_role_names_the_critic_by_the_codex_field

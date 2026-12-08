@@ -3,7 +3,8 @@
 #
 # The paragraph is the lines straight after the "# Plan: <title>" line. Only Author, Status,
 # Type, Delivery, Codex and Codex review fields at column zero belong to it, so a Markdown example further
-# down never grants autonomy. Fields may share a line, separated by ". ". Conflicting values refuse.
+# down never grants autonomy. Fields may share a line, separated by ". ". Conflicting Status or
+# Delivery values refuse; conflicting Codex values read as no.
 module PlanMetadata
   NAMES = "Author|Status|Type|Delivery|Codex review|Codex"
   FIELD = /\A(#{NAMES}): (.*)\z/
