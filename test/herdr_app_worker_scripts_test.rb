@@ -59,11 +59,51 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     FileUtils.rm_rf(@copy)
   end
 
+  def test_an_auto_plan_worker_takes_its_critic_from_the_codex_field
+    hand_off("plan", SLUG, "--auto", "--codex", "no")
+    prompt = prompt_of(herdr_app_only_opening)
+
+    refute_includes(prompt, "other model")
+    assert_includes(prompt, "critic the plan skill's Auto mode names")
+  end
+
+  def test_an_auto_plan_worker_records_the_codex_value
+    hand_off("plan", SLUG, "--auto", "--codex", "yes")
+
+    assert_includes(prompt_of(herdr_app_only_opening), "Record `Codex: yes` in the header")
+  end
+
+  def test_plan_auto_without_codex_is_refused
+    _, stderr, status = hand_off("plan", SLUG, "--auto")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/--codex yes\|no/, stderr)
+    assert_empty(herdr_app_calls)
+  end
+
+  def test_codex_outside_plan_auto_is_refused
+    [ [ "plan", SLUG, "--codex", "yes" ], [ "implement", SLUG, "--auto", "--codex", "yes" ] ].each do |arguments|
+      _, stderr, status = hand_off(*arguments)
+
+      assert_equal(1, status.exitstatus, arguments.join(" "))
+      assert_match(/--codex/, stderr)
+    end
+    assert_empty(herdr_app_calls)
+  end
+
   def test_refuses_a_slug_that_looks_like_an_option
     _, stderr, status = hand_off("plan", "--auto")
 
     assert_equal(1, status.exitstatus)
     assert_match(/slug/i, stderr)
+    assert_empty(herdr_app_calls)
+  end
+
+  def test_a_forgotten_slug_with_codex_names_the_slug
+    _, stderr, status = hand_off("plan", "--auto", "--codex", "yes")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/looks like an option/, stderr)
     assert_empty(herdr_app_calls)
   end
 
@@ -122,7 +162,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   end
 
   def test_auto_plan_and_implement_never_start_in_plan_mode
-    hand_off("plan", SLUG, "--auto")
+    hand_off("plan", SLUG, "--auto", "--codex", "no")
     hand_off("implement", SLUG)
 
     refute(herdr_app_openings.any? { |request| request["argv"].join(" ").include?("--permission-mode") })
@@ -138,7 +178,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   end
 
   def test_auto_changes_the_prompt
-    hand_off("plan", SLUG, "--auto")
+    hand_off("plan", SLUG, "--auto", "--codex", "no")
     hand_off("implement", SLUG, "--auto")
     plan, implement = herdr_app_openings.map { |request| prompt_of(request) }
 
@@ -182,7 +222,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   end
 
   def test_auto_plan_and_implement_do_not_pass_focus
-    [ [ "plan", SLUG, "--auto" ], [ "implement", SLUG ] ].each do |arguments|
+    [ [ "plan", SLUG, "--auto", "--codex", "no" ], [ "implement", SLUG ] ].each do |arguments|
       _, stderr, status = hand_off(*arguments)
 
       assert(status.success?, stderr)
@@ -210,7 +250,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   def test_brainstorm_flag_works_in_either_order_with_auto
     file = brainstorm_file("## Decisions\n- Use Y.\n")
 
-    _, stderr, status = hand_off("plan", SLUG, "--brainstorm", file, "--auto")
+    _, stderr, status = hand_off("plan", SLUG, "--brainstorm", file, "--auto", "--codex", "no")
 
     assert(status.success?, stderr)
     assert_includes(prompt_of(herdr_app_only_opening), file)

@@ -67,10 +67,11 @@ def check_plan(text)
   refuse("plan.md critique is not closed: #{problem}.") if problem
 end
 
-#: -> void
-def run_preflight
+# Codex is a need only when the plan's Codex field is yes; without it the preflight never starts codex.
+#: (String text) -> void
+def run_preflight(text)
   path = ENV.fetch("DELIVERY_PREFLIGHT") { File.join(HERE, "delivery-preflight") }
-  ran = system(path)
+  ran = system(path, *(PlanMetadata.codex?(text) ? [ "--needs", "codex" ] : []))
   refuse("The delivery preflight found blockers (or could not run): Claude was not started.") unless ran
 end
 
@@ -199,8 +200,9 @@ end
 
 check_origin
 folder = change_folder
-check_plan(committed_plan(folder))
-run_preflight
+plan_text = committed_plan(folder)
+check_plan(plan_text)
+run_preflight(plan_text)
 slug = File.basename(folder)
 worktree = git!("rev-parse", "--show-toplevel")
 inside_herdr? && hand_to_pane(slug)

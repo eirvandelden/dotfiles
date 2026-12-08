@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hand-off-plan.sh <stage> <change-slug> [--auto]
+# hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no]
 #
 # Hands a stage (plan, implement, or deliver) of docs/changes/<change-slug> to a fresh
 # Claude worker. The plan and deliver stages open in a pane below the caller, a new row; implement
@@ -10,6 +10,8 @@
 # --auto (plan, implement; autonomous delivery on a personal repository): the worker runs the
 # skill in its auto mode, never accepts the plan, never starts the next stage
 # (the coordinator does), and puts open decisions in its report as "Decision needed:" lines.
+# plan --auto requires --codex yes|no: Etienne's one Codex answer. The worker records it as the plan's Codex
+# field and runs the critic the plan skill's Auto mode names for it. --codex is refused anywhere else.
 # deliver (autonomous delivery) starts the Claude coordinator of the whole delivery; it takes no --auto.
 
 set -euo pipefail
@@ -22,14 +24,27 @@ fi
 stage="${1:-}"
 slug="${2:-}"
 auto=0
-case "${3:-}" in
-  "") ;;
-  --auto) auto=1 ;;
-  *)
-    echo "Usage: hand-off-plan.sh <stage> <change-slug> [--auto]. The only option is --auto." >&2
-    exit 1
-    ;;
-esac
+codex=""
+usage="Usage: hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no]. The only options are --auto and --codex."
+shift $(( $# < 2 ? $# : 2 ))
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --auto) auto=1 ;;
+    --codex)
+      if [ $# -lt 2 ] || { [ "$2" != "yes" ] && [ "$2" != "no" ]; }; then
+        echo "--codex takes yes or no. $usage" >&2
+        exit 1
+      fi
+      codex="$2"
+      shift
+      ;;
+    *)
+      echo "$usage" >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
 
 reported_file="that file path"
 accepted_then_push="Once the plan is accepted — Etienne approves ExitPlanMode, or says the literal word \"accepted\" \
@@ -98,8 +113,9 @@ if [ "$auto" = 1 ]; then
     plan)
       permission_args=""
       role_instruction="Invoke the plan skill, here backend, with the auto argument for \
-docs/changes/$slug. Draft docs/changes/$slug/plan.md with Status: draft, run the other model \
-family's critique, close every finding, and touch nothing else in this worktree."
+docs/changes/$slug. Draft docs/changes/$slug/plan.md with Status: draft. Record \`Codex: $codex\` in the \
+header and run the critic the plan skill's Auto mode names for it, close every finding, and touch \
+nothing else in this worktree."
       ;;
     implement)
       role_instruction="Invoke the implement skill's here backend with the auto argument for \
@@ -123,6 +139,16 @@ fi
 # "plan --auto" with the slug forgotten would otherwise run a non-auto worker on a folder named --auto.
 if [[ "$slug" == --* ]]; then
   echo "The change slug \"$slug\" looks like an option: give the slug before --auto." >&2
+  exit 1
+fi
+
+# The slug checks come first, so a forgotten slug is named before an option that depends on it.
+if [ -n "$codex" ] && { [ "$auto" = 0 ] || [ "$stage" != "plan" ]; }; then
+  echo "--codex is valid only with plan --auto." >&2
+  exit 1
+fi
+if [ "$auto" = 1 ] && [ "$stage" = "plan" ] && [ -z "$codex" ]; then
+  echo "plan --auto requires --codex yes|no: Etienne's answer on Codex for this autonomous delivery." >&2
   exit 1
 fi
 

@@ -82,6 +82,23 @@ class StartDeliveryTest < Minitest::Test
     refute(File.exist?(claude_log), "claude must not start directly inside Herdr")
   end
 
+  def test_passes_needs_codex_to_the_preflight_only_on_codex_yes
+    run_script
+    assert_equal("", preflight_args, "no Codex need on a plan without the Codex field")
+
+    build_repo(PLAN.sub("Delivery: autonomous.", "Codex: no. Delivery: autonomous."))
+    run_script
+    assert_equal("", preflight_args)
+
+    build_repo(PLAN.sub("Delivery: autonomous.", "Codex: yes. Delivery: autonomous."))
+    run_script
+    assert_equal("--needs codex", preflight_args)
+
+    build_repo(PLAN.sub("Delivery: autonomous.", "Delivery: autonomous. Codex review: yes."))
+    run_script
+    assert_equal("--needs codex", preflight_args)
+  end
+
   def test_refuses_a_plan_that_is_not_accepted
     build_repo(PLAN.sub("accepted (2026-10-01)", "draft"))
 
@@ -205,7 +222,7 @@ class StartDeliveryTest < Minitest::Test
       "HOME" => @home, "PATH" => "#{@bin}:#{ENV.fetch('PATH')}",
       "DELIVERY_PREFLIGHT" => File.join(@bin, "delivery-preflight"),
       "HERDR_SCRIPTS_DIR" => @bin, "HERDR_ENV" => nil, "HERDR_PANE_ID" => nil,
-      "CLAUDE_LOG" => claude_log, "CLAUDE_CWD_LOG" => claude_cwd_log, "HAND_OFF_LOG" => hand_off_log
+      "PREFLIGHT_LOG" => preflight_log, "CLAUDE_LOG" => claude_log, "CLAUDE_CWD_LOG" => claude_cwd_log, "HAND_OFF_LOG" => hand_off_log
     }
     environment.merge!(@extra_env || {})
     environment.merge!("HERDR_ENV" => "1", "HERDR_PANE_ID" => "w1:p1") if herdr
@@ -240,7 +257,8 @@ class StartDeliveryTest < Minitest::Test
 
   def install_preflight_stub(exit_status:)
     output = exit_status.zero? ? "No blockers." : "Blockers: github"
-    write_executable("delivery-preflight", "#!/bin/sh\necho '#{output}'\nexit #{exit_status}\n")
+    write_executable("delivery-preflight",
+                     "#!/bin/sh\necho \"$*\" > \"$PREFLIGHT_LOG\"\necho '#{output}'\nexit #{exit_status}\n")
   end
 
   def install_hand_off_stub
@@ -253,6 +271,8 @@ class StartDeliveryTest < Minitest::Test
     FileUtils.chmod(0o755, path)
   end
 
+  def preflight_log = File.join(@root, "preflight.log")
+  def preflight_args = File.read(preflight_log).strip
   def claude_log = File.join(@root, "claude.log")
   def claude_cwd_log = File.join(@root, "claude-cwd.log")
   def hand_off_log = File.join(@root, "hand-off.log")

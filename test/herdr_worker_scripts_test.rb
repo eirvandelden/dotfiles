@@ -170,7 +170,7 @@ class HerdrWorkerScriptsTest < Minitest::Test
   def test_the_auto_plan_stage_does_not_start_in_plan_mode
     worktree_creatable!
 
-    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto")
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "no")
 
     assert_includes(herdr_calls, "agent start plan-w1-pv --kind claude --pane w1:pV -- --model opus")
     assert_empty(herdr_calls.grep(/permission-mode/))
@@ -217,7 +217,7 @@ class HerdrWorkerScriptsTest < Minitest::Test
   def test_an_auto_plan_worker_leaves_the_plan_draft_for_etienne
     worktree_creatable!
 
-    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto")
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "no")
     prompt = worker_prompt("plan")
 
     assert_includes(prompt, "Status: draft")
@@ -351,7 +351,7 @@ class HerdrWorkerScriptsTest < Minitest::Test
   def test_an_auto_worker_is_told_to_invoke_the_skill_in_auto_mode
     worktree_creatable!
 
-    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto")
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "no")
     run_script(HAND_OFF_PLAN, "implement", "some-change", "--auto")
 
     %w[plan implement].each do |stage|
@@ -362,7 +362,7 @@ class HerdrWorkerScriptsTest < Minitest::Test
   def test_an_auto_plan_worker_is_not_told_to_wait_for_accepted
     worktree_creatable!
 
-    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto")
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "no")
 
     refute_includes(worker_prompt("plan"), "literal word")
     assert_includes(worker_prompt("plan"), "Etienne reads the closed critique")
@@ -371,7 +371,7 @@ class HerdrWorkerScriptsTest < Minitest::Test
   def test_an_auto_worker_is_not_told_to_chain_the_next_stage
     worktree_creatable!
 
-    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto")
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "no")
 
     refute_includes(worker_prompt("plan"), "starts the next stage")
     assert_includes(worker_prompt("plan"), "do not start the next stage")
@@ -385,11 +385,55 @@ class HerdrWorkerScriptsTest < Minitest::Test
     assert_includes(worker_prompt("implement"), "Decision needed:")
   end
 
+  def test_an_auto_plan_worker_takes_its_critic_from_the_codex_field
+    worktree_creatable!
+
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "no")
+    prompt = worker_prompt("plan")
+
+    refute_includes(prompt, "other model")
+    assert_includes(prompt, "critic the plan skill's Auto mode names")
+  end
+
+  def test_an_auto_plan_worker_records_the_codex_value
+    worktree_creatable!
+
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "yes")
+
+    assert_includes(worker_prompt("plan"), "Record `Codex: yes` in the header")
+  end
+
+  def test_plan_auto_without_codex_is_refused
+    _, stderr, status = run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/--codex yes\|no/, stderr)
+    assert_empty(herdr_calls)
+  end
+
+  def test_codex_outside_plan_auto_is_refused
+    [ %w[plan some-change --codex yes], %w[implement some-change --auto --codex yes] ].each do |arguments|
+      _, stderr, status = run_script(HAND_OFF_PLAN, *arguments)
+
+      assert_equal(1, status.exitstatus, arguments.join(" "))
+      assert_match(/--codex/, stderr)
+    end
+    assert_empty(herdr_calls)
+  end
+
   def test_refuses_a_slug_that_looks_like_an_option
     _, stderr, status = run_script(HAND_OFF_PLAN, "plan", "--auto")
 
     assert_equal(1, status.exitstatus)
     assert_match(/slug/i, stderr)
+    assert_empty(herdr_calls)
+  end
+
+  def test_a_forgotten_slug_with_codex_names_the_slug
+    _, stderr, status = run_script(HAND_OFF_PLAN, "plan", "--auto", "--codex", "yes")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/looks like an option/, stderr)
     assert_empty(herdr_calls)
   end
 
@@ -427,7 +471,7 @@ class HerdrWorkerScriptsTest < Minitest::Test
   def test_only_the_non_auto_plan_worker_hears_about_autonomous_delivery
     worktree_creatable!
 
-    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto")
+    run_script(HAND_OFF_PLAN, "plan", "some-change", "--auto", "--codex", "no")
     run_script(HAND_OFF_PLAN, "implement", "some-change")
 
     refute_includes(worker_prompt("plan"), "Delivery done:")

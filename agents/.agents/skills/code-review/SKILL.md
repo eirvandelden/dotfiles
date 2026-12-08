@@ -29,4 +29,4 @@ In autonomous delivery (`plan.md` has `Delivery: autonomous`) the coordinator ap
 
 ## Codex
 
-Same loop. Invoked as `$code-review`. A Codex coordinator uses it to fix findings from the Claude `reviewer` agent and, when `plan.md` records `Codex review: yes`, from `codex review --base <base>`.
+Same loop. Invoked as `$code-review`. A Codex coordinator uses it to fix findings from the Claude `reviewer` agent and, when the Codex field is yes (plan skill, header fields), from `codex review --base <base>`.
