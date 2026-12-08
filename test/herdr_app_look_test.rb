@@ -227,7 +227,9 @@ class HerdrAppLookTest < Minitest::Test
   #: () -> void
   def test_every_option_patch_names_one_existing_node
     patched_ids.each { |id| refute_nil(find_node(layout, id), "an option patches #{id}, which right.json lacks") }
-    assert_equal(patched_ids.uniq.size, patched_ids.uniq.count { |id| find_node(layout, id) })
+    counts = node_ids(layout).tally
+    patched_ids.each { |id| assert_equal(1, counts[id], "#{id} must occur exactly once in right.json") }
+    assert_empty(counts.select { |_, count| count > 1 }.keys, "right.json repeats node ids")
   end
 
   #: () -> void
@@ -300,6 +302,14 @@ class HerdrAppLookTest < Minitest::Test
     case node
     when Hash then [ node["mod"] ].grep(String) + node.each_value.flat_map { |child| collect_mods(child) }
     when Array then node.flat_map { |child| collect_mods(child) }
+    else []
+    end
+  end
+
+  def node_ids(node)
+    case node
+    when Hash then [ node["id"] ].compact + node.each_value.flat_map { |child| node_ids(child) }
+    when Array then node.flat_map { |child| node_ids(child) }
     else []
     end
   end
