@@ -87,7 +87,7 @@ class HerdrAppLookTest < Minitest::Test
   end
 
   #: () -> void
-  def test_the_root_paints_chrome_with_sheet_padding
+  def test_the_root_paints_chrome_with_main_terminal_padding
     assert_equal("chrome", layout["background"])
     assert_equal([ 6, 18 ], layout["terminal_padding"])
     refute(layout.key?("divider"), "the root divider between the work column and the sidebar must go")
