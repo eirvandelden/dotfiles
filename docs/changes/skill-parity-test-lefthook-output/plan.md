@@ -143,3 +143,5 @@ Domain skills applied: ruby-style, rails-testing (Minitest conventions), glossar
 - The sign-anchor rationale is wrong: lefthook prints ` · <duration>` only when the duration is above zero, so `[✓✗] +skill-parity +·` misses a bare `✓ skill-parity` row → fixed (the 2.3 branch now ends on the job name with a lookahead; rationale corrected; bare-row fixture test added)
 - Order of work step 2 expects the 2.3 skipped-row test to fail, but it passes before the fix → fixed (step 2 names the passed, bare and failed 2.3 tests as the failing ones)
 - The encoding risk names the wrong error and is pre-existing, not added by the non-ASCII regex → fixed (risk reworded as pre-existing `ArgumentError`, left out of scope)
+
+Reproduction: committed
