@@ -150,6 +150,7 @@ class HerdrAppLookTest < Minitest::Test
     refute_includes(source, "sidebar?.size?.px")
   end
 
+  #: () -> void
   def test_the_cloned_tabs_mod_differs_from_tabs_only_in_the_hand_edits
     shipped_main = File.join(SHIPPED_TABS, "main.js")
     skip("no shipped tabs mod at #{SHIPPED_TABS}") unless File.file?(shipped_main)
