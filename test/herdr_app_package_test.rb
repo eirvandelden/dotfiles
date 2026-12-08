@@ -31,8 +31,9 @@ class HerdrAppPackageTest < Minitest::Test
         mods/golden-ratio/main.js mods/golden-ratio/mod.json
         mods/pane-right/close.svg mods/pane-right/main.js mods/pane-right/mod.json mods/pane-right/split-down.svg
         mods/pane-right/split-right.svg mods/pane-right/unzoom.svg mods/pane-right/zoom.svg
-        mods/tabs-right/main.js mods/tabs-right/mod.json mods/tabs-right/win-close.svg mods/tabs-right/win-max.svg
-        mods/tabs-right/win-min.svg mods/tabs-right/win-restore.svg
+        mods/tabs-right/foot-left.svg mods/tabs-right/foot-right.svg mods/tabs-right/main.js mods/tabs-right/mod.json
+        mods/tabs-right/win-close.svg mods/tabs-right/win-max.svg mods/tabs-right/win-min.svg
+        mods/tabs-right/win-restore.svg
         scripts/hand-off-plan.sh scripts/open-pr-dash.sh scripts/start-review.sh
         settings.json
         themes/solunized-dark-blue.json themes/solunized-light-blue.json

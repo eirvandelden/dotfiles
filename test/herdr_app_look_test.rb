@@ -14,18 +14,33 @@ class HerdrAppLookTest < Minitest::Test
   SOLUNIZED_DIR = ENV.fetch("SOLUNIZED_DIR", File.expand_path("~/Developer/solunized"))
   SHIPPED = File.expand_path("~/.config/herdr-app")
   SHIPPED_MAIN = File.join(SHIPPED, "layouts/main.json")
-  SHIPPED_TABS = File.join(SHIPPED, "mods/tabs")
+  SHIPPED_TABS = File.join(SHIPPED, "mods/sheet-tabs")
+  SHIPPED_WINDOW_ICONS = File.join(SHIPPED, "mods/tabs")
   SHIPPED_PANE = File.join(SHIPPED, "mods/pane")
   SHIPPED_SHEET_PANE = File.join(SHIPPED, "mods/sheet-pane")
   PERSONAL_PAIR = { "light" => "solunized-light-blue", "dark" => "solunized-dark-blue" }.freeze
   OWNED_THEMES = PERSONAL_PAIR.values.freeze
-  SHIPPED_PADDING_TERM = " - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0)".freeze
-  SHIPPED_PANEL_CODE = [
-    "shared, ",
-    "    try { this.panels = JSON.parse(localStorage.getItem(\"panels\") ?? \"{}\"); } catch { this.panels = {}; }\n    if (!this.panels || typeof this.panels !== \"object\" || Array.isArray(this.panels)) this.panels = {};\n",
-    "  // The side panel is remembered per space: switching shows that space's choice\n  // (closed if it never had one), and opening or closing it records it.\n  syncPanel(space, panel, body, enabled) {\n    if (!space || !panel) return;\n    const now = panel.hidden ? null : body?.active ?? null;\n    if (space.id !== this.space) {\n      const first = this.space === undefined;\n      this.space = space.id; this.pending = null;\n      if (!(first && !(space.id in this.panels))) {\n        const stored = this.panels[space.id] ?? null, want = enabled.includes(stored) ? stored : null;\n        if (want !== now) {\n          this.pending = { want, until: Date.now() + 1000 };\n          if (want) { run(\"layout.select\", { stack: \"panel-body\", child: want }); run(\"layout.show\", { id: \"panel\" }); }\n          else run(\"layout.hide\", { id: \"panel\" });\n          return;\n        }\n      }\n    }\n    // Until the restore lands (or something else won), the old state isn't a choice.\n    if (this.pending) {\n      if (this.pending.want !== now && Date.now() < this.pending.until) return;\n      this.pending = null;\n    }\n    if (this.panels[space.id] === now) return;\n    this.panels[space.id] = now;\n    localStorage.setItem(\"panels\", JSON.stringify(this.panels));\n  }\n\n",
-    "    const panel = find(root, \"panel\"), body = find(root, \"panel-body\");\n    const enabled = shared(\"workspace.panels\") ?? [\"files\", \"changes\"];\n    this.syncPanel(space, panel, body, enabled);\n    const panelButton = (id, label, icon) => {\n      const on = panel && !panel.hidden && body?.active === id;\n      return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)\n        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)\n        .hover(s => s.bg(t.hover)).on_mouse_down(\"left\", stop)\n        .on_click(() => {\n          if (on) run(\"layout.hide\", { id: \"panel\" });\n          else { run(\"layout.select\", { stack: \"panel-body\", child: id }); run(\"layout.show\", { id: \"panel\" }); }\n        }).child(svg(icon).size(14)).child(label);\n    };\n",
-    "      .when(enabled.includes(\"files\"), el => el.child(panelButton(\"files\", \"Files\", \"mods/files/file.svg\")))\n      .when(enabled.includes(\"changes\"), el => el.child(panelButton(\"changes\", \"Changes\", \"mods/changes/changes.svg\")))\n"
+  TABS_EDITS = [
+    [ /^import \{ Button, h_flex.*\n/, "import { h_flex, Scrollbar, ScrollHandle } from \"gpui-base\";\n" ],
+    [ /^import \{ spaces, panes, checking.*\n/, "import { spaces, panes, run, openOverlay, theme, window, layout, settings } from \"herdr\";\n" ],
+    [ /^import \{ SIDEBAR.*\n/, "" ],
+    [ /^function shownPanel.*?(?=^export default class)/m, "" ],
+    [ /  savePanel\(space, value\).*?(?=  \/\/ One tab per wheel notch)/m, "" ],
+    [ /  \/\/ The first space follows.*?(?=  render\(cx\) \{)/m, "" ],
+    [ /    const root = layout\(\), sidebar.*?      : 0;\n/m,
+      "    const root = layout(), w = window();\n" \
+      "    const lightsPadding = w?.platform === \"macos\" && w.titlebar === \"none\" && !w.fullscreen && root?.traffic_lights\n" \
+      "      ? Math.max(0, (root.traffic_lights[0] + 64) / settings().zoom)\n      : 0;\n" ],
+    [ /    const enabled = shared.*\n/, "" ],
+    [ /    const restore = .*\n/, "" ],
+    [ " - captions - restore - 28 < 90", " - captions - 28 < 90" ],
+    [ " - right - restore - captionWidth - 28;", " - right - captionWidth - 28;" ],
+    [ /    \/\/ Keep room for the active tab.*?(?=    const tabWidth)/m, "" ],
+    [ "const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);", "const tabWidth = tabRoom;" ],
+    [ /    const panel = findNode\(root, "panel"\).*?(?=    const windowIcon)/m, "" ],
+    [ /      \.when\(Boolean\(sidebar\?\.hidden\).*?(?=      \.child\(div\(\)\.relative\(\)\.flex_initial)/m, "" ],
+    [ /        \.when\(panelIcons && enabled\.includes\("files"\).*\n/, "" ],
+    [ /        \.when\(panelIcons && enabled\.includes\("changes"\).*\n/, "" ]
   ].freeze
   SHEET = {
     "background" => "background",
@@ -43,7 +58,6 @@ class HerdrAppLookTest < Minitest::Test
       }
     }
   }.freeze
-  SHIPPED_TAB_BAR_LINE = ".border_b(1).border_color(t.border)".freeze
   MARGINS = %w[sheet-left-margin sheet-right-margin work-bottom].freeze
   SHIPPED_PANE_FILL = ".bg(t.background)\n".freeze
   SHIPPED_PANE_LINE = "      .when(!bottom, el => el.border_b(1))\n".freeze
@@ -51,7 +65,6 @@ class HerdrAppLookTest < Minitest::Test
   PANE_READ = "    const p = this.me();\n    if (!p) return div();\n" \
               "    const background = p.program_background;\n" \
               "    const t = background ? programInk(theme(), background) : theme();\n".freeze
-  CLONED_PADDING = "Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom)".freeze
 
   def test_the_sidebar_is_the_last_child_of_the_root
     assert_equal(%w[work sidebar], layout.fetch("children").map { |child| child["id"] })
@@ -105,7 +118,7 @@ class HerdrAppLookTest < Minitest::Test
 
   #: () -> void
   def test_the_work_column_order
-    assert_equal(%w[tabs work-body work-bottom status golden-ratio], child_ids(find_node(layout, "work")))
+    assert_equal(%w[tabs work-body work-bottom golden-ratio], child_ids(find_node(layout, "work")))
   end
 
   def test_settings_leave_the_accent_to_the_theme
@@ -143,29 +156,34 @@ class HerdrAppLookTest < Minitest::Test
     end
   end
 
-  def test_the_cloned_tabs_mod_pads_without_the_sidebar_width
+  #: () -> void
+  def test_the_cloned_tabs_mod_draws_connected_tabs
     source = mod_source("tabs-right", "main.js")
 
-    assert_includes(source, CLONED_PADDING)
-    refute_includes(source, "sidebar?.size?.px")
+    assert_includes(source, "foot(\"left\")")
+    assert_includes(source, "foot(\"right\")")
+    assert_includes(source, "mods/tabs-right/foot-")
+    assert_includes(source, ".bg(sheetColor ?? t.background)")
+    refute_includes(source, "sidebar")
+    refute_includes(source, "border_b(")
   end
 
   #: () -> void
-  def test_the_cloned_tabs_mod_differs_from_tabs_only_in_the_hand_edits
+  def test_the_sidebar_holds_only_the_lists
+    assert_equal(%w[sidebar-lists], child_ids(find_node(layout, "sidebar")))
+    assert_equal(%w[spaces agents], child_ids(find_node(layout, "sidebar-lists")))
+    %w[brand sidebar-footer status].each { |id| assert_nil(find_node(layout, id), "#{id} is still in right.json") }
+  end
+
+  #: () -> void
+  def test_the_cloned_tabs_mod_differs_from_sheet_tabs_only_in_the_hand_edits
     shipped_main = File.join(SHIPPED_TABS, "main.js")
-    skip("no shipped tabs mod at #{SHIPPED_TABS}") unless File.file?(shipped_main)
-    shipped = File.read(shipped_main)
+    skip("no shipped sheet-tabs mod at #{SHIPPED_TABS}") unless File.file?(shipped_main)
 
-    assert_includes(shipped, SHIPPED_PADDING_TERM, "the shipped tabs mod changed its padding: re-clone it")
-    assert_includes(shipped, SHIPPED_TAB_BAR_LINE, "the shipped tabs mod changed its bar line: re-clone it")
-    assert_equal(cloned_main(shipped), mod_source("tabs-right", "main.js"))
-    assert_clone_names_its_source("tabs-right", SHIPPED_TABS, "tabs")
+    assert_equal(cloned_main(File.read(shipped_main)), mod_source("tabs-right", "main.js"))
+    assert_clone_names_its_source("tabs-right", SHIPPED_TABS, "sheet-tabs")
     assert_assets_equal_shipped("tabs-right", SHIPPED_TABS)
-  end
-
-  #: () -> void
-  def test_the_cloned_tabs_mod_draws_no_line_under_the_bar
-    refute_includes(mod_source("tabs-right", "main.js"), "border_b(")
+    assert_window_icons_equal_shipped("tabs-right")
   end
 
   #: () -> void
@@ -360,10 +378,10 @@ class HerdrAppLookTest < Minitest::Test
   end
 
   def with_the_work_extras(work)
-    find_node(work, "tabs").merge!("content" => { "mod" => "tabs-right" }, "size" => { "px" => 42 })
+    find_node(work, "tabs").merge!("content" => { "mod" => "tabs-right" })
     find_node(work, "sheet")["children"].reject! { |child| child["id"] == "panel" }
     find_node(work, "main").dig("content", "pane", "header", "content")["mod"] = "pane-right"
-    work["children"] += %w[status golden-ratio].map { |id| find_node(layout, id) }
+    work["children"] << find_node(layout, "golden-ratio")
     work
   end
 
@@ -429,13 +447,15 @@ class HerdrAppLookTest < Minitest::Test
     File.read(path)
   end
 
-  # The shipped tabs main.js as `herdr-app do mod.clone` writes it (asset paths under mods/tabs-right/),
-  # with three hand edits: the padding drops the sidebar-width term, the Files and Changes panel code goes, and
-  # the bar loses the line beneath it.
+  # The shipped sheet-tabs main.js as `herdr-app do mod.clone` writes it (asset paths under mods/tabs-right/),
+  # with hand edits: no sidebar code (the sidebar is on the right and fixed), no Files and Changes panel code, and
+  # the window icons from this mod's own folder.
   def cloned_main(shipped)
-    SHIPPED_PANEL_CODE.reduce(shipped.gsub("mods/tabs/", "mods/tabs-right/").sub(SHIPPED_PADDING_TERM, "")) do |source, code|
-      source.sub(code, "")
-    end.sub(SHIPPED_TAB_BAR_LINE, "")
+    source = shipped.gsub("mods/sheet-tabs/", "mods/tabs-right/").gsub("mods/tabs/win-", "mods/tabs-right/win-")
+    TABS_EDITS.reduce(source) do |text, (pattern, replacement)|
+      assert_match(pattern, text, "the shipped sheet-tabs mod changed #{pattern.inspect}: re-clone it")
+      text.sub(pattern, replacement)
+    end
   end
 
   # mod.clone adds cloned_from to mod.json and changes nothing else in it.
@@ -451,10 +471,19 @@ class HerdrAppLookTest < Minitest::Test
   # names its source there), and nothing herdr-app generates.
   def assert_assets_equal_shipped(mod, shipped_folder)
     names = Dir.children(shipped_folder).reject do |name|
-      %w[main.js mod.json jsconfig.json].include?(name) || name.end_with?(".d.ts")
+      %w[main.js mod.json jsconfig.json sidebar.js preview.svg].include?(name) || name.end_with?(".d.ts")
     end
     names.each do |name|
       assert_equal(File.binread(File.join(shipped_folder, name)), File.binread(File.join(mod_folder(mod), name)), name)
+    end
+  end
+
+  # The window icons come from the shipped tabs mod; the clone keeps them under its own folder.
+  def assert_window_icons_equal_shipped(mod)
+    icons = Dir.children(SHIPPED_WINDOW_ICONS).grep(/\Awin-.*\.svg\z/)
+    refute_empty(icons)
+    icons.each do |name|
+      assert_equal(File.binread(File.join(SHIPPED_WINDOW_ICONS, name)), File.binread(File.join(mod_folder(mod), name)), name)
     end
   end
 
