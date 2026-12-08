@@ -40,6 +40,7 @@
 - **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
+- **Mirror edit** — one listed difference between `herdr-app/.config/herdr-app/layouts/right.json` and the shipped `main.json` it was cloned from; the look test applies the list to compare both files.
 - **Mod copy** — a scratch folder that holds one mod's `main.js` as `main.mjs`, plus one module stub per host module, so node can import it.
 - **Module stub** — a package a test writes into a scratch `node_modules` folder in place of a host module; a PATH stub for imports.
 - **Native lefthook** — the Go executable: `libexec/lefthook-<os>-<arch>/lefthook` inside a gem, or a stand-alone executable such as CI's `/usr/local/bin/lefthook`. Avoid: binary.
@@ -59,6 +60,7 @@
 - **Personal space** — a space whose `machine` is null: this computer, the `default` core.
 - **Playbook** — `agents/.agents/PLAYBOOK.md`, the one rules file that all agents read in every repository.
 - **PR head** — the `headRefOid` that `gh pr view <branch> --json state,headRefOid` reports for the branch's pull request.
+- **Program ink** — the black-or-white pane header text that `programInk` mixes against a pane's `program_background`, so the header reads on a full-screen program's own color.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
 - **Repo agents file** — the root `agents.md`, which describes only this repository; `CLAUDE.md` is a symlink to it.
 - **Repo config** — the first of `lefthook.yml`, `.lefthook.yml` or `.config/lefthook.yml` at the git toplevel.
@@ -77,6 +79,8 @@
 - **Scope menu** — the numbered list "cancel, personal, work, both" that a bare `unlock` or `secrets` shows on a terminal.
 - **Shared config** — the dotfiles `lefthook.yml`, which a repo config names under `remotes:`.
 - **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
+- **Sheet** — the rounded `sheet` row in the `background` color that holds a layout's tab block, on `chrome`, as in herdr-app's `main` layout and the personal `right` layout. Avoid: card, frame.
+- **Sheet margin** — the childless rows `sheet-left-margin`, `sheet-right-margin` and `work-bottom` that show `chrome` around the sheet; the `right` layout's `sheet_margin` option sets them. Avoid: gutter, padding.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
 - **Solunized block** — the lines of `herdr/.config/herdr/config.toml` between `# BEGIN solunized` and `# END solunized`, markers excluded.

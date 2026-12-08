@@ -29,6 +29,8 @@ class HerdrAppPackageTest < Minitest::Test
         keys.json layouts/right.json
         mods/agents-blocked/main.js mods/agents-blocked/mod.json mods/agents-done/main.js mods/agents-done/mod.json
         mods/golden-ratio/main.js mods/golden-ratio/mod.json
+        mods/pane-right/close.svg mods/pane-right/main.js mods/pane-right/mod.json mods/pane-right/split-down.svg
+        mods/pane-right/split-right.svg mods/pane-right/unzoom.svg mods/pane-right/zoom.svg
         mods/tabs-right/main.js mods/tabs-right/mod.json mods/tabs-right/win-close.svg mods/tabs-right/win-max.svg
         mods/tabs-right/win-min.svg mods/tabs-right/win-restore.svg
         scripts/hand-off-plan.sh scripts/open-pr-dash.sh scripts/start-review.sh
@@ -48,7 +50,7 @@ class HerdrAppPackageTest < Minitest::Test
   end
 
   def test_the_generated_mod_files_are_ignored
-    mods = %w[agents-done agents-blocked tabs-right]
+    mods = %w[agents-done agents-blocked tabs-right pane-right]
     generated = mods.product(%w[jsconfig.json herdr.d.ts gpui-kit.d.ts])
     generated.map { |mod, name| "mods/#{mod}/#{name}" }.each do |path|
       _stdout, _stderr, status = Open3.capture3(

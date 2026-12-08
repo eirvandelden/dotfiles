@@ -8,7 +8,11 @@ module HerdrAppModCopy
   MODS = File.expand_path("../herdr-app/.config/herdr-app/mods", __dir__)
   # The names each module stub exports. A mod that imports a name not listed here fails in node with
   # "does not provide an export named <name>".
-  HOST_EXPORTS = { "herdr" => %w[exec focused layout panes props run spaces], "gpui-kit" => %w[View div] }.freeze
+  HOST_EXPORTS = {
+    "herdr" => %w[exec focused layout panes props run spaces theme home],
+    "gpui-kit" => %w[View div svg image],
+    "gpui-base" => %w[h_flex]
+  }.freeze
 
   # Yields the file URL of a mod copy of <mod>/main.js; removes the copy afterwards.
   #: (String) { (String) -> untyped } -> untyped
