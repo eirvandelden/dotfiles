@@ -191,6 +191,13 @@ class HerdrAppLookTest < Minitest::Test
   end
 
   #: () -> void
+  def test_the_layout_keeps_the_shipped_key_order
+    skip("no shipped main layout at #{SHIPPED_MAIN}") unless File.file?(SHIPPED_MAIN)
+
+    assert_same_key_order(JSON.parse(File.read(SHIPPED_MAIN)), layout, "root")
+  end
+
+  #: () -> void
   def test_sheet_margin_sets_the_three_margins
     option = layout.dig("options", "sheet_margin")
     patches = option.fetch("set")
@@ -303,6 +310,25 @@ class HerdrAppLookTest < Minitest::Test
     when Hash then [ node["mod"] ].grep(String) + node.each_value.flat_map { |child| collect_mods(child) }
     when Array then node.flat_map { |child| collect_mods(child) }
     else []
+    end
+  end
+
+  # The keys two matching objects share keep one relative order; array elements pair up by id. The sidebar is
+  # authored here, not mirrored, so it is left out.
+  def assert_same_key_order(shipped, ours, path)
+    return if shipped.is_a?(Hash) && shipped["id"] == "sidebar"
+
+    case [ shipped, ours ]
+    in [ Hash, Hash ]
+      shared = shipped.keys & ours.keys
+      assert_equal(shipped.keys & shared, ours.keys & shared, "#{path}: key order differs from the shipped layout")
+      shared.each { |key| assert_same_key_order(shipped[key], ours[key], "#{path}.#{key}") }
+    in [ Array, Array ]
+      shipped.each_with_index do |item, index|
+        match = item.is_a?(Hash) && item["id"] ? ours.find { |other| other.is_a?(Hash) && other["id"] == item["id"] } : ours[index]
+        assert_same_key_order(item, match, "#{path}[#{item.is_a?(Hash) ? item['id'] : index}]") if match
+      end
+    else nil
     end
   end
 

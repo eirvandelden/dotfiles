@@ -214,13 +214,13 @@
         {
           "id": "tabs",
           "type": "block",
-          "content": {
-            "mod": "tabs-right"
-          },
           "size": {
             "px": 42
           },
-          "window_drag": true
+          "window_drag": true,
+          "content": {
+            "mod": "tabs-right"
+          }
         },
         {
           "id": "work-body",
