@@ -12,7 +12,7 @@ class ChangeFolder
   end
 
   #: (String current_dir) -> bool
-  def self.shipped?(current_dir)
+  def self.delivered?(current_dir)
     changes = File.join(current_dir, "docs", "changes")
     Dir.children(changes).none? { |entry| !entry.start_with?(".") && File.directory?(File.join(changes, entry)) }
   rescue Errno::ENOENT
@@ -54,6 +54,13 @@ end
 module StatuslineCommand
   module_function
 
+  REVIEW_LABELS = {
+    "draft" => "📝 drafted",
+    "pending" => "👀 pending review",
+    "approved" => "✅ approved",
+    "changes_requested" => "🔁 changes requested"
+  }.freeze
+
   #: (String? transcript_path) -> String?
   def last_assistant_timestamp(transcript_path)
     return nil unless transcript_path && File.exist?(transcript_path)
@@ -74,14 +81,19 @@ module StatuslineCommand
     nil
   end
 
-  #: (String? current_dir, String? pr_url) -> String?
-  def stage_label(current_dir, pr_url)
+  #: (String? review_state) -> String
+  def review_label(review_state)
+    REVIEW_LABELS.fetch(review_state, "👀 pending review")
+  end
+
+  #: (String? current_dir, String? pr_url, String? review_state) -> String?
+  def stage_label(current_dir, pr_url, review_state)
     return unless current_dir.is_a?(String) && !current_dir.empty?
 
     folder = ChangeFolder.in(current_dir)
     return folder.stage_label if folder
 
-    "🎉 shipped" if pr_url && ChangeFolder.shipped?(current_dir)
+    review_label(review_state) if pr_url && ChangeFolder.delivered?(current_dir)
   rescue SystemCallError, ArgumentError
     nil
   end
@@ -93,7 +105,7 @@ module StatuslineCommand
 
     reply_time = format_local_time(last_assistant_timestamp(data["transcript_path"]), today: today)
     pr_url = data.dig("pr", "url")
-    label = stage_label(data.dig("workspace", "current_dir"), pr_url)
+    label = stage_label(data.dig("workspace", "current_dir"), pr_url, data.dig("pr", "review_state"))
 
     [ label, ("Last reply: #{reply_time}" if reply_time), pr_url ].compact.join(" | ")
   rescue JSON::ParserError, TypeError
