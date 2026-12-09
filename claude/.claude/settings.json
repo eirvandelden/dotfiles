@@ -22,7 +22,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "sonnet",
+  "model": "opus",
   "hooks": {
     "SessionStart": [
       {
@@ -367,9 +367,14 @@
       "effortLevel": "high"
     }
   },
+  "skipWorkflowUsageWarning": true,
   "theme": "auto",
   "showMessageTimestamps": true,
   "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Deleting, truncating or overwriting (rm, git rm, git clean, git checkout --, git restore, mv, `>`) `git/.config/git/credential-1password` or `test/{git_credential_helper,secrets_loader,secrets_scope_menu}_test.rb` requires the user to name the exact file"
+    ],
     "environment": [
       "### Org-wide",
       "**Organization**: None configured",
@@ -397,10 +402,6 @@
       "**Org-specific CLIs**: None configured — herdr, rv, lefthook, stow, synvert-ruby, rcn appear to be personal/dotfiles tooling, not org-specific",
       "**Routine pushes**: git push/pull to `origin` of this repo (github.com:eirvandelden/dotfiles.git) is routine; other `eirvandelden/*` and `eirvandelden-dev/*` repos follow playbook rule 19",
       "**Branches and dotfiles**: `main` is protected by a ruleset and takes no direct push. Pushes to feature branches on `origin` are routine. Editing shell profiles inside this repo is routine. `stow` and `lefthook install` need an explicit user request (playbook rules 7, 12, 19)"
-    ],
-    "soft_deny": [
-      "$defaults",
-      "Deleting, truncating or overwriting (rm, git rm, git clean, git checkout --, git restore, mv, `>`) `git/.config/git/credential-1password` or `test/{git_credential_helper,secrets_loader,secrets_scope_menu}_test.rb` requires the user to name the exact file"
     ]
   }
 }

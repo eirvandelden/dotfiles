@@ -1,5 +1,5 @@
-model = "gpt-6.1-sol"
-model_reasoning_effort = "xhigh"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
 approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 sandbox_mode = "workspace-write"
@@ -55,11 +55,12 @@ default-service-tier = "priority"
 git-branch-prefix = "ai/"
 git-pull-request-merge-method = "squash"
 git-show-sidebar-pr-icons = true
-followUpQueueMode = "queue"
 reviewDelivery = "detached"
-selected-avatar-id = "hoots"
+selected-avatar-id = "pet_6afc0e31812481a4be7527a46b9a6ba8"
 dock-icon-preference = "app-default"
 conversationDetailMode = "STEPS_COMMANDS"
+migratedFollowUpQueueToSteer = true
+followUpQueueMode = "queue"
 
 [desktop.appearanceLightChromeTheme]
 accent = "#b58900"
@@ -141,11 +142,6 @@ type = "command"
 command = '"$HOME/.local/bin/herdr-app-agents" record codex || true'
 timeout = 10
 
-[mcp_servers.MobileBuildMCP]
-command = "npx"
-args = ["-y", "mobilebuildmcp@2.7.1", "mcp"]
-tool_timeout_sec = 600
-env = { MOBILEBUILDMCP_SENTRY_DISABLED = "true" }
 [hooks.state]
 
 [hooks.state."/Users/etienne.vandelden/.codex/hooks.json:session_start:0:0"]
@@ -163,6 +159,26 @@ trusted_hash = "sha256:dab55bd1406b3d922cd17f79af490c7713ef338796f618c696fc04f52
 [hooks.state."/Users/etienne.vandelden/.codex/config.toml:pre_tool_use:0:0"]
 trusted_hash = "sha256:ccffa416cf5217bd75528290946b1a27b2ab18bfeb4509efd2a0c94da8e02ba0"
 enabled = true
+
+[hooks.state."/Users/etienne.vandelden/.codex/config.toml:pre_tool_use:0:1"]
+trusted_hash = "sha256:55e5b9ae20ef5cb58900c0fd8c5e9d2e811551db12a2e48da9889ee27b5e8602"
+
+[hooks.state."/Users/etienne.vandelden/.codex/hooks.json:session_start:1:0"]
+trusted_hash = "sha256:3da181f6a6d78fa2e4446bb51881bea0b4d69562eb909961fa616df84970d643"
+
+[hooks.state."/Users/etienne.vandelden/.codex/config.toml:session_start:0:0"]
+trusted_hash = "sha256:9769f46b670cd74e425af384691a41b09d18bcdb9785cbf4990c59a44d40e577"
+
+[hooks.state."/Users/etienne.vandelden/.codex/config.toml:session_start:1:0"]
+trusted_hash = "sha256:611f1cc639f511e8499da9a96e86a86e57e901d4326f94a70fa8bfd72524d6d7"
+
+[mcp_servers.MobileBuildMCP]
+command = "npx"
+args = ["-y", "mobilebuildmcp@2.7.1", "mcp"]
+tool_timeout_sec = 600.0
+
+[mcp_servers.MobileBuildMCP.env]
+MOBILEBUILDMCP_SENTRY_DISABLED = "true"
 
 [mcp_servers.super-mcp]
 url = "https://api.super.work/mcp"
@@ -182,19 +198,19 @@ approval_mode = "approve"
 url = "http://fizzy-mcp.home.arpa/mcp"
 bearer_token_env_var = "FIZZY_PAT"
 
-[mcp_servers.fizzy.tools.fizzy_create_card]
-approval_mode = "approve"
-
-[mcp_servers.fizzy.tools.fizzy_update_card]
-approval_mode = "approve"
-
 [mcp_servers.fizzy.tools.fizzy_close_card]
 approval_mode = "approve"
 
-[mcp_servers.fizzy.tools.fizzy_delete_card]
+[mcp_servers.fizzy.tools.fizzy_create_card]
+approval_mode = "approve"
+
+[mcp_servers.fizzy.tools.fizzy_deactivate_user]
 approval_mode = "approve"
 
 [mcp_servers.fizzy.tools.fizzy_delete_board]
+approval_mode = "approve"
+
+[mcp_servers.fizzy.tools.fizzy_delete_card]
 approval_mode = "approve"
 
 [mcp_servers.fizzy.tools.fizzy_delete_column]
@@ -206,41 +222,29 @@ approval_mode = "approve"
 [mcp_servers.fizzy.tools.fizzy_delete_step]
 approval_mode = "approve"
 
-[mcp_servers.fizzy.tools.fizzy_deactivate_user]
+[mcp_servers.fizzy.tools.fizzy_gild_card]
 approval_mode = "approve"
 
 [mcp_servers.fizzy.tools.fizzy_move_card_to_column]
 approval_mode = "approve"
 
-[mcp_servers.fizzy.tools.fizzy_gild_card]
+[mcp_servers.fizzy.tools.fizzy_update_card]
 approval_mode = "approve"
 
 [mcp_servers.trek]
 url = "https://trips.vandelden.family/mcp"
 default_tools_approval_mode = "approve"
 
-[mcp_servers.trek.tools.delete_trip]
-approval_mode = "prompt"
-
 [mcp_servers.trek.tools.bulk_delete_places]
-approval_mode = "prompt"
-
-[mcp_servers.trek.tools.delete_journey]
 approval_mode = "prompt"
 
 [mcp_servers.trek.tools.delete_collection]
 approval_mode = "prompt"
 
-[mcp_servers.trek.tools.dissolve_vacay_plan]
+[mcp_servers.trek.tools.delete_journey]
 approval_mode = "prompt"
 
-[mcp_servers.trek.tools.remove_trip_member]
-approval_mode = "prompt"
-
-[mcp_servers.trek.tools.remove_collection_member]
-approval_mode = "prompt"
-
-[mcp_servers.trek.tools.remove_journey_contributor]
+[mcp_servers.trek.tools.delete_trip]
 approval_mode = "prompt"
 
 [mcp_servers.trek.tools.delete_trip_invite_link]
@@ -249,21 +253,32 @@ approval_mode = "prompt"
 [mcp_servers.trek.tools.delete_vacay_year]
 approval_mode = "prompt"
 
+[mcp_servers.trek.tools.dissolve_vacay_plan]
+approval_mode = "prompt"
+
+[mcp_servers.trek.tools.remove_collection_member]
+approval_mode = "prompt"
+
+[mcp_servers.trek.tools.remove_journey_contributor]
+approval_mode = "prompt"
+
+[mcp_servers.trek.tools.remove_trip_member]
+approval_mode = "prompt"
+
 [mcp_servers.homeassistant]
 url = "http://ha-mcp.home.arpa/mcp"
 bearer_token_env_var = "HA_MCP_GATE_TOKEN"
-# Ask before every tool ha-mcp does not mark read-only: service calls, automations, scenes, scripts.
 default_tools_approval_mode = "writes"
 
 [mcp_servers.journal]
 url = "http://finances.home.arpa/mcp"
 bearer_token_env_var = "JOURNAL_ASSISTANT_TOKEN"
-# Run every journal tool, writes included, without asking.
 default_tools_approval_mode = "approve"
 
 [mcp_servers.node_repl]
 args = []
 command = "/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl"
+env_vars = ["BROWSER_USE_ACCESS_EXECUTOR_ID", "BROWSER_USE_ACCESS_PIPE_PATH", "BROWSER_USE_ACCESS_VERIFYING_IDENTITY", "CODEX_APP_RUNTIME_CLI_PATH"]
 startup_timeout_sec = 120
 
 [mcp_servers.node_repl.env]
@@ -277,8 +292,8 @@ BROWSER_USE_TINYSKY_ENABLED = "1"
 NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = ""
 NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = ""
 BROWSER_USE_CODEX_APP_BUILD_FLAVOR = "prod"
-BROWSER_USE_CODEX_APP_VERSION = "26.1002.52244"
-NODE_REPL_TRUSTED_SERVICES = '{"browser":"/Users/etienne.vandelden/.codex/plugins/cache/openai-bundled/browser/26.1002.52244/scripts/browser-service.mjs"}'
+BROWSER_USE_CODEX_APP_VERSION = "26.1201.41126"
+NODE_REPL_TRUSTED_SERVICES = '{"browser":"/Users/etienne.vandelden/.codex/plugins/cache/openai-bundled/browser/26.1201.41126/scripts/browser-service.mjs"}'
 CODEX_CLI_PATH = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
 
 [memories]
@@ -351,6 +366,14 @@ last_revision = "99fac3d8bee27bab20b23d4bef6fa634738a59e8"
 source_type = "git"
 source = "https://github.com/lucianghinda/superpowers-ruby.git"
 
+[marketplaces.openai-bundled]
+source_type = "local"
+source = "/Users/etienne.vandelden/.codex/.tmp/bundled-marketplaces/openai-bundled"
+
+[marketplaces.openai-primary-runtime]
+source_type = "local"
+source = "/Users/etienne.vandelden/.cache/codex-runtimes/codex-primary-runtime/plugins/openai-primary-runtime"
+
 [shell_environment_policy.set]
 NODE_REPL_TRUSTED_BROWSER_CLIENT_SHA256S = "9230e2bd8b24b7ac7a0ba6774c64bf0d78ecdabbdd91d0ed627b02a587bae2df"
 
@@ -365,14 +388,8 @@ gpt-6-astra = 4
 [plugins."code-review@openai-bundled"]
 enabled = true
 
-
-[marketplaces.openai-bundled]
-source_type = "local"
-source = "/Users/etienne.vandelden/.codex/.tmp/bundled-marketplaces/openai-bundled"
-
-[marketplaces.openai-primary-runtime]
-source_type = "local"
-source = "/Users/etienne.vandelden/.cache/codex-runtimes/codex-primary-runtime/plugins/openai-primary-runtime"
+[plugins."plan@openai-bundled"]
+enabled = true
 
 [projects."/Users/etienne.vandelden/Developer/appkit"]
 trust_level = "trusted"
