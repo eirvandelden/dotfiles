@@ -9,8 +9,10 @@ require_relative "lefthook_binary"
 class SkillParityHookTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
   NATIVE_LEFTHOOK = LefthookBinary.locate
-  # Lefthook prints this summary line only for a job that ran, never for a skipped or missing one.
-  JOB_RAN = /skill-parity \(\d+(\.\d+)? seconds\)/
+  # Lefthook prints one of these only for a job that ran, never for a skipped or missing one:
+  # 2.2 summary "skill-parity (0.05 seconds)"; 2.3 job row "✓ skill-parity · 204ms", "✗ skill-parity · 1.20s"
+  # or a bare "✓ skill-parity".
+  JOB_RAN = /skill-parity \(\d+(\.\d+)? seconds\)|[✓✗] +skill-parity(?= |$)/
 
   def setup
     skip(LefthookBinary::MISSING_MESSAGE) unless NATIVE_LEFTHOOK
@@ -37,5 +39,33 @@ class SkillParityHookTest < Minitest::Test
       chdir: REPO_ROOT
     )
     stdout + stderr
+  end
+end
+
+# Fixture lines copied from lefthook output, so the matcher is proven on every machine,
+# whichever lefthook version is installed.
+class SkillParityJobRanTest < Minitest::Test
+  def test_a_lefthook_2_3_passed_row_counts_as_a_run
+    assert_match(SkillParityHookTest::JOB_RAN, "✓ skill-parity         · 204ms        ")
+  end
+
+  def test_a_lefthook_2_3_passed_row_without_a_duration_counts_as_a_run
+    assert_match(SkillParityHookTest::JOB_RAN, "✓ skill-parity")
+  end
+
+  def test_a_lefthook_2_3_failed_row_counts_as_a_run
+    assert_match(SkillParityHookTest::JOB_RAN, "✗ skill-parity · 1.20s · parity broke")
+  end
+
+  def test_a_lefthook_2_2_summary_line_counts_as_a_run
+    assert_match(SkillParityHookTest::JOB_RAN, "✔️ skill-parity (4.51 seconds)")
+  end
+
+  def test_a_lefthook_2_3_skipped_row_does_not_count
+    refute_match(SkillParityHookTest::JOB_RAN, "○ skill-parity · no files for inspection")
+  end
+
+  def test_a_lefthook_2_2_skip_line_does_not_count
+    refute_match(SkillParityHookTest::JOB_RAN, "│  skill-parity (skip) no files for inspection")
   end
 end
