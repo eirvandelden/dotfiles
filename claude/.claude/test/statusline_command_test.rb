@@ -187,8 +187,49 @@ module Claude
       assert_equal "🕵️ sleuthing", render_in_tmpdir
     end
 
-    def test_shows_shipped_when_there_is_no_change_folder_but_a_pr_url
-      assert_equal "🎉 shipped | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL })
+    def test_shows_pending_review_when_there_is_no_change_folder_but_a_pr_url
+      assert_equal "👀 pending review | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL })
+    end
+
+    def test_shows_drafted_for_a_draft_pull_request
+      assert_equal "📝 drafted | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL, review_state: "draft" })
+    end
+
+    def test_shows_pending_review_for_a_pending_pull_request
+      assert_equal "👀 pending review | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL, review_state: "pending" })
+    end
+
+    def test_shows_approved_for_an_approved_pull_request
+      assert_equal "✅ approved | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL, review_state: "approved" })
+    end
+
+    def test_shows_changes_requested_when_a_reviewer_asked_for_changes
+      input = { url: PR_URL, review_state: "changes_requested" }
+
+      assert_equal "🔁 changes requested | #{PR_URL}", render_in_tmpdir(pr: input)
+    end
+
+    def test_shows_pending_review_for_an_unknown_review_state
+      assert_equal "👀 pending review | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL, review_state: "mystery" })
+    end
+
+    def test_shows_the_stage_label_over_the_review_state
+      change_folder(plan: accepted_plan)
+
+      assert_equal "🛠️ hammering | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL, review_state: "approved" })
+    end
+
+    def test_review_label_maps_each_review_state
+      expected = {
+        "draft" => "📝 drafted", "pending" => "👀 pending review",
+        "approved" => "✅ approved", "changes_requested" => "🔁 changes requested"
+      }
+
+      expected.each { |state, label| assert_equal label, StatuslineCommand.review_label(state) }
+    end
+
+    def test_review_label_falls_back_to_pending_review
+      assert_equal "👀 pending review", StatuslineCommand.review_label(nil)
     end
 
     def test_shows_no_label_when_there_is_no_change_folder_and_no_pr_url
@@ -222,7 +263,7 @@ module Claude
       folder = change_folder
       FileUtils.mkdir_p(File.join(folder, "plan.md"))
 
-      assert_equal PR_URL, render_in_tmpdir(pr: { url: PR_URL })
+      assert_equal PR_URL, render_in_tmpdir(pr: { url: PR_URL, review_state: "approved" })
     end
 
     def test_shows_no_label_when_the_review_is_unreadable
@@ -258,11 +299,11 @@ module Claude
       assert_equal "🧠 scheming", render_in_tmpdir
     end
 
-    def test_shows_shipped_when_docs_changes_holds_only_plain_files
+    def test_shows_pending_review_when_docs_changes_holds_only_plain_files
       FileUtils.mkdir_p(File.join(@tmpdir, "docs", "changes"))
       File.write(File.join(@tmpdir, "docs", "changes", "README.md"), "Notes\n")
 
-      assert_equal "🎉 shipped | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL })
+      assert_equal "👀 pending review | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL })
     end
 
     def test_is_blank_instead_of_raising_when_pr_or_workspace_is_not_an_object
@@ -326,10 +367,10 @@ module Claude
       File.chmod(0o755, @tmpdir)
     end
 
-    def test_shows_shipped_when_docs_changes_holds_only_a_hidden_directory
+    def test_shows_pending_review_when_docs_changes_holds_only_a_hidden_directory
       FileUtils.mkdir_p(File.join(@tmpdir, "docs", "changes", ".hidden"))
 
-      assert_equal "🎉 shipped | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL })
+      assert_equal "👀 pending review | #{PR_URL}", render_in_tmpdir(pr: { url: PR_URL })
     end
   end
 end
