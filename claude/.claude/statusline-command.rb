@@ -83,7 +83,7 @@ module StatuslineCommand
 
   #: (String? review_state) -> String
   def review_label(review_state)
-    REVIEW_LABELS.fetch(review_state, "👀 pending review")
+    REVIEW_LABELS.fetch(review_state, REVIEW_LABELS["pending"])
   end
 
   #: (String? current_dir, String? pr_url, String? review_state) -> String?
