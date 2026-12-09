@@ -2,6 +2,8 @@
 
 Author: Etienne van Delden de la Haije. Status: accepted (2026-12-08). Type: bugfix. Delivery: autonomous. Codex: no.
 
+Reproduction: committed
+
 ## Problem
 
 After `deliver` opens the pull request and removes the change folder, the Claude Code status line shows `🎉 shipped`. The label and the confetti emoji say the change is merged. It is not: the pull request is open and waits on review. The status line cannot tell a draft, a pull request that waits on review, an approved one and one with requested changes apart.
