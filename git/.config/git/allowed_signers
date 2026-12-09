@@ -4,3 +4,4 @@
 # good signature from an unknown key. namespaces="git" keeps each key trusted
 # for git signatures alone, not for signing files.
 etienne@vandelden.family namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBH+VU1lBs/Q9q+irnjGr2fXWs5J3FQc6ajw1MLUnEde
+etienne@vandelden.family namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPFPYRF6utYbK8yj5OH4PTt3GLrsk7E5GuprQiedjJ5t

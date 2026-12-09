@@ -6,9 +6,24 @@
     "blocked": "../../Documents/Tones/herdr/dah_boo.m4r"
   },
   "font": "MonoLisa",
+  "font_size": 15,
+  "font_weight": 400,
   "font_ligatures": true,
+  "terminal_line_height": 1,
+  "terminal_cell_width": 1,
+  "terminal_scroll_speed": 1,
   "telemetry": false,
   "minimum_contrast": 1,
-  "font_size": 15,
-  "font_weight": 400
+  "layouts": {
+    "main": {
+      "pane_gaps": "4",
+      "sidebar_button": "rail",
+      "space_marks": "color",
+      "helpers": "show"
+    },
+    "right": {
+      "pane_gaps": "4",
+      "sheet_margin": "0"
+    }
+  }
 }
