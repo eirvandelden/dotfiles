@@ -1,7 +1,9 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
 require "json"
+require "fileutils"
 require "open3"
+require "tmpdir"
 require_relative "isolated_git"
 
 # keys.json gives herdr-app a `;` leader: `; t` and its siblings, written once in the `global` section,
@@ -22,14 +24,15 @@ class HerdrAppKeysTest < Minitest::Test
     "; p" => "tab.prev",
     "; ]" => "space.next",
     "; [" => "space.prev",
-    "; a" => "agent.next",
-    "; shift-a" => "agent.prev",
+    "; a c" => { "command" => "tab.new", "args" => { "argv" => [ "claude" ] } },
+    "; a o" => { "command" => "tab.new", "args" => { "argv" => [ "codex" ] } },
+    "; a n" => "agent.next",
+    "; a p" => "agent.prev",
     "; d" => "mod.open:agents-done",
     "; b" => "mod.open:agents-blocked",
     "; v" => "pane.split:right",
     "; -" => "pane.split:down",
     "; x" => "pane.close",
-    "; w" => "pane.close",
     "; shift-x" => "tab.close",
     "; z" => "pane.zoom",
     "; shift-b" => "layout.toggle:sidebar",
@@ -61,8 +64,8 @@ class HerdrAppKeysTest < Minitest::Test
     "ctrl-alt-cmd-p" => "; p",
     "ctrl-alt-cmd-]" => "; ]",
     "ctrl-alt-cmd-[" => "; [",
-    "ctrl-alt-cmd-a" => "; a",
-    "ctrl-alt-cmd-shift-a" => "; shift-a"
+    "ctrl-alt-cmd-a" => "; a n",
+    "ctrl-alt-cmd-shift-a" => "; a p"
   }.merge(
     ARROWS.to_h { |direction| [ "ctrl-alt-cmd-#{direction}", "; #{direction}" ] },
     ARROWS.to_h { |direction| [ "ctrl-alt-cmd-shift-#{direction}", "; shift-#{direction}" ] }
@@ -241,6 +244,31 @@ class HerdrAppKeysTest < Minitest::Test
     assert_equal(LEADER_MAP, section("global").slice(*LEADER_MAP.keys))
   end
 
+  def test_the_worktree_key_splits_a_prompt_below_the_focused_pane
+    binding = section("global")["; w n"]
+
+    refute_nil(binding, "`; w n` is unbound")
+    assert_equal("pane.split", binding["command"])
+    assert_equal("down", binding.dig("args", "direction"))
+    assert_equal(%w[sh -c], binding.dig("args", "argv")&.first(2))
+  end
+
+  def test_the_retired_leader_keys_stay_unbound
+    retired = [ "; a", "; shift-a", "; w" ]
+
+    assert_empty(terminal_bindings.keys & retired, "a leader category binds nothing itself")
+    assert_equal("pane.close", terminal_bindings["; x"])
+  end
+
+  def test_no_key_is_both_a_binding_and_a_prefix
+    [ terminal_bindings, section("global").merge(section("layout:right")) ].each do |effective|
+      strokes = effective.keys.map { |key| key.split(" ") }
+      prefixes = strokes.select { |stroke| strokes.any? { |other| other.size > stroke.size && other.first(stroke.size) == stroke } }
+
+      assert_empty(prefixes.map { |stroke| stroke.join(" ") }, "bound and also the start of a longer sequence")
+    end
+  end
+
   def test_layout_right_binds_the_space_keys_to_space_folders
     assert_equal(
       { "cmd-alt-]" => "space-folders.next", "cmd-alt-[" => "space-folders.prev",
@@ -394,5 +422,100 @@ class HerdrAppKeysTest < Minitest::Test
     stdout, status = Open3.capture2("bash", "-c", %(source "$0"; printf "%s\\n" "${HERDR_APP_MODS[@]}"), PACKAGES)
     assert_predicate(status, :success?, "packages.conf does not source")
     stdout.lines(chomp: true).map { |entry| entry.split("=", 2).first }
+  end
+end
+
+# The `; w n` prompt: the exact argv from keys.json, run with a stub worktree-create under a temporary HOME
+# and a logging stub herdr-app-pane on PATH, with the keys on stdin.
+class HerdrAppWorktreePromptTest < Minitest::Test
+  def setup
+    @home = Dir.mktmpdir("prompt-home")
+    @bin = File.join(@home, "bin")
+    @create_log = File.join(@home, "create.log")
+    @pane_log = File.join(@home, "pane.log")
+    write_stub(File.join(@home, ".config/git/worktree-tools/worktree-create"), create_stub)
+    write_stub(File.join(@bin, "herdr-app-pane"), %(#!/bin/sh\necho "$@" >> "#{@pane_log}"\n))
+  end
+
+  def teardown
+    FileUtils.rm_rf(@home)
+  end
+
+  def test_worktree_prompt_exits_on_an_empty_name
+    _, status = run_prompt("\n")
+
+    assert_predicate(status, :success?)
+    refute_path_exists(@create_log, "worktree-create ran for an empty name")
+    assert_equal([ "close" ], logged(@pane_log))
+  end
+
+  def test_worktree_prompt_opens_the_change_space_with_focus
+    output, status = run_prompt("12-agent-keys\n")
+
+    assert_predicate(status, :success?, output)
+    assert_equal([ "--no-space 12-agent-keys" ], logged(@create_log))
+    assert_equal([ "open #{@home}/.worktrees/12-agent-keys --worktree --focus", "close" ], logged(@pane_log))
+  end
+
+  def test_worktree_prompt_waits_for_a_key_after_an_error
+    Open3.popen2e(prompt_environment, *prompt_argv) do |stdin, output, waiter|
+      stdin.write("broken\n")
+      seen = read_until(output, "Press a key to close.")
+
+      assert_match(/not a git repository/, seen)
+      assert_nil(waiter.join(0.3), "the prompt closed without a key press")
+      refute_path_exists(@pane_log, "the prompt closed before a key press")
+
+      stdin.write("k")
+      stdin.close
+      assert_predicate(waiter.value, :success?)
+    end
+    assert_equal([ "close" ], logged(@pane_log))
+  end
+
+  private
+
+  def prompt_argv
+    binding = JSON.parse(File.read(HerdrAppKeysTest::KEYS)).dig("global", "; w n")
+    refute_nil(binding, "`; w n` is unbound")
+    binding.dig("args", "argv")
+  end
+
+  def prompt_environment
+    { "HOME" => @home, "PATH" => "#{@bin}:#{ENV.fetch('PATH')}" }
+  end
+
+  def run_prompt(input)
+    output, status = Open3.capture2e(prompt_environment, *prompt_argv, stdin_data: input)
+    [ output, status ]
+  end
+
+  def logged(path)
+    File.exist?(path) ? File.readlines(path, chomp: true) : []
+  end
+
+  def read_until(io, text)
+    seen = +""
+    until seen.include?(text)
+      raise "no #{text.inspect} within 5 s, saw #{seen.inspect}" unless io.wait_readable(5)
+
+      seen << io.readpartial(1024)
+    end
+    seen
+  end
+
+  def write_stub(path, body)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, body)
+    File.chmod(0o755, path)
+  end
+
+  def create_stub
+    <<~SH
+      #!/bin/sh
+      echo "$@" >> "#{@create_log}"
+      if [ "$2" = broken ]; then echo "fatal: not a git repository" >&2; exit 1; fi
+      echo "#{@home}/.worktrees/$2"
+    SH
   end
 end

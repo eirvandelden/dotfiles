@@ -30,6 +30,7 @@ def open_arguments(arguments)
   [ cwd, open_options(options).merge(command: arguments.drop(separator + 1)) ]
 end
 
+# Refuses --focus unless the placement is in HerdrAppPane::Panes::FOCUSABLE.
 #: (Array[String] options) -> Hash[Symbol, untyped]
 def open_options(options)
   row = nil
@@ -45,7 +46,7 @@ def open_options(options)
   end
   usage! if placements.size > 1
   placement = placements.first || :column
-  usage! if focus && !%i[column new_row].include?(placement)
+  usage! if focus && !HerdrAppPane::Panes::FOCUSABLE.include?(placement)
   { row: row, placement: placement, focus: focus }
 end
 

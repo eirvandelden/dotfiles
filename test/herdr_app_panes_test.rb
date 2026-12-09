@@ -317,6 +317,66 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_empty(actions("space.new"))
   end
 
+  def test_shell_space_open_with_focus_shows_and_focuses_the_new_change_space
+    @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
+
+    assert_equal("t61", panes.open(@cwd, placement: :worktree, focus: true))
+    assert_equal([ { "id" => "sp61" } ], actions("space.select"))
+    assert_equal([ { "pane" => "p61" } ], actions("pane.focus"))
+    assert_equal("sp61", selected_space)
+    assert_equal("p61", @world[HerdrAppHarness::FOCUS_KEY])
+  end
+
+  def test_change_space_open_with_focus_shows_and_focuses_the_new_change_space
+    @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
+
+    assert_equal("t61", panes.open(@cwd, placement: :change_space, focus: true))
+    assert_equal([ { "id" => "sp61" } ], actions("space.select"))
+    assert_equal("p61", @world[HerdrAppHarness::FOCUS_KEY])
+  end
+
+  def test_shell_space_open_with_focus_shows_the_existing_change_space
+    add_change_space(%w[t30 p30])
+
+    %i[worktree change_space].each do |placement|
+      assert_nil(panes.open(@cwd, placement: placement, focus: true), placement.to_s)
+    end
+    assert_equal([ { "id" => "sp7" }, { "id" => "sp7" } ], actions("space.select"))
+    assert_equal("sp7", selected_space)
+    assert_empty(actions("space.new"))
+    assert_empty(splits)
+  end
+
+  def test_worktree_open_with_focus_focuses_the_shell_beside_the_coordinator_when_no_space_can_be_made
+    @world["refuse_space_new"] = "space.new is not available"
+    add_shell("t40", "p40", cwd: @cwd)
+
+    capture_io { assert_nil(panes.open(@cwd, placement: :worktree, focus: true)) }
+
+    assert_empty(splits)
+    assert_equal([ { "pane" => "p40" } ], actions("pane.focus"))
+    assert_equal("p40", @world[HerdrAppHarness::FOCUS_KEY])
+  end
+
+  def test_worktree_open_without_focus_keeps_focus_on_a_new_change_space
+    @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
+
+    panes.open(@cwd, placement: :worktree)
+
+    assert_empty(actions("space.select"))
+    assert_empty(actions("pane.focus"))
+    assert_equal("sp1", selected_space)
+    assert_equal("p11", @world[HerdrAppHarness::FOCUS_KEY])
+  end
+
+  def test_worktree_open_without_focus_sends_no_select_for_an_existing_change_space
+    add_change_space(%w[t30 p30])
+
+    assert_nil(panes.open(@cwd, placement: :worktree))
+    assert_empty(actions("space.select"))
+    assert_equal("sp1", selected_space)
+  end
+
   def test_change_space_open_makes_a_change_space_with_a_login_shell
     shell_log = File.join(@main, "shell.log")
     ENV["SHELL"] = shell_stub(shell_log)
@@ -445,10 +505,8 @@ class HerdrAppPanesOpenTest < Minitest::Test
                    "herdr-app do terminal.open", "herdr-app status", "herdr-app do pane.focus", "hc get t61" ], calls.map { |call| call.first(3).join(" ") })
   end
 
-  def test_open_with_focus_refuses_a_non_stage_placement
-    %i[unlisted worktree].each do |placement|
-      assert_raises(ArgumentError) { panes.open(@cwd, placement: placement, focus: true) }
-    end
+  def test_open_with_focus_refuses_an_unlisted_placement
+    assert_raises(ArgumentError) { panes.open(@cwd, placement: :unlisted, focus: true) }
 
     assert_empty(calls)
   end

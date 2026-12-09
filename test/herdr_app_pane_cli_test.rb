@@ -57,14 +57,25 @@ class HerdrAppPaneCliTest < Minitest::Test
     assert_equal([ %w[p10 right] ], herdr_app_splits.map { |request| request.values_at("pane", "direction") })
   end
 
-  def test_focus_with_worktree_is_a_usage_error
-    [ %w[--worktree --focus], %w[--focus --unlisted] ].each do |options|
-      _, stderr, status = pane_cli("open", @repo, *options)
+  def test_focus_with_unlisted_is_a_usage_error
+    _, stderr, status = pane_cli("open", @repo, "--focus", "--unlisted")
 
-      assert_equal(1, status.exitstatus, options.inspect)
-      assert_match(/usage/i, stderr, options.inspect)
-    end
+    assert_equal(1, status.exitstatus)
+    assert_match(/usage/i, stderr)
     assert_empty(herdr_app_calls)
+  end
+
+  def test_worktree_focus_reaches_open_and_the_change_space_holds_focus
+    folder = File.join(@repo, "fresh")
+    FileUtils.mkdir_p(folder)
+    herdr_app_world_change { |world| world["new_terminal"] = [ terminal("new", cwd: folder) ] }
+
+    stdout, stderr, status = pane_cli("open", folder, "--worktree", "--focus")
+
+    assert(status.success?, stderr)
+    assert_equal("t61\n", stdout)
+    assert_equal([ { "id" => "sp61" } ], herdr_app_actions("space.select"))
+    assert_equal("p61", herdr_app_world[FOCUS_KEY])
   end
 
   def test_open_accepts_change_space
@@ -78,12 +89,17 @@ class HerdrAppPaneCliTest < Minitest::Test
     assert_equal("new space", herdr_app_only_opening["direction"])
   end
 
-  def test_change_space_refuses_focus
-    _, stderr, status = pane_cli("open", @repo, "--change-space", "--focus")
+  def test_change_space_open_with_focus_shows_the_change_space
+    folder = File.join(@repo, "fresh")
+    FileUtils.mkdir_p(folder)
+    herdr_app_world_change { |world| world["new_terminal"] = [ terminal("new", cwd: folder) ] }
 
-    assert_equal(1, status.exitstatus)
-    assert_match(/usage/i, stderr)
-    assert_empty(herdr_app_calls)
+    stdout, stderr, status = pane_cli("open", folder, "--change-space", "--focus")
+
+    assert(status.success?, stderr)
+    assert_equal("t61\n", stdout)
+    assert_equal([ { "id" => "sp61" } ], herdr_app_actions("space.select"))
+    assert_equal("p61", herdr_app_world[FOCUS_KEY])
   end
 
   def test_focus_reaches_open_and_the_new_pane_holds_focus
