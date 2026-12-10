@@ -46,10 +46,20 @@ class LefthookRubocopRunnerTest < Minitest::Test
     assert_equal "rubocop --force-exclusion a.rb", run_job("pre-push")
   end
 
-  def test_uses_plain_rubocop_when_the_lock_omits_it
+  def test_pre_commit_uses_plain_rubocop_when_the_lock_omits_it
+    write_lock(LOCK_WITHOUT_RUBOCOP)
+
+    assert_equal "rubocop -a --force-exclusion a.rb --parallel", run_job("pre-commit")
+  end
+
+  def test_pre_push_uses_plain_rubocop_when_the_lock_omits_it
     write_lock(LOCK_WITHOUT_RUBOCOP)
 
     assert_equal "rubocop --force-exclusion a.rb", run_job("pre-push")
+  end
+
+  def test_both_jobs_choose_the_runner_with_the_same_line
+    assert_equal runner_line("pre-commit"), runner_line("pre-push")
   end
 
   private
@@ -72,6 +82,10 @@ class LefthookRubocopRunnerTest < Minitest::Test
     assert status.success?, err
 
     File.read(@log).lines.map(&:strip).first
+  end
+
+  def runner_line(hook)
+    job_script(hook).lines.grep(/runner=/).first
   end
 
   def job_script(hook)
