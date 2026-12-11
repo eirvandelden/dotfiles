@@ -240,7 +240,7 @@ brew_tap_one() {
   # Taps a Homebrew tap if not already tapped.
   local tap="$1"
 
-  if brew tap | grep -qx "$tap"; then
+  if brew tap | grep -x "$tap" >/dev/null; then
     return 0
   fi
 
@@ -414,7 +414,7 @@ ensure_flathub_remote() {
   # Add flathub remote for the current user if missing.
   # This is safe/idempotent.
   require_cmd flatpak
-  if flatpak remotes --user 2>/dev/null | grep -qx "flathub"; then
+  if flatpak remotes --user 2>/dev/null | grep -x "flathub" >/dev/null; then
     return 0
   fi
   log "flatpak: adding flathub remote (user)…"
@@ -482,7 +482,7 @@ rv_is_ruby_installed() {
   local v_escaped
   v_escaped="$(printf '%s' "$version" | sed 's/[.[\*^$()+?{|\\]/\\&/g')"
 
-  rv ruby list 2>/dev/null | tr -d '\r' | grep -Eq "^[[:space:]]*\*?[[:space:]]*(ruby-)?${v_escaped}[[:space:]]+\\[installed\\]([[:space:]]|$)"
+  rv ruby list 2>/dev/null | tr -d '\r' | grep -E "^[[:space:]]*\*?[[:space:]]*(ruby-)?${v_escaped}[[:space:]]+\\[installed\\]([[:space:]]|$)" >/dev/null
 }
 
 install_ruby_runtime() {
@@ -612,7 +612,7 @@ install_npm_packages() {
 
 gh_extension_is_installed() {
   # Usage: gh_extension_is_installed <owner/repo>
-  gh extension list 2>/dev/null | awk -F'\t' '{print $2}' | grep -qx "$1"
+  gh extension list 2>/dev/null | awk -F'\t' '{print $2}' | grep -x "$1" >/dev/null
 }
 
 install_gh_extensions() {
@@ -636,57 +636,6 @@ install_gh_extensions() {
     log "gh extension: ensuring installed: $ext"
     gh extension install "$ext"
   done
-}
-
-###############################################################################
-# herdr plugins
-###############################################################################
-
-herdr_plugin_state() {
-  # Usage: herdr_plugin_state <plugin id>
-  # Prints enabled, disabled or missing. `herdr plugin list` reads from disk, so
-  # it works while no herdr server runs.
-  local enabled
-  enabled="$(herdr plugin list --plugin "$1" --json | jq -r '.result.plugins[0] | if . == null then "missing" else .enabled end')"
-  case "$enabled" in
-    true) echo enabled ;;
-    false) echo disabled ;;
-    *) echo missing ;;
-  esac
-}
-
-install_herdr_plugins() {
-  # Usage: install_herdr_plugins "${HERDR_PLUGINS[@]}"   (items are <id>=<owner/repo>)
-  require_cmd herdr go jq
-
-  local entries=("$@")
-  local entry id repo changed=0
-  for entry in "${entries[@]}"; do
-    [[ -z "$entry" ]] && continue
-    [[ "$entry" == *=* ]] || die "herdr plugin: expected <id>=<owner/repo>, got: $entry"
-    id="${entry%%=*}"
-    repo="${entry#*=}"
-
-    case "$(herdr_plugin_state "$id")" in
-      missing)
-        log "herdr plugin: installing $id from $repo"
-        herdr plugin install -y "$repo"
-        changed=1
-        ;;
-      disabled)
-        log "herdr plugin: enabling $id"
-        herdr plugin enable "$id"
-        changed=1
-        ;;
-      enabled)
-        log "herdr plugin: already enabled: $id"
-        ;;
-    esac
-  done
-
-  if (( changed )) && ! herdr server reload-config >/dev/null 2>&1; then
-    warn "herdr: reload-config failed; the plugins load at the next server start."
-  fi
 }
 
 ###############################################################################

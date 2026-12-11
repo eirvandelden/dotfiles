@@ -5,18 +5,19 @@ require_relative "herdr_app_harness"
 require_relative "isolated_git"
 
 # `deliver` ends a change: once a review round leaves no open finding it removes the change folder
-# in a commit of its own, pushes the branch and opens (or updates) a draft PR, then asks the herdr
-# script for a gh-dash pane. `deliver --check` runs only the preconditions. gh, herdr and the pane
+# in a commit of its own, pushes the branch and opens (or updates) a draft PR, then asks the herdr-app
+# script for a gh-dash pane. `deliver --check` runs only the preconditions. gh, herdr-app-pane and the pane
 # script are stubs; see delivery_harness.rb for their formats.
 #
 # Interface these tests pin, beyond the plan: review-report-fresh is found through
-# $WORKTREE_TOOLS_DIR; the pane script is $HERDR_SCRIPTS_DIR/open-pr-dash.sh, called as
+# $WORKTREE_TOOLS_DIR; the pane script is $HERDR_APP_SCRIPTS_DIR/open-pr-dash.sh, called as
 # `open-pr-dash.sh <slug> <pr-url>`; refusals go to stderr with exit 1; the PR URL goes to stdout.
 class DeliverTest < Minitest::Test
   include DeliveryHarness
   include HerdrAppHarness
 
   SLUG = "my-change".freeze
+  HC_ENV = { "HC_TERMINAL_ID" => "t10", "HERDR_APP_COORDINATOR" => nil }.freeze
   OPEN_FINDING = "- [ ] Important: Widget leaks memory — `lib/widget.rb:1` →".freeze
   REMOVAL_SUBJECT = "Remove change artifacts for #{SLUG}".freeze
 
@@ -37,7 +38,7 @@ class DeliverTest < Minitest::Test
   def test_a_closed_review_ends_in_a_draft_pr_without_the_change_folder
     commit_change_work(template: "## Summary\n\nPlaceholder\n")
 
-    stdout, stderr, status = deliver(herdr: true)
+    stdout, stderr, status = deliver(env: HC_ENV)
 
     assert(status.success?, stderr)
     refute(File.exist?(File.join(@repo, "docs/changes", SLUG)))
@@ -168,14 +169,13 @@ class DeliverTest < Minitest::Test
     commit_change_work
     head = git("rev-parse", "HEAD")
 
-    _, stderr, status = deliver("--check", herdr: true)
+    _, stderr, status = deliver("--check")
 
     assert(status.success?, stderr)
     assert_equal(head, git("rev-parse", "HEAD"))
     assert(File.exist?(File.join(@repo, "docs/changes", SLUG, "plan.md")))
     assert_empty(origin_branches - [ "main" ])
     assert_empty(gh_calls.grep(/\Apr (create|edit)/))
-    assert_empty(herdr_calls)
     assert_empty(dash_calls)
   end
 
@@ -289,85 +289,25 @@ class DeliverTest < Minitest::Test
     assert_includes(stdout, PR_URL)
   end
 
-  def test_closes_the_idle_and_done_stage_panes_this_change_opened
+  def test_deliver_closes_idle_stage_terminals_and_keeps_the_intent_terminal
     commit_change_work
-    record_stage_panes(panes_in_play)
-    stub_response("herdr pane list", { "stdout" => JSON.generate(result: { panes: panes_in_play }) })
+    world = HerdrAppHarness::Fixtures.default_world(cwd: toplevel)
+    herdr_app_setup(world)
+    herdr_app_world_change do |changed|
+      [ %w[t20 p20], %w[t21 p21] ].each do |address, pane|
+        HerdrAppHarness::Fixtures.add_terminal(changed, HerdrAppHarness::Fixtures.agent_row(address, pane, "idle"),
+                                               HerdrAppHarness::Fixtures.terminal(address, cwd: toplevel, status: HerdrAppHarness::Fixtures.agent("idle")))
+      end
+    end
+    record_row_and_intent_terminals
+    env = herdr_app_env(pane_cli: HerdrAppHarness::PANE_CLI).merge("HERDR_APP_SCRIPTS_DIR" => @dash_scripts,
+                                                                      "PATH" => "#{@herdr_app_bin}:#{@stub_bin}:#{ENV.fetch('PATH')}")
 
-    deliver(herdr: true)
-
-    assert_includes(herdr_calls, "pane list --workspace w1")
-    assert_equal(%w[w1:pIdle w1:pDone], closed_panes)
-    refute(File.exist?(stage_panes_file))
-  end
-
-  def test_never_closes_its_own_pane_or_a_working_or_agentless_pane
-    commit_change_work
-    record_stage_panes(panes_in_play)
-    stub_response("herdr pane list", { "stdout" => JSON.generate(result: { panes: panes_in_play }) })
-
-    deliver(herdr: true)
-
-    %W[#{OWN_PANE} w1:pWorking w1:pShell].each { |pane| refute_includes(closed_panes, pane) }
-  end
-
-  def test_leaves_an_unrelated_idle_agent_in_the_worktree_open
-    commit_change_work
-    record_stage_panes([ pane("w1:pIdle", "claude", "idle") ])
-    unrelated = pane("w1:pOther", "codex", "idle")
-    stub_response("herdr pane list", { "stdout" => JSON.generate(result: { panes: [ pane("w1:pIdle", "claude", "idle"), unrelated ] }) })
-
-    deliver(herdr: true)
-
-    assert_equal(%w[w1:pIdle], closed_panes)
-  end
-
-  def test_never_closes_the_plan_pane
-    commit_change_work
-    plan_pane = pane("w1:pPlan", "claude", "idle")
-    record_stage_panes([ plan_pane, pane("w1:pIdle", "claude", "idle") ])
-    record_plan_pane(plan_pane)
-    stub_response("herdr pane list", { "stdout" => JSON.generate(result: { panes: [ plan_pane, pane("w1:pIdle", "claude", "idle") ] }) })
-
-    deliver(herdr: true)
-
-    assert_equal(%w[w1:pIdle], closed_panes)
-  end
-
-  def test_leaves_a_recorded_pane_id_that_another_terminal_reuses
-    commit_change_work
-    record_stage_panes([ pane("w1:pIdle", "claude", "idle") ])
-    reused = pane("w1:pIdle", "claude", "idle").merge(terminal_id: "term_later")
-    stub_response("herdr pane list", { "stdout" => JSON.generate(result: { panes: [ reused ] }) })
-
-    deliver(herdr: true)
-
-    assert_empty(closed_panes)
-  end
-
-  def test_a_failed_pane_list_after_the_pr_exists_only_warns
-    commit_change_work
-    record_stage_panes([ pane("w1:pIdle", "claude", "idle") ])
-    stub_response("herdr pane list", { "exit" => 1, "stderr" => "herdr: server not responding\n" })
-
-    stdout, stderr, status = deliver(herdr: true)
+    _, stderr, status = deliver(env: env)
 
     assert(status.success?, stderr)
-    assert_includes(stdout, PR_URL)
-    assert_match(/server not responding/, stderr)
-    assert_empty(closed_panes)
-  end
-
-  def test_lists_panes_without_a_workspace_when_herdr_names_none
-    commit_change_work
-    record_stage_panes([ pane("w1:pIdle", "claude", "idle") ])
-    stub_response("herdr pane list", { "stdout" => JSON.generate(result: { panes: [ pane("w1:pIdle", "claude", "idle") ] }) })
-
-    _, stderr, status = deliver(herdr: true, env: { "HERDR_WORKSPACE_ID" => nil })
-
-    assert(status.success?, stderr)
-    assert_includes(herdr_calls, "pane list")
-    assert_equal(%w[w1:pIdle], closed_panes)
+    assert_equal(%w[p20], herdr_app_actions("pane.close").map { |request| request["pane"] })
+    assert_includes(herdr_app_listed_panes, "p21")
   end
 
   def test_deliver_runs_close_idle_in_herdr_app
@@ -381,7 +321,20 @@ class DeliverTest < Minitest::Test
     assert(status.success?, stderr)
     assert_includes(stdout, PR_URL)
     assert_equal([ [ "close-idle", SLUG ] ], herdr_app_pane_cli_calls)
-    assert_empty(herdr_calls)
+  end
+
+  def test_a_failed_close_idle_after_the_pr_exists_only_warns
+    commit_change_work
+    herdr_app_setup(HerdrAppHarness::Fixtures.default_world(cwd: toplevel))
+    herdr_app_world_change { |world| world["pane_cli"] = { "stdout" => "", "stderr" => "refused\n", "exit" => 1 } }
+    env = herdr_app_env.merge("PATH" => "#{@herdr_app_bin}:#{@stub_bin}:#{ENV.fetch('PATH')}",
+                              "HERDR_APP_SCRIPTS_DIR" => @dash_scripts)
+
+    stdout, stderr, status = deliver(env: env)
+
+    assert(status.success?, stderr)
+    assert_includes(stdout, PR_URL)
+    assert_match(/The stage terminals stay open/, stderr)
   end
 
   def test_resumes_after_a_failed_push_without_the_folder
@@ -412,15 +365,19 @@ class DeliverTest < Minitest::Test
     assert_empty(Dir.glob(File.join(common_dir, "deliver", "#{SLUG}.{body.md,title}")))
   end
 
-  def test_outside_herdr_prints_the_pr_url_and_opens_no_pane
+  def test_outside_a_herdr_app_terminal_prints_the_pr_url_and_opens_no_pane
     commit_change_work
+    herdr_app_setup(HerdrAppHarness::Fixtures.default_world(cwd: toplevel))
+    env = herdr_app_env.merge("HC_TERMINAL_ID" => nil, "PATH" => "#{@herdr_app_bin}:#{@stub_bin}:#{ENV.fetch('PATH')}")
 
-    stdout, stderr, status = deliver(scripts: HERDR_SCRIPTS)
+    stdout, stderr, status = deliver(env: env)
 
     assert(status.success?, stderr)
+    refute_match(/stage terminals stay open/, stderr)
     assert_includes(stdout, PR_URL)
     assert_equal(1, gh_calls.count { |call| call.start_with?("pr create ") })
-    assert_empty(herdr_calls)
+    assert_empty(herdr_app_calls)
+    assert_empty(dash_calls)
   end
 
   def test_an_autonomous_plan_with_no_evidence_is_refused_and_nothing_is_removed
@@ -579,7 +536,7 @@ class DeliverTest < Minitest::Test
 
   def evidence(*arguments)
     script = File.join(REPO_ROOT, "agents/.agents/skills/finish/scripts/delivery-evidence")
-    _, stderr, status = Open3.capture3(script_environment(false), script, *arguments, chdir: @repo)
+    _, stderr, status = Open3.capture3(script_environment, script, *arguments, chdir: @repo)
     raise("delivery-evidence #{arguments.join(' ')}: #{stderr}") unless status.success?
   end
 
@@ -604,10 +561,10 @@ class DeliverTest < Minitest::Test
     @extra_path = wrapper
   end
 
-  def deliver(*arguments, herdr: false, scripts: @dash_scripts, env: {})
-    env = { "HERDR_SCRIPTS_DIR" => scripts, "DASH_LOG" => dash_log }.merge(env)
+  def deliver(*arguments, scripts: @dash_scripts, env: {})
+    env = { "HERDR_APP_SCRIPTS_DIR" => scripts, "DASH_LOG" => dash_log }.merge(env)
     env["PATH"] = "#{@extra_path}:#{@stub_bin}:#{ENV.fetch('PATH')}" if @extra_path
-    run_script(DELIVER, *arguments, herdr: herdr, env: env)
+    run_script(DELIVER, *arguments, env: env)
   end
 
   def assert_refused_and_untouched(reason)
@@ -623,35 +580,12 @@ class DeliverTest < Minitest::Test
     assert_empty(gh_calls.grep(/\Apr (create|edit)/))
   end
 
-  def panes_in_play
-    [
-      pane("w1:pIdle", "claude", "idle"), pane("w1:pDone", "claude", "done"),
-      pane(OWN_PANE, "claude", "idle"), pane("w1:pWorking", "claude", "working"),
-      pane("w1:pShell", nil, "unknown")
-    ]
-  end
-
-  def pane(id, agent, status)
-    { pane_id: id, terminal_id: "term_#{id}", workspace_id: "w1", cwd: toplevel, agent: agent, agent_status: status }
-  end
-
-  # What hand-off-plan.sh and start-review.sh record: one "<pane_id> <terminal_id>" line per pane.
-  def record_stage_panes(panes)
-    FileUtils.mkdir_p(File.dirname(stage_panes_file))
-    File.write(stage_panes_file, panes.map { |entry| "#{entry[:pane_id]} #{entry[:terminal_id]}\n" }.join)
-  end
-
-  # What the plan skill records: the pane id, then the terminal id, one per line.
-  def record_plan_pane(entry)
-    File.write(File.join(common_dir, "herdr", "plan-pane-#{SLUG}"), "#{entry[:pane_id]}\n#{entry[:terminal_id]}\n")
-  end
-
-  def stage_panes_file
-    File.join(common_dir, "herdr", "stage-panes-#{SLUG}")
-  end
-
-  def closed_panes
-    herdr_calls.grep(/\Apane close/).map { |call| call.split.last }
+  # What hand-off-plan.sh records in the row, and what the plan skill records: terminal addresses, one per line.
+  def record_row_and_intent_terminals
+    directory = File.join(common_dir, "herdr-app")
+    FileUtils.mkdir_p(directory)
+    File.write(File.join(directory, "stage-panes-#{SLUG}"), "t20\nt21\n")
+    File.write(File.join(directory, "plan-pane-#{SLUG}"), "t21\n")
   end
 
   def dash_log

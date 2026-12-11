@@ -5,9 +5,9 @@ require "open3"
 require "tmpdir"
 require_relative "isolated_git"
 
-# start-delivery hands an accepted autonomous plan to a Claude coordinator: a pane inside Herdr,
-# a background session outside it. A stub `claude`, a stub preflight and a stub hand-off script
-# record what it starts, so no network, no login and no real session is involved.
+# start-delivery hands an accepted autonomous plan to a Claude coordinator in a background session.
+# A stub `claude` and a stub preflight record what it starts, so no network, no login and no real
+# session is involved.
 class StartDeliveryTest < Minitest::Test
   SCRIPT = File.expand_path("../agents/.agents/skills/plan/scripts/start-delivery", __dir__)
   PERSONAL_ORIGIN = "git@github.com:eirvandelden/foo.git".freeze
@@ -36,14 +36,13 @@ class StartDeliveryTest < Minitest::Test
     build_repo(PLAN)
     install_claude_stub
     install_preflight_stub(exit_status: 0)
-    install_hand_off_stub
   end
 
   def teardown
     FileUtils.rm_rf(@root)
   end
 
-  def test_outside_herdr_starts_a_background_claude_coordinator_in_the_worktree
+  def test_starts_a_background_claude_coordinator_in_the_worktree
     _, stderr, status = run_script
 
     assert_predicate(status, :success?, stderr)
@@ -60,7 +59,7 @@ class StartDeliveryTest < Minitest::Test
     assert_equal(@repo, File.realpath(File.read(claude_cwd_log).strip))
   end
 
-  def test_outside_herdr_reports_how_to_attach_and_where_the_report_lands
+  def test_reports_how_to_attach_and_where_the_report_lands
     stdout, _, status = run_script
     handoff = File.join(@repo, ".git", "herdr", "deliver-fix-login-handoff.md")
 
@@ -72,14 +71,6 @@ class StartDeliveryTest < Minitest::Test
       assert_includes(report, text)
       assert_includes(stdout, text)
     end
-  end
-
-  def test_inside_herdr_hands_the_deliver_stage_to_a_pane
-    _, stderr, status = run_script(herdr: true)
-
-    assert_predicate(status, :success?, stderr)
-    assert_equal([ "deliver fix-login" ], File.readlines(hand_off_log, chomp: true))
-    refute(File.exist?(claude_log), "claude must not start directly inside Herdr")
   end
 
   def test_passes_needs_codex_to_the_preflight_only_on_codex_yes
@@ -139,9 +130,8 @@ class StartDeliveryTest < Minitest::Test
 
   def test_never_passes_a_permission_bypass_flag
     run_script
-    run_script(herdr: true)
 
-    everything = File.read(claude_log) + File.read(hand_off_log)
+    everything = File.read(claude_log)
     refute_match(/dangerously|permission-mode|skip-permissions/, everything)
   end
 
@@ -187,17 +177,7 @@ class StartDeliveryTest < Minitest::Test
     assert_includes(stdout, "Stop: claude stop 8eb97c3b\n")
   end
 
-  def test_inside_herdr_refuses_a_branch_that_differs_from_the_slug
-    git("checkout", "-q", "-b", "ai/fix-login")
-
-    _, stderr, status = run_script(herdr: true)
-
-    assert_equal(1, status.exitstatus, stderr)
-    assert_match(%r{current branch is ai/fix-login}, stderr)
-    refute(File.exist?(hand_off_log), "no stage may start")
-  end
-
-  def test_outside_herdr_a_prefixed_branch_still_starts
+  def test_a_prefixed_branch_still_starts
     git("checkout", "-q", "-b", "ai/fix-login")
 
     _, stderr, status = run_script
@@ -213,19 +193,16 @@ class StartDeliveryTest < Minitest::Test
     assert_equal(1, status.exitstatus, "#{stdout}#{stderr}")
     assert_match(pattern, stderr)
     refute(File.exist?(claude_log), "Claude must not start")
-    refute(File.exist?(hand_off_log), "no stage may start")
     [ stdout, stderr ]
   end
 
-  def run_script(herdr: false)
+  def run_script
     environment = {
       "HOME" => @home, "PATH" => "#{@bin}:#{ENV.fetch('PATH')}",
       "DELIVERY_PREFLIGHT" => File.join(@bin, "delivery-preflight"),
-      "HERDR_SCRIPTS_DIR" => @bin, "HERDR_ENV" => nil, "HERDR_PANE_ID" => nil,
-      "PREFLIGHT_LOG" => preflight_log, "CLAUDE_LOG" => claude_log, "CLAUDE_CWD_LOG" => claude_cwd_log, "HAND_OFF_LOG" => hand_off_log
+      "PREFLIGHT_LOG" => preflight_log, "CLAUDE_LOG" => claude_log, "CLAUDE_CWD_LOG" => claude_cwd_log
     }
     environment.merge!(@extra_env || {})
-    environment.merge!("HERDR_ENV" => "1", "HERDR_PANE_ID" => "w1:p1") if herdr
     Open3.capture3(environment, SCRIPT, chdir: @repo)
   end
 
@@ -261,10 +238,6 @@ class StartDeliveryTest < Minitest::Test
                      "#!/bin/sh\necho \"$*\" > \"$PREFLIGHT_LOG\"\necho '#{output}'\nexit #{exit_status}\n")
   end
 
-  def install_hand_off_stub
-    write_executable("hand-off-plan.sh", "#!/bin/sh\necho \"$*\" >> \"$HAND_OFF_LOG\"\n")
-  end
-
   def write_executable(name, content)
     path = File.join(@bin, name)
     File.write(path, content)
@@ -275,6 +248,5 @@ class StartDeliveryTest < Minitest::Test
   def preflight_args = File.read(preflight_log).strip
   def claude_log = File.join(@root, "claude.log")
   def claude_cwd_log = File.join(@root, "claude-cwd.log")
-  def hand_off_log = File.join(@root, "hand-off.log")
   def claude_argv = File.read(claude_log).split("\0")
 end
