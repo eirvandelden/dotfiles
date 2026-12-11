@@ -71,13 +71,12 @@
     "ctrl-7": "space.select:7",
     "ctrl-8": "space.select:8",
     "ctrl-9": "space.select:9",
-    "; ;": "send:;",
-    "; t": "tab.new",
-    "; n": "tab.next",
-    "; p": "tab.prev",
-    "; ]": "space.next",
-    "; [": "space.prev",
-    "; a c": {
+    "f13 t": "tab.new",
+    "f13 n": "tab.next",
+    "f13 p": "tab.prev",
+    "f13 ]": "space.next",
+    "f13 [": "space.prev",
+    "f13 a c": {
       "command": "tab.new",
       "args": {
         "argv": [
@@ -85,7 +84,7 @@
         ]
       }
     },
-    "; a o": {
+    "f13 a o": {
       "command": "tab.new",
       "args": {
         "argv": [
@@ -93,14 +92,14 @@
         ]
       }
     },
-    "; a n": "agent.next",
-    "; a p": "agent.prev",
-    "; d": "mod.open:agents-done",
-    "; b": "mod.open:agents-blocked",
-    "; v": "pane.split:right",
-    "; -": "pane.split:down",
-    "; x": "pane.close",
-    "; w n": {
+    "f13 a n": "agent.next",
+    "f13 a p": "agent.prev",
+    "f13 d": "mod.open:agents-done",
+    "f13 b": "mod.open:agents-blocked",
+    "f13 v": "pane.split:right",
+    "f13 -": "pane.split:down",
+    "f13 x": "pane.close",
+    "f13 w n": {
       "command": "pane.split",
       "args": {
         "direction": "down",
@@ -111,15 +110,15 @@
         ]
       }
     },
-    "; shift-x": "tab.close",
-    "; z": "pane.zoom",
-    "; shift-b": "layout.toggle:sidebar",
-    "; space": "mod.open:space-finder",
-    "; shift-n": "space.new",
-    "; shift-w": "space.rename",
-    "; shift-t": "tab.rename",
-    "; shift-d": "space.close",
-    "; f": {
+    "f13 shift-x": "tab.close",
+    "f13 z": "pane.zoom",
+    "f13 shift-b": "layout.toggle:sidebar",
+    "f13 space": "mod.open:space-finder",
+    "f13 shift-n": "space.new",
+    "f13 shift-w": "space.rename",
+    "f13 shift-t": "tab.rename",
+    "f13 shift-d": "space.close",
+    "f13 f": {
       "command": "pane.split",
       "args": {
         "direction": "right",
@@ -128,7 +127,7 @@
         ]
       }
     },
-    "; shift-f": {
+    "f13 shift-f": {
       "command": "tab.new",
       "args": {
         "name": "Files",
@@ -137,7 +136,7 @@
         ]
       }
     },
-    "; g": {
+    "f13 g": {
       "command": "pane.split",
       "args": {
         "direction": "right",
@@ -146,7 +145,7 @@
         ]
       }
     },
-    "; shift-g": {
+    "f13 shift-g": {
       "command": "tab.new",
       "args": {
         "name": "lazygit",
@@ -155,7 +154,7 @@
         ]
       }
     },
-    "; i": {
+    "f13 i": {
       "command": "pane.split",
       "args": {
         "direction": "right",
@@ -164,7 +163,7 @@
         ]
       }
     },
-    "; shift-i": {
+    "f13 shift-i": {
       "command": "tab.new",
       "args": {
         "name": "issues",
@@ -173,46 +172,46 @@
         ]
       }
     },
-    "; /": "terminal.search",
-    "; shift-p": "app.palette",
-    "; ?": "app.help",
-    "; shift-/": "app.help",
-    "; ,": "app.settings",
-    "; 1": "tab.select:1",
-    "; shift-1": "space.select:1",
-    "; 2": "tab.select:2",
-    "; shift-2": "space.select:2",
-    "; 3": "tab.select:3",
-    "; shift-3": "space.select:3",
-    "; 4": "tab.select:4",
-    "; shift-4": "space.select:4",
-    "; 5": "tab.select:5",
-    "; shift-5": "space.select:5",
-    "; 6": "tab.select:6",
-    "; shift-6": "space.select:6",
-    "; 7": "tab.select:7",
-    "; shift-7": "space.select:7",
-    "; 8": "tab.select:8",
-    "; shift-8": "space.select:8",
-    "; 9": "tab.select:9",
-    "; shift-9": "space.select:9",
-    "; !": "space.select:1",
-    "; @": "space.select:2",
-    "; #": "space.select:3",
-    "; $": "space.select:4",
-    "; %": "space.select:5",
-    "; ^": "space.select:6",
-    "; &": "space.select:7",
-    "; *": "space.select:8",
-    "; (": "space.select:9",
-    "; left": "pane.go:left",
-    "; shift-left": "pane.swap:left",
-    "; right": "pane.go:right",
-    "; shift-right": "pane.swap:right",
-    "; up": "pane.go:up",
-    "; shift-up": "pane.swap:up",
-    "; down": "pane.go:down",
-    "; shift-down": "pane.swap:down",
+    "f13 /": "terminal.search",
+    "f13 shift-p": "app.palette",
+    "f13 ?": "app.help",
+    "f13 shift-/": "app.help",
+    "f13 ,": "app.settings",
+    "f13 1": "tab.select:1",
+    "f13 shift-1": "space.select:1",
+    "f13 2": "tab.select:2",
+    "f13 shift-2": "space.select:2",
+    "f13 3": "tab.select:3",
+    "f13 shift-3": "space.select:3",
+    "f13 4": "tab.select:4",
+    "f13 shift-4": "space.select:4",
+    "f13 5": "tab.select:5",
+    "f13 shift-5": "space.select:5",
+    "f13 6": "tab.select:6",
+    "f13 shift-6": "space.select:6",
+    "f13 7": "tab.select:7",
+    "f13 shift-7": "space.select:7",
+    "f13 8": "tab.select:8",
+    "f13 shift-8": "space.select:8",
+    "f13 9": "tab.select:9",
+    "f13 shift-9": "space.select:9",
+    "f13 !": "space.select:1",
+    "f13 @": "space.select:2",
+    "f13 #": "space.select:3",
+    "f13 $": "space.select:4",
+    "f13 %": "space.select:5",
+    "f13 ^": "space.select:6",
+    "f13 &": "space.select:7",
+    "f13 *": "space.select:8",
+    "f13 (": "space.select:9",
+    "f13 left": "pane.go:left",
+    "f13 shift-left": "pane.swap:left",
+    "f13 right": "pane.go:right",
+    "f13 shift-right": "pane.swap:right",
+    "f13 up": "pane.go:up",
+    "f13 shift-up": "pane.swap:up",
+    "f13 down": "pane.go:down",
+    "f13 shift-down": "pane.swap:down",
     "ctrl-=": "app.zoom_in",
     "ctrl-+": "app.zoom_in",
     "ctrl--": "app.zoom_out",
@@ -225,8 +224,8 @@
     "cmd-alt-[": "space-folders.prev",
     "ctrl-alt-cmd-]": "space-folders.next",
     "ctrl-alt-cmd-[": "space-folders.prev",
-    "; ]": "space-folders.next",
-    "; [": "space-folders.prev"
+    "f13 ]": "space-folders.next",
+    "f13 [": "space-folders.prev"
   },
   "terminal": {
     "cmd-f": "terminal.search",
