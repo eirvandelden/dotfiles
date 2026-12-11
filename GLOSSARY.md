@@ -1,6 +1,6 @@
 # Glossary
 
-- **Agent list** — a herdr-app popup that lists the running agents of one status and shows the one picked: `; d` opens the done list (`agents-done`), `; b` the blocked list (`agents-blocked`).
+- **Agent list** — a herdr-app popup that lists the running agents of one status and shows the one picked: `f13 d` opens the done list (`agents-done`), `f13 b` the blocked list (`agents-blocked`).
 - **Agent record** — `<state>/herdr-app/agents/<core>/<terminal>.json`: the agent session that last started in one terminal of one core, with its kind, session id, folder, transcript path, permission flags, `recorded_at` and `resumed_at`. Avoid: pane record, session file.
 - **Bare shell** — a live terminal with no agent status, whose foreground process is its own login shell (`foreground.pid == pid`, `argv[0]` a shell). Its folder does not matter: the resume line changes folder.
 - **App space** — the space whose first terminal was spawned in an app's main checkout; the coordinator runs there.
@@ -20,8 +20,8 @@
 - **Core** — one herdr-core session, such as `default`, with its own terminals and spaces. Avoid: server.
 - **Covering test** — the test that still proves the behaviour of a deleted test.
 - **Dist themes** — `solunized-{light,dark}-blue.json` in `<solunized checkout>/dist/herdr-app/`, copied into the herdr-app package.
-- **Files split** — the pane `; f` opens to the right of the focused pane, running `yazi-column`: yazi with only the current column. Avoid: viewer, file viewer, panel.
-- **Files tab** — the tab named Files that `; shift-f` opens, running plain `yazi` with the shared yazi config.
+- **Files split** — the pane `f13 f` opens to the right of the focused pane, running `yazi-column`: yazi with only the current column. Avoid: viewer, file viewer, panel.
+- **Files tab** — the tab named Files that `f13 shift-f` opens, running plain `yazi` with the shared yazi config.
 - **Fixture copy** — one test's own copy of the original, with every git path repointed into the copy.
 - **Focus request** — `focus: true` on `Panes#open`, or `--focus` on `herdr-app-pane open`. A stage pane holds focus once its agent is up. A worktree or change-space open shows its change space and focuses its first pane; when the space already exists, it only shows it. Without it, `open` restores the previously focused pane.
 - **Git fixture** — the git repositories that one test file builds once and then copies for each test. Avoid: template, shared repo.
@@ -31,10 +31,10 @@
 - **Hook lineage** — the parent chain from the hook process up to the pane's foreground agent. Only hook runners (`sh`, `bash`, `zsh`, `dash`, `env`, `ruby`, `rv`) may stand between them.
 - **Host module** — a module that herdr-app gives a mod at run time (`herdr`, `gpui-kit`); node cannot resolve it.
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
-- **Issues pane** — the gh-dash that `; i` opens as a right split, or `; shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`; f`) owns "panel".
+- **Issues pane** — the gh-dash that `f13 i` opens as a right split, or `f13 shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`f13 f`) owns "panel".
 - **Late refusal** — a reason the worktree stays that shows up only after `retire` detached.
-- **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. A leader category takes a third key, such as `; a c`. `; ;` types a `;` in a terminal.
-- **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `; a` is the agent category, `; w` the worktree category.
+- **Leader** — the key that starts every herdr-app shortcut sequence: F13, as in `f13 t`. A leader category takes a third key, such as `f13 a c`. Zed keeps `;` as its own leader, and neovim's leader is `;`.
+- **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `f13 a` is the agent category, `f13 w` the worktree category.
 - **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
@@ -78,7 +78,7 @@
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
-- **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `; space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
+- **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `f13 space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
 - **Stage terminal** — a terminal that `hand-off-plan` or `start-review` opened for one change and listed in its row record. Avoid: stage block. The `herdr-app-pane` code still says "stage pane".
 - **Starter config** — the documented `lefthook.yml` with the `remotes:` block that a personal repository copies. Avoid: template.
 - **Stowed mod** — a mod folder under `~/.config/herdr-app/mods/` whose files are links into the repository, as `stow --no-folding` makes them.
@@ -89,5 +89,5 @@
 - **Theme pair** — `{light, dark}`: two herdr-app theme names, one per appearance.
 - **Transcript** — the session log at the hook payload's `transcript_path`. Its mtime is the session's last write.
 - **Work repository** — a repository whose change scope is `work`: its origin matches an entry of `~/.claude/consent-guard-allowed-remotes.txt`. Avoid: employer repo.
-- **Worktree prompt** — the pane that `; w n` splits below the focused pane: it reads a branch name, runs `worktree-create --no-space`, opens the change space with a focus request, shows any error until a key press, and closes itself. Avoid: dialog (the shipped mod), panel.
+- **Worktree prompt** — the pane that `f13 w n` splits below the focused pane: it reads a branch name, runs `worktree-create --no-space`, opens the change space with a focus request, shows any error until a key press, and closes itself. Avoid: dialog (the shipped mod), panel.
 - **Worktree terminal** — the shell terminal that `worktree-pane open` opens for a worktree, through `herdr-app-pane open <path> --worktree`. No row record lists it.
