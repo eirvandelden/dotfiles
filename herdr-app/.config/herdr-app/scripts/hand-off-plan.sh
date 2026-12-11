@@ -7,7 +7,7 @@
 # change's row, right of its last pane. When herdr-app makes no space, the pane opens beside the coordinator.
 # The coordinator is HERDR_APP_COORDINATOR (the dispatcher sets it from COORDINATOR), else this terminal.
 # An interactive plan stage (no --auto) asks herdr-app-pane for --focus: its pane holds focus once the agent is
-# up, so a `; f` or `; g` split starts in the worktree. --brainstorm <file> (plan only) names a Markdown file
+# up, so a `f13 f` or `f13 g` split starts in the worktree. --brainstorm <file> (plan only) names a Markdown file
 # of decisions the coordinator already settled; the worker treats them as agreed and interviews only the rest.
 # plan --auto requires --codex yes|no: Etienne's one Codex answer. The worker records it as the plan's Codex
 # field and runs the critic the plan skill's Auto mode names for it. --codex is refused anywhere else.
