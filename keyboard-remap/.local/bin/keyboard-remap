@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Maps Caps Lock to F13 on the built-in keyboard and the Jomaa, so the left
+# pinky holds the herdr-app leader there too. The Model 100 is left alone: its
+# firmware sends F13 itself, and its own Caps Lock key keeps toggling Caps Lock.
+#
+# The mapping is per device, never global, because a global mapping would
+# also reach the Model 100. A LaunchAgent runs this at login and every 15
+# seconds: a Bluetooth reconnect gives the Jomaa a new HID service that has no
+# mapping yet. hidutil exits 0 when no device matches.
+#
+# This stands in for a tap-hold (tap Caps Lock, hold F13) until the Karabiner
+# driver is allowed on this Mac.
+set -euo pipefail
+
+readonly CAPS_LOCK_TO_F13='{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000039,"HIDKeyboardModifierMappingDst":0x700000068}]}'
+readonly KEYBOARDS=(
+  '{"Built-In":true,"PrimaryUsagePage":1,"PrimaryUsage":6}'
+  '{"VendorID":0x04E8,"ProductID":0x7021,"PrimaryUsagePage":1,"PrimaryUsage":6}'
+)
+
+for keyboard in "${KEYBOARDS[@]}"; do
+  hidutil property --matching "$keyboard" --set "$CAPS_LOCK_TO_F13" >/dev/null
+done
