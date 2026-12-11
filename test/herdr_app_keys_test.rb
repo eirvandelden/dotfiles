@@ -6,8 +6,8 @@ require "open3"
 require "tmpdir"
 require_relative "isolated_git"
 
-# keys.json gives herdr-app a `;` leader: `; t` and its siblings, written once in the `global` section,
-# which GPUI applies inside terminals too, so `; space` opens the `space-finder` mod there as well. The file
+# keys.json gives herdr-app an F13 leader: `f13 t` and its siblings, written once in the `global` section,
+# which GPUI applies inside terminals too, so `f13 space` opens the `space-finder` mod there as well. The file
 # must also work on Linux, where `cmd` is the Super key, and keep herdr-app's own defaults. The tests
 # read the tracked file only; CI runs on Linux without herdr-app.
 class HerdrAppKeysTest < Minitest::Test
@@ -18,72 +18,71 @@ class HerdrAppKeysTest < Minitest::Test
 
   # The intent's phase 3 key map, with the plan's design decisions applied.
   LEADER_MAP = {
-    "; ;" => "send:;",
-    "; t" => "tab.new",
-    "; n" => "tab.next",
-    "; p" => "tab.prev",
-    "; ]" => "space.next",
-    "; [" => "space.prev",
-    "; a c" => { "command" => "tab.new", "args" => { "argv" => [ "claude" ] } },
-    "; a o" => { "command" => "tab.new", "args" => { "argv" => [ "codex" ] } },
-    "; a n" => "agent.next",
-    "; a p" => "agent.prev",
-    "; d" => "mod.open:agents-done",
-    "; b" => "mod.open:agents-blocked",
-    "; v" => "pane.split:right",
-    "; -" => "pane.split:down",
-    "; x" => "pane.close",
-    "; shift-x" => "tab.close",
-    "; z" => "pane.zoom",
-    "; shift-b" => "layout.toggle:sidebar",
-    "; space" => "mod.open:space-finder",
-    "; shift-n" => "space.new",
-    "; shift-w" => "space.rename",
-    "; shift-t" => "tab.rename",
-    "; shift-d" => "space.close",
-    "; f" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "yazi-column" ] } },
-    "; shift-f" => { "command" => "tab.new", "args" => { "name" => "Files", "argv" => [ "yazi" ] } },
-    "; g" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "lazygit" ] } },
-    "; shift-g" => { "command" => "tab.new", "args" => { "name" => "lazygit", "argv" => [ "lazygit" ] } },
-    "; i" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "herdr-app-issues" ] } },
-    "; shift-i" => { "command" => "tab.new", "args" => { "name" => "issues", "argv" => [ "herdr-app-issues" ] } },
-    "; /" => "terminal.search",
-    "; shift-p" => "app.palette",
-    "; ?" => "app.help",
-    "; ," => "app.settings"
+    "f13 t" => "tab.new",
+    "f13 n" => "tab.next",
+    "f13 p" => "tab.prev",
+    "f13 ]" => "space.next",
+    "f13 [" => "space.prev",
+    "f13 a c" => { "command" => "tab.new", "args" => { "argv" => [ "claude" ] } },
+    "f13 a o" => { "command" => "tab.new", "args" => { "argv" => [ "codex" ] } },
+    "f13 a n" => "agent.next",
+    "f13 a p" => "agent.prev",
+    "f13 d" => "mod.open:agents-done",
+    "f13 b" => "mod.open:agents-blocked",
+    "f13 v" => "pane.split:right",
+    "f13 -" => "pane.split:down",
+    "f13 x" => "pane.close",
+    "f13 shift-x" => "tab.close",
+    "f13 z" => "pane.zoom",
+    "f13 shift-b" => "layout.toggle:sidebar",
+    "f13 space" => "mod.open:space-finder",
+    "f13 shift-n" => "space.new",
+    "f13 shift-w" => "space.rename",
+    "f13 shift-t" => "tab.rename",
+    "f13 shift-d" => "space.close",
+    "f13 f" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "yazi-column" ] } },
+    "f13 shift-f" => { "command" => "tab.new", "args" => { "name" => "Files", "argv" => [ "yazi" ] } },
+    "f13 g" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "lazygit" ] } },
+    "f13 shift-g" => { "command" => "tab.new", "args" => { "name" => "lazygit", "argv" => [ "lazygit" ] } },
+    "f13 i" => { "command" => "pane.split", "args" => { "direction" => "right", "argv" => [ "herdr-app-issues" ] } },
+    "f13 shift-i" => { "command" => "tab.new", "args" => { "name" => "issues", "argv" => [ "herdr-app-issues" ] } },
+    "f13 /" => "terminal.search",
+    "f13 shift-p" => "app.palette",
+    "f13 ?" => "app.help",
+    "f13 ," => "app.settings"
   }.merge(
-    (1..9).to_h { |index| [ "; #{index}", "tab.select:#{index}" ] },
-    (1..9).to_h { |index| [ "; shift-#{index}", "space.select:#{index}" ] },
-    ARROWS.to_h { |direction| [ "; #{direction}", "pane.go:#{direction}" ] },
-    ARROWS.to_h { |direction| [ "; shift-#{direction}", "pane.swap:#{direction}" ] }
+    (1..9).to_h { |index| [ "f13 #{index}", "tab.select:#{index}" ] },
+    (1..9).to_h { |index| [ "f13 shift-#{index}", "space.select:#{index}" ] },
+    ARROWS.to_h { |direction| [ "f13 #{direction}", "pane.go:#{direction}" ] },
+    ARROWS.to_h { |direction| [ "f13 shift-#{direction}", "pane.swap:#{direction}" ] }
   ).freeze
 
   # Each ctrl-alt-cmd chord with the leader key it repeats in one keypress.
   CHORD_TWINS = {
-    "ctrl-alt-cmd-n" => "; n",
-    "ctrl-alt-cmd-p" => "; p",
-    "ctrl-alt-cmd-]" => "; ]",
-    "ctrl-alt-cmd-[" => "; [",
-    "ctrl-alt-cmd-a" => "; a n",
-    "ctrl-alt-cmd-shift-a" => "; a p"
+    "ctrl-alt-cmd-n" => "f13 n",
+    "ctrl-alt-cmd-p" => "f13 p",
+    "ctrl-alt-cmd-]" => "f13 ]",
+    "ctrl-alt-cmd-[" => "f13 [",
+    "ctrl-alt-cmd-a" => "f13 a n",
+    "ctrl-alt-cmd-shift-a" => "f13 a p"
   }.merge(
-    ARROWS.to_h { |direction| [ "ctrl-alt-cmd-#{direction}", "; #{direction}" ] },
-    ARROWS.to_h { |direction| [ "ctrl-alt-cmd-shift-#{direction}", "; shift-#{direction}" ] }
+    ARROWS.to_h { |direction| [ "ctrl-alt-cmd-#{direction}", "f13 #{direction}" ] },
+    ARROWS.to_h { |direction| [ "ctrl-alt-cmd-shift-#{direction}", "f13 shift-#{direction}" ] }
   ).freeze
 
   # Each table spelling with the spelling the shifted character produces. macOS matches both to one
   # keypress; Linux needs both.
   SHIFTED_SPELLINGS = {
-    "; shift-1" => "; !",
-    "; shift-2" => "; @",
-    "; shift-3" => "; #",
-    "; shift-4" => "; $",
-    "; shift-5" => "; %",
-    "; shift-6" => "; ^",
-    "; shift-7" => "; &",
-    "; shift-8" => "; *",
-    "; shift-9" => "; (",
-    "; ?" => "; shift-/"
+    "f13 shift-1" => "f13 !",
+    "f13 shift-2" => "f13 @",
+    "f13 shift-3" => "f13 #",
+    "f13 shift-4" => "f13 $",
+    "f13 shift-5" => "f13 %",
+    "f13 shift-6" => "f13 ^",
+    "f13 shift-7" => "f13 &",
+    "f13 shift-8" => "f13 *",
+    "f13 shift-9" => "f13 (",
+    "f13 ?" => "f13 shift-/"
   }.freeze
 
   # herdr-app's own Linux defaults for the actions the leader map leaves out.
@@ -245,19 +244,19 @@ class HerdrAppKeysTest < Minitest::Test
   end
 
   def test_the_worktree_key_splits_a_prompt_below_the_focused_pane
-    binding = section("global")["; w n"]
+    binding = section("global")["f13 w n"]
 
-    refute_nil(binding, "`; w n` is unbound")
+    refute_nil(binding, "`f13 w n` is unbound")
     assert_equal("pane.split", binding["command"])
     assert_equal("down", binding.dig("args", "direction"))
     assert_equal(%w[sh -c], binding.dig("args", "argv")&.first(2))
   end
 
   def test_the_retired_leader_keys_stay_unbound
-    retired = [ "; a", "; shift-a", "; w" ]
+    retired = [ "f13 a", "f13 shift-a", "f13 w" ]
 
     assert_empty(terminal_bindings.keys & retired, "a leader category binds nothing itself")
-    assert_equal("pane.close", terminal_bindings["; x"])
+    assert_equal("pane.close", terminal_bindings["f13 x"])
   end
 
   def test_no_key_is_both_a_binding_and_a_prefix
@@ -273,7 +272,7 @@ class HerdrAppKeysTest < Minitest::Test
     assert_equal(
       { "cmd-alt-]" => "space-folders.next", "cmd-alt-[" => "space-folders.prev",
         "ctrl-alt-cmd-]" => "space-folders.next", "ctrl-alt-cmd-[" => "space-folders.prev",
-        "; ]" => "space-folders.next", "; [" => "space-folders.prev" },
+        "f13 ]" => "space-folders.next", "f13 [" => "space-folders.prev" },
       section("layout:right")
     )
   end
@@ -311,15 +310,14 @@ class HerdrAppKeysTest < Minitest::Test
     assert_empty(opened - mods - installed_mods, "mod.open names a mod that is neither shipped, stowed nor installed")
   end
 
-  def test_semicolon_twice_types_one_semicolon
-    assert_equal("send:;", terminal_bindings["; ;"])
-    refute(all_keys.any? { |key| key.match?(/\A; (shift-)?enter\z/) }, "`; enter` must stay unbound")
+  def test_the_leader_has_no_enter_binding
+    refute(all_keys.any? { |key| key.match?(/\Af13 (shift-)?enter\z/) }, "`f13 enter` must stay unbound")
   end
 
   #: -> void
   def test_space_opens_the_space_finder_in_a_terminal
-    refute(section("terminal").key?("; space"), "a terminal override hides the `space-finder` mod")
-    assert_equal("mod.open:space-finder", terminal_bindings["; space"])
+    refute(section("terminal").key?("f13 space"), "a terminal override hides the `space-finder` mod")
+    assert_equal("mod.open:space-finder", terminal_bindings["f13 space"])
   end
 
   def test_terminal_copy_and_paste_work_without_super
@@ -425,7 +423,7 @@ class HerdrAppKeysTest < Minitest::Test
   end
 end
 
-# The `; w n` prompt: the exact argv from keys.json, run with a stub worktree-create under a temporary HOME
+# The `f13 w n` prompt: the exact argv from keys.json, run with a stub worktree-create under a temporary HOME
 # and a logging stub herdr-app-pane on PATH, with the keys on stdin.
 class HerdrAppWorktreePromptTest < Minitest::Test
   def setup
@@ -476,8 +474,8 @@ class HerdrAppWorktreePromptTest < Minitest::Test
   private
 
   def prompt_argv
-    binding = JSON.parse(File.read(HerdrAppKeysTest::KEYS)).dig("global", "; w n")
-    refute_nil(binding, "`; w n` is unbound")
+    binding = JSON.parse(File.read(HerdrAppKeysTest::KEYS)).dig("global", "f13 w n")
+    refute_nil(binding, "`f13 w n` is unbound")
     binding.dig("args", "argv")
   end
 
