@@ -8,8 +8,8 @@
 # seconds: a Bluetooth reconnect gives the Jomaa a new HID service that has no
 # mapping yet. hidutil exits 0 when no device matches.
 #
-# This stands in for a tap-hold (tap Caps Lock, hold F13) until the Karabiner
-# driver is allowed on this Mac.
+# A tap-hold (tap Caps Lock, hold F13) needs the Karabiner driver, which the
+# MDM system-extension policy on this Mac blocks.
 set -euo pipefail
 
 readonly CAPS_LOCK_TO_F13='{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000039,"HIDKeyboardModifierMappingDst":0x700000068}]}'
