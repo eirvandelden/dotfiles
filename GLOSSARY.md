@@ -33,6 +33,7 @@
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
 - **Issues pane** — the gh-dash that `; i` opens as a right split, or `; shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`; f`) owns "panel".
 - **Late refusal** — a reason the worktree stays that shows up only after `retire` detached.
+- **Layout entry** — one item of `HERDR_APP_LAYOUTS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]`; the install task links `layouts/<name>.json` and every `mods/*` folder of that repository's clone.
 - **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. A leader category takes a third key, such as `; a c`. `; ;` types a `;` in a terminal.
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `; a` is the agent category, `; w` the worktree category.
 - **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
@@ -40,6 +41,7 @@
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
 - **Mirror edit** — one listed difference between `herdr-app/.config/herdr-app/layouts/right.json` and the shipped `main.json` it was cloned from; the look test applies the list to compare both files.
 - **Mod copy** — a scratch folder that holds one mod's `main.js` as `main.mjs`, plus one module stub per host module, so node can import it.
+- **Mod entry** — one item of `HERDR_APP_MODS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]:<path>`; the install task links `<path>` of that repository's clone.
 - **Module stub** — a package a test writes into a scratch `node_modules` folder in place of a host module; a PATH stub for imports.
 - **Native lefthook** — the Go executable: `libexec/lefthook-<os>-<arch>/lefthook` inside a gem, or a stand-alone executable such as CI's `/usr/local/bin/lefthook`. Avoid: binary.
 - **Origin repo** — the `owner/name` that the `origin` remote names, only when its URL is on github.com. Avoid: upstream, current repo.
@@ -54,6 +56,7 @@
 - **Personal pair** — the theme pair `solunized-light-blue` and `solunized-dark-blue`.
 - **Personal repository** — a repository whose `git remote get-url origin` contains `github.com:<owner>/` or `github.com/<owner>/` for a personal owner (`eirvandelden` or `eirvandelden-dev`); the same rule as `RemoteMatcher.personal?`.
 - **Personal space** — a space whose `machine` is null: this computer, the `default` core.
+- **Pin** — the optional `@X.Y.Z` after the repository in a mod entry or layout entry: the tag its clone stays on, detached; the install task never pulls a pinned clone. Avoid: lock, version (alone).
 - **Playbook** — `agents/.agents/PLAYBOOK.md`, the one rules file that all agents read in every repository.
 - **PR head** — the `headRefOid` that `gh pr view <branch> --json state,headRefOid` reports for the branch's pull request.
 - **Program ink** — the black-or-white pane header text that `programInk` mixes against a pane's `program_background`, so the header reads on a full-screen program's own color.
