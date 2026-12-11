@@ -66,7 +66,7 @@ Phase 3 — dotfiles (PR 2):
 - `keys.json`: every `; ` prefix becomes `f13 `; the `; ;` → `send:;` binding goes. `test/herdr_app_keys_test.rb` follows.
 - `GLOSSARY.md`: **Leader** becomes the F13 key; **Leader category** and the terms that quote `; x` sequences follow. Every other place that quotes a `; x` sequence follows: the comments in `hand-off-plan.sh`, `panes.rb` and `test/herdr_app_keys_test.rb`, `agents/.agents/skills/dotfiles-maintenance/references/herdr-app-cores.md`, `agents/.agents/skills/plan/SKILL.md`.
 - Neovim: the leader becomes `;` (`vim.g.mapleader` in `lua/config/options.lua`, which LazyVim loads before its plugins), and the `;` `<Nop>` reservation for herdr-app in `lua/config/keymaps.lua` goes.
-- `keyboard-remap` stow package (update 2026-12-11, replaces Karabiner): `.local/bin/keyboard-remap` runs `hidutil` to map Caps Lock (`0x700000039`) to F13 (`0x700000068`) on the built-in keyboard (`Built-In`) and the Jomaa (`0x04E8`:`0x7021`) only, never globally; a LaunchAgent `family.vandelden.keyboard-remap` runs it at load and every 15 s, because a Bluetooth reconnect drops the mapping; `keyboard-remap` in `STOW`. The Karabiner package stays on branch `karabiner-tap-hold` for later.
+- `keyboard-remap` stow package (update 2026-12-11, replaces Karabiner): `.local/bin/keyboard-remap` runs `hidutil` to map Caps Lock (`0x700000039`) to F13 (`0x700000068`) on the built-in keyboard (`Built-In`) and the Jomaa (`0x04E8`:`0x7021`) only, never globally; a LaunchAgent `family.vandelden.keyboard-remap` runs it at load and every 15 s, because a Bluetooth reconnect drops the mapping; `keyboard-remap` in `STOW`. The unused Karabiner package is kept on branch `karabiner-tap-hold`.
 
 ## Out of scope
 
@@ -77,7 +77,7 @@ Phase 3 — dotfiles (PR 2):
 - An F14 key.
 - A `terminal` section in herdr-app `keys.json` that passes F13 to programs.
 - NAVIGATION and MEDIA layers, including NAVIGATION's row-1 mod-taps (`LCTL_T(DV_GRV)`, `LGUI_T(DV_EQL)`, `LALT_T(DV_SLSH)`): that layer has its plain mods on the home row already.
-- Tap-hold and home-row mods on the Mac keyboards: they wait until Nedap IT allows the Karabiner driver (follow-up issue).
+- Tap-hold and home-row mods on the Mac keyboards: every macOS tool for them (Karabiner, KMonad, kanata) needs the driver the MDM blocks, and Etienne does not ask Nedap IT for an exception.
 - A right-pinky F13 on the Mac keyboards.
 - Logging during everyday typing; the typing profile only runs in its debug build.
 - The old `;`+space key: r3c6 stays Ctrl+S.
@@ -125,7 +125,7 @@ Phase 3 — dotfiles (PR 2):
 - Autonomous delivery, no Codex review — the critique and review run with Claude.
 - Delivery stops for a keyboard check before PR 1 opens — host tests cannot judge typing feel.
 - Claude reinstalls `qmk`, installs Karabiner and runs `stow karabiner` — Etienne approved these.
-- Use `hidutil` in the meantime — Etienne (2026-12-11): "lets use hidutil in the meantime", after the MDM blocked Karabiner's driver; KMonad needs the same driver. Caps Lock sends F13 on the Mac keyboards and no longer toggles Caps Lock; `-` stays plain. Karabiner tap-hold and home-row mods on the Mac keyboards follow once Nedap IT allows the driver.
+- Use `hidutil` in the meantime — Etienne (2026-12-11): "lets use hidutil in the meantime", after the MDM blocked Karabiner's driver; KMonad needs the same driver. Caps Lock sends F13 on the Mac keyboards and no longer toggles Caps Lock; `-` stays plain. Etienne (2026-12-11): "we are not asking IT for an exception", so `hidutil` stays the solution on this Mac, with no follow-up issue.
 - Make Caps Lock send F13 on the Mac keyboards, giving up Control on Caps Lock there — Etienne (2026-12-11), when the macOS Modifier Keys setting (Caps Lock → Control) turned out to override `hidutil`. Etienne set Caps Lock → Caps Lock for both keyboards.
 - If the keyboard check shows home-row mod misfires after two tuning rounds of `SHIFT_FLOW_TAP_TERM`, PR 1 ships the F13 keys and the typing profile with the mods kept on row 1 and NUMBERS unchanged, and the PR body says so — the F13 keys must not wait for the mods.
 - Design agreed by Etienne (2026-12-10): design B, phases 0–3.
