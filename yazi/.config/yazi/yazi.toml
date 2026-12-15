@@ -9,6 +9,11 @@ run = '"$HOME/.config/yazi/bin/markdown-read" %s1'
 block = true
 desc = "Read with glow"
 
+[[opener.markdown]]
+run = '"$HOME/.config/yazi/bin/markdown-browse" %s1'
+orphan = true
+desc = "Open in browser"
+
 [[open.prepend_rules]]
 url = "*.md"
 use = "markdown"

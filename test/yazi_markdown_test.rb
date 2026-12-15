@@ -5,7 +5,9 @@ require "open3"
 require "tmpdir"
 require_relative "isolated_git"
 
-# `markdown-read` shows markdown in glow with Mermaid as text.
+load File.expand_path("../yazi/.config/yazi/bin/markdown-browse", __dir__)
+
+# `markdown-read` shows markdown in glow with Mermaid as text; `markdown-browse` opens it in the browser.
 class YaziMarkdownTest < Minitest::Test
   BIN = File.expand_path("../yazi/.config/yazi/bin", __dir__)
   GLOW_STUB = <<~SH.freeze
@@ -52,6 +54,57 @@ class YaziMarkdownTest < Minitest::Test
     assert_equal("-p\n#{@file}\n", log("glow-args"))
   end
 
+  #: () -> void
+  def test_browse_opens_a_page_for_the_file
+    status = browse([ @file ])
+
+    assert_equal(0, status)
+    assert_match(/<title>note\.md<\/title>/, File.read(opened_page))
+  end
+
+  #: () -> void
+  def test_browse_names_the_page_after_the_file
+    browse([ @file ])
+
+    assert_equal("note.html", File.basename(opened_page))
+  end
+
+  #: () -> void
+  def test_browse_refuses_a_missing_file
+    _, err = capture_io { assert_equal(2, browse([ File.join(@dir, "gone.md") ])) }
+
+    assert_match(/usage: markdown-browse/, err)
+  end
+
+  #: () -> void
+  def test_the_page_holds_the_source_as_an_escaped_string
+    html = MarkdownBrowse.new([]).page("a </script> b", @file)
+
+    assert_includes(html, 'marked.parse("a <\/script> b")')
+  end
+
+  #: () -> void
+  def test_the_page_resolves_links_from_the_file_folder
+    html = MarkdownBrowse.new([]).page("", "/notes/my notes/a.md")
+
+    assert_includes(html, '<base href="file:///notes/my%20notes/">')
+  end
+
+  #: () -> void
+  def test_the_page_escapes_the_title
+    html = MarkdownBrowse.new([]).page("", "/notes/<b>.md")
+
+    assert_includes(html, "<title>&lt;b&gt;.md</title>")
+  end
+
+  #: () -> void
+  def test_the_page_pins_its_scripts_to_a_major_version
+    html = MarkdownBrowse.new([]).page("", @file)
+
+    assert_includes(html, "npm/marked@15/")
+    assert_includes(html, "npm/mermaid@11/")
+  end
+
   private
 
   #: (mermaid_show: String?) -> void
@@ -60,6 +113,17 @@ class YaziMarkdownTest < Minitest::Test
     env = { "PATH" => "#{@bin}:/usr/bin:/bin", "STUB_LOG" => @dir, "MERMAID_SHOW" => path }
     _, status = Open3.capture2e(env, File.join(BIN, "markdown-read"), @file)
     assert(status.success?, "markdown-read failed")
+  end
+
+  #: (Array[String] argv) -> Integer
+  def browse(argv)
+    opener = stub("opener", "#!/bin/sh\nprintf '%s' \"$1\" > \"#{@dir}/opened\"\n")
+    MarkdownBrowse.new(argv, opener: opener, dir: File.join(@dir, "pages")).run
+  end
+
+  #: () -> String
+  def opened_page
+    log("opened")
   end
 
   #: (String name, String body) -> String

@@ -1,0 +1,97 @@
+#!/usr/bin/env ruby
+# Opens a markdown file in the browser, with Mermaid diagrams drawn by mermaid.js.
+#
+#   markdown-browse <file>
+#
+# The page loads marked, mermaid and github-markdown-css from jsDelivr.
+require "erb"
+require "fileutils"
+require "json"
+require "tmpdir"
+
+# Writes an HTML page for one markdown file and opens it.
+class MarkdownBrowse
+  USAGE = "usage: markdown-browse <file>".freeze
+  TEMPLATE = <<~HTML.freeze
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <title>%<title>s</title>
+    <base href="%<base>s">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5/github-markdown.min.css">
+    <style>body { box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 32px; }</style>
+    </head>
+    <body class="markdown-body">
+    <main id="content"></main>
+    <script type="module">
+    import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js";
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    const content = document.getElementById("content");
+    content.innerHTML = marked.parse(%<source>s);
+    for (const code of content.querySelectorAll("code.language-mermaid")) {
+      const diagram = document.createElement("div");
+      diagram.className = "mermaid";
+      diagram.textContent = code.textContent;
+      code.parentElement.replaceWith(diagram);
+    }
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "default" });
+    await mermaid.run();
+    </script>
+    </body>
+    </html>
+  HTML
+
+  #: (Array[String] argv, ?opener: String, ?dir: String) -> void
+  def initialize(argv, opener: default_opener, dir: File.join(Dir.tmpdir, "markdown-browse"))
+    @argv = argv
+    @opener = opener
+    @dir = dir
+  end
+
+  #: () -> Integer
+  def run
+    path = @argv.first
+    return usage unless @argv.size == 1 && File.file?(path.to_s)
+
+    system(@opener, write_page(File.expand_path(path))) ? 0 : 1
+  end
+
+  # Builds the page; the source goes in as a JSON string with "</" escaped, so it cannot close the script tag.
+  #: (String markdown, String path) -> String
+  def page(markdown, path)
+    format(TEMPLATE, title: ERB::Util.html_escape(File.basename(path)), base: base_href(path),
+                     source: JSON.generate(markdown).gsub("</", "<\\/"))
+  end
+
+  private
+
+  #: () -> Integer
+  def usage
+    warn(USAGE)
+    2
+  end
+
+  #: (String path) -> String
+  def write_page(path)
+    FileUtils.mkdir_p(@dir)
+    html = File.join(@dir, "#{File.basename(path, '.*')}.html")
+    File.write(html, page(File.read(path), path))
+    html
+  end
+
+  # Points relative links and images at the markdown file's folder.
+  #: (String path) -> String
+  def base_href(path)
+    folder = File.dirname(path).split("/").map { |part| ERB::Util.url_encode(part) }.join("/")
+    ERB::Util.html_escape("file://#{folder}/")
+  end
+
+  #: () -> String
+  def default_opener
+    RUBY_PLATFORM.include?("darwin") ? "open" : "xdg-open"
+  end
+end
+
+exit(MarkdownBrowse.new(ARGV).run) if $PROGRAM_NAME == __FILE__

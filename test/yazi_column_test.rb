@@ -121,6 +121,11 @@ class YaziColumnTest < Minitest::Test
   end
 
   #: () -> void
+  def test_the_shared_config_offers_markdown_in_the_browser
+    assert_match(%r{^run = '"\$HOME/\.config/yazi/bin/markdown-browse" %s1'\norphan = true$}, shared_text)
+  end
+
+  #: () -> void
   def test_the_shared_config_leaves_glow_its_word_wrap
     refute_match(/-w 0/, shared_text)
   end
