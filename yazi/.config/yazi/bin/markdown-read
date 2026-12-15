@@ -1,0 +1,12 @@
+#!/bin/sh
+# Show a markdown file in glow, with each Mermaid fence drawn as text.
+# Usage: markdown-read <file>
+# When mermaid-show fails, glow shows the file as it is.
+file=$1
+mermaid_show=${MERMAID_SHOW:-$HOME/.claude/skills/diagrams/scripts/mermaid-show}
+
+if rendered=$("$mermaid_show" --markdown < "$file" 2>/dev/null); then
+  printf '%s\n' "$rendered" | glow -p -
+else
+  glow -p "$file"
+fi
