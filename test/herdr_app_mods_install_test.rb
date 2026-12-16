@@ -2,6 +2,7 @@
 require "minitest/autorun"
 require "fileutils"
 require "open3"
+require "shellwords"
 require "tmpdir"
 require_relative "isolated_git"
 
@@ -12,7 +13,11 @@ class HerdrAppModsInstallTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
   SCRIPT = File.join(REPO_ROOT, "install/tasks/55_install_herdr_app_mods.sh")
   ENTRY = "space-folders=jankeesvw/herdr-space-folders:mods/space-folders".freeze
-  FINDER_ENTRY = "space-finder=eirvandelden/herdr-space-finder:mods/space-finder".freeze
+  FINDER_PIN = "space-finder=eirvandelden/herdr-space-finder@%s:mods/space-finder".freeze
+  FINDER = "eirvandelden/herdr-space-finder".freeze
+  LAYOUT = "eirvandelden/herdr-right-sidebar-layout".freeze
+  GOLDEN = "eirvandelden/herdr-golden-ratio".freeze
+  UTILS = File.join(REPO_ROOT, "install/utils.sh")
 
   def setup
     @tmp = Dir.mktmpdir("mods-install")
@@ -35,7 +40,8 @@ class HerdrAppModsInstallTest < Minitest::Test
     assert_path_exists(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders/mod.json"))
     assert_equal(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders"), File.readlink(link))
     assert_equal(File.join(mods_dir, "eirvandelden/herdr-space-finder/mods/space-finder"), File.readlink(finder_link))
-    assert_equal([ "check #{finder_link}", "check #{link}" ], stub_calls.sort)
+    expected = [ finder_link, link, golden_link, mod_link("tabs-right"), mod_link("pane-right") ].map { |path| "check #{path}" }
+    assert_equal(expected.sort, stub_calls.sort)
     assert_match(/restart/, stdout + stderr)
   end
 
@@ -105,7 +111,168 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def test_packages_conf_lists_space_finder
-    assert_includes(bash_array("HERDR_APP_MODS"), FINDER_ENTRY)
+    assert_includes(bash_array("HERDR_APP_MODS"), "space-finder=eirvandelden/herdr-space-finder@0.2.0:mods/space-finder")
+  end
+
+  def test_packages_conf_lists_golden_ratio
+    assert_includes(bash_array("HERDR_APP_MODS"), "golden-ratio=eirvandelden/herdr-golden-ratio@0.1.0:mods/golden-ratio")
+  end
+
+  def test_packages_conf_defines_herdr_app_layouts
+    assert_equal([ "right=eirvandelden/herdr-right-sidebar-layout@0.1.0" ], bash_array("HERDR_APP_LAYOUTS"))
+  end
+
+  def test_a_layout_links_its_json_and_each_mod_folder
+    _stdout, stderr, status = run_task
+
+    assert_predicate(status, :success?, stderr)
+    clone = File.join(mods_dir, LAYOUT)
+    assert_equal(File.join(clone, "layouts/right.json"), File.readlink(layout_link))
+    assert_equal(File.join(clone, "mods/tabs-right"), File.readlink(mod_link("tabs-right")))
+    assert_equal(File.join(clone, "mods/pane-right"), File.readlink(mod_link("pane-right")))
+    assert_equal(File.join(mods_dir, GOLDEN, "mods/golden-ratio"), File.readlink(golden_link))
+  end
+
+  def test_a_layout_runs_the_check_on_each_mod_link
+    run_task
+
+    assert_includes(stub_calls, "check #{mod_link('tabs-right')}")
+    assert_includes(stub_calls, "check #{mod_link('pane-right')}")
+  end
+
+  def test_a_pinned_mod_checks_out_its_tag_detached
+    run_task
+
+    assert_equal("0.1.0", describe(GOLDEN))
+    assert_equal("0.1.0", describe(LAYOUT))
+    assert_equal("0.2.0", describe(FINDER))
+    refute(attached?(GOLDEN), "a pinned clone must stay detached")
+  end
+
+  def test_a_pinned_mod_never_pulls
+    run_task
+    before = head(GOLDEN)
+    push_upstream("mods/golden-ratio/extra.js", "// new", work: "golden_work")
+
+    _stdout, stderr, status = run_task
+
+    assert_predicate(status, :success?, stderr)
+    assert_equal(before, head(GOLDEN))
+    refute_path_exists(File.join(golden_link, "extra.js"))
+  end
+
+  def test_a_pinned_mod_at_its_tag_does_not_fetch
+    run_task
+    FileUtils.mv(File.join(@base, GOLDEN), File.join(@tmp, "unreachable"))
+
+    _stdout, stderr, status = run_task
+
+    assert_predicate(status, :success?, stderr)
+  end
+
+  def test_a_changed_pin_moves_the_clone_to_the_new_tag
+    _out, err, status = install_mods(FINDER_PIN % "0.2.0")
+    assert_predicate(status, :success?, err)
+
+    _out, err, status = install_mods(FINDER_PIN % "0.1.0")
+
+    assert_predicate(status, :success?, err)
+    assert_equal("0.1.0", describe(FINDER))
+  end
+
+  def test_an_entry_that_loses_its_pin_returns_to_the_default_branch
+    install_mods(FINDER_PIN % "0.1.0")
+
+    _out, err, status = install_mods("space-finder=#{FINDER}:mods/space-finder")
+
+    assert_predicate(status, :success?, err)
+    assert(attached?(FINDER), "an unpinned clone sits on its branch")
+    assert_equal("0.2.0", describe(FINDER))
+  end
+
+  def test_an_unknown_tag_fails_naming_repo_and_tag
+    _out, err, status = install_mods(FINDER_PIN % "9.9.9")
+
+    refute_predicate(status, :success?)
+    assert_match(%r{#{FINDER} has no tag 9\.9\.9}, err)
+  end
+
+  def test_one_repo_with_two_pins_fails_before_any_clone
+    _out, err, status = run_functions(
+      "herdr_app_pins_agree #{Shellwords.escape(FINDER_PIN % '0.1.0')} right=#{FINDER}@0.2.0; install_herdr_app_mods x"
+    )
+
+    refute_predicate(status, :success?)
+    assert_match(%r{#{FINDER}.*0\.1\.0.*0\.2\.0}, err)
+    refute_path_exists(File.join(mods_dir, FINDER))
+  end
+
+  def test_a_failed_check_after_a_tag_move_names_the_previous_tag
+    install_mods(FINDER_PIN % "0.1.0")
+
+    _out, err, status = install_mods(FINDER_PIN % "0.2.0", check_status: 1)
+
+    refute_predicate(status, :success?)
+    assert_match(/Set the pin back to 0\.1\.0/, err)
+    refute_match(/ORIG_HEAD/, err)
+  end
+
+  def test_a_failed_check_without_a_move_names_no_rollback
+    install_mods(FINDER_PIN % "0.2.0")
+
+    _out, err, status = install_mods(FINDER_PIN % "0.2.0", check_status: 1)
+
+    refute_predicate(status, :success?)
+    assert_match(/did not move/, err)
+    refute_match(/ORIG_HEAD|pin back/i, err)
+  end
+
+  def test_a_layout_without_its_json_fails_naming_repo_and_file
+    _out, err, status = install_layouts("nope=#{FINDER}@0.2.0")
+
+    refute_predicate(status, :success?)
+    assert_match(%r{#{FINDER}.*layouts/nope\.json}, err)
+    refute(File.symlink?(File.join(@home, ".config/herdr-app/layouts/nope.json")))
+  end
+
+  def test_a_layout_refuses_a_foreign_file_at_the_layout_link
+    FileUtils.mkdir_p(File.dirname(layout_link))
+    File.write(layout_link, "{}")
+
+    _stdout, stderr, status = run_task
+
+    refute_predicate(status, :success?)
+    assert_match(/right\.json/, stderr)
+    refute(File.symlink?(layout_link), "the foreign file was replaced")
+  end
+
+  def test_a_layout_refuses_a_foreign_folder_at_a_mod_link
+    FileUtils.mkdir_p(mod_link("tabs-right"))
+
+    _stdout, stderr, status = run_task
+
+    refute_predicate(status, :success?)
+    assert_match(/tabs-right/, stderr)
+    refute(File.symlink?(mod_link("tabs-right")), "the foreign folder was replaced")
+    refute(File.symlink?(layout_link), "the layout link came before the refusal")
+  end
+
+  def test_a_second_pinned_run_changes_nothing
+    run_task
+    before = snapshot([ GOLDEN, FINDER ])
+
+    run_task
+
+    assert_equal(before, snapshot([ GOLDEN, FINDER ]))
+  end
+
+  def test_a_second_layout_run_changes_nothing
+    run_task
+    before = snapshot([ LAYOUT ])
+
+    run_task
+
+    assert_equal(before, snapshot([ LAYOUT ]))
   end
 
   def test_install_sh_runs_the_task_after_stow
@@ -125,8 +292,53 @@ class HerdrAppModsInstallTest < Minitest::Test
   private
 
   def mods_dir = File.join(@tmp, "mods")
-  def link = File.join(@home, ".config/herdr-app/mods/space-folders")
-  def finder_link = File.join(@home, ".config/herdr-app/mods/space-finder")
+  def link = mod_link("space-folders")
+  def finder_link = mod_link("space-finder")
+  def golden_link = mod_link("golden-ratio")
+  def mod_link(name) = File.join(@home, ".config/herdr-app/mods", name)
+  def layout_link = File.join(@home, ".config/herdr-app/layouts/right.json")
+
+  def clone(repository) = File.join(mods_dir, repository)
+  def head(repository) = capture(clone(repository), "rev-parse", "HEAD")
+  def describe(repository) = capture(clone(repository), "describe", "--tags", "--exact-match")
+  def attached?(repository) = system(IsolatedGit::ENVIRONMENT, "git", "-C", clone(repository), "symbolic-ref", "-q", "HEAD", out: File::NULL)
+
+  def snapshot(repositories)
+    links = Dir.glob(File.join(@home, ".config/herdr-app/**/*"), File::FNM_DOTMATCH).select { |path| File.symlink?(path) }
+    heads = repositories.map { |repository| [ head(repository), capture(clone(repository), "reflog") ] }
+    [ links.to_h { |path| [ path, File.readlink(path) ] }, heads ]
+  end
+
+  def capture(directory, *arguments)
+    stdout, = Open3.capture2(IsolatedGit::ENVIRONMENT, "git", "-C", directory, *arguments, err: File::NULL)
+    stdout.strip
+  end
+
+  def install_mods(*entries, check_status: 0)
+    run_functions("install_herdr_app_mods #{entries.shelljoin}", check_status: check_status)
+  end
+
+  def install_layouts(*entries, check_status: 0)
+    run_functions("install_herdr_app_layouts #{entries.shelljoin}", check_status: check_status)
+  end
+
+  def run_functions(body, check_status: 0)
+    write_stub
+    Open3.capture3(task_env(check_status: check_status), "/bin/bash", "-c", %(set -euo pipefail; source "#{UTILS}"; #{body}))
+  end
+
+  def write_stub
+    File.write(File.join(@bin, "herdr-app"), "#!/bin/sh\necho \"$*\" >> \"$STUB_LOG\"\nexit \"$STUB_CHECK_STATUS\"\n")
+    FileUtils.chmod(0o755, File.join(@bin, "herdr-app"))
+  end
+
+  def task_env(check_status: 0, stub: true)
+    IsolatedGit::ENVIRONMENT.merge(
+      "PATH" => [ (@bin if stub), "/usr/bin", "/bin" ].compact.join(":"), "HOME" => @home, "STUB_LOG" => log_path,
+      "STUB_CHECK_STATUS" => check_status.to_s, "HERDR_APP_HOME" => nil,
+      "HERDR_APP_MODS_GIT_BASE" => @base, "HERDR_APP_MODS_DIR" => mods_dir
+    )
+  end
   def log_path = File.join(@tmp, "herdr-app.log")
 
   def stub_calls
@@ -134,38 +346,51 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def run_task(check_status: 0, stub: true)
-    File.write(File.join(@bin, "herdr-app"), "#!/bin/sh\necho \"$*\" >> \"$STUB_LOG\"\nexit \"$STUB_CHECK_STATUS\"\n") if stub
-    FileUtils.chmod(0o755, File.join(@bin, "herdr-app")) if stub
-    env = IsolatedGit::ENVIRONMENT.merge(
-      "PATH" => [ (@bin if stub), "/usr/bin", "/bin" ].compact.join(":"), "HOME" => @home, "STUB_LOG" => log_path,
-      "STUB_CHECK_STATUS" => check_status.to_s, "HERDR_APP_HOME" => nil,
-      "HERDR_APP_MODS_GIT_BASE" => @base, "HERDR_APP_MODS_DIR" => mods_dir
-    )
-    Open3.capture3(env, "/bin/bash", SCRIPT)
+    write_stub if stub
+    Open3.capture3(task_env(check_status: check_status, stub: stub), "/bin/bash", SCRIPT)
   end
 
   def make_upstream
-    make_bare("jankeesvw/herdr-space-folders", "space-folders", work: "upstream_work")
-    make_bare("eirvandelden/herdr-space-finder", "space-finder", work: "finder_work")
+    make_bare("jankeesvw/herdr-space-folders", [ "mods/space-folders/mod.json" ], work: "upstream_work")
+    make_bare(FINDER, [ "mods/space-finder/mod.json" ], work: "finder_work", tags: %w[0.1.0 0.2.0])
+    make_bare(GOLDEN, [ "mods/golden-ratio/mod.json" ], work: "golden_work")
+    make_bare(LAYOUT, %w[layouts/right.json mods/tabs-right/mod.json mods/pane-right/mod.json], work: "layout_work")
   end
 
-  def make_bare(repository, mod, work:)
+  # Every pin that packages.conf names for a repository becomes a tag, so editing a pin never turns the suite red.
+  def pins_for(repository)
+    entries = bash_array("HERDR_APP_MODS") + bash_array("HERDR_APP_LAYOUTS")
+    entries.filter_map { |entry| entry.split("=", 2).last.split(":").first.split("@", 2) }
+           .select { |repo, pin| repo == repository && pin }.map(&:last)
+  end
+
+  def make_bare(repository, files, work:, tags: [])
     bare = File.join(@base, repository)
     upstream_work = File.join(@tmp, work)
     FileUtils.mkdir_p(File.dirname(bare))
     git(@tmp, "init", "--quiet", "--initial-branch=main", upstream_work)
-    FileUtils.mkdir_p(File.join(upstream_work, "mods/#{mod}"))
-    File.write(File.join(upstream_work, "mods/#{mod}/mod.json"), "{}")
+    files.each do |file|
+      FileUtils.mkdir_p(File.dirname(File.join(upstream_work, file)))
+      File.write(File.join(upstream_work, file), "{}")
+    end
     git(upstream_work, "add", "-A")
     commit(upstream_work, "initial")
+    (tags + pins_for(repository)).uniq.sort_by { |tag| Gem::Version.new(tag) }.each { |tag| tag_release(upstream_work, tag) }
     git(@tmp, "clone", "--quiet", "--bare", upstream_work, bare)
     git(upstream_work, "remote", "add", "origin", bare)
     git(upstream_work, "fetch", "--quiet", "origin")
     git(upstream_work, "branch", "--set-upstream-to=origin/main", "main")
   end
 
-  def push_upstream(path, content)
-    upstream_work = File.join(@tmp, "upstream_work")
+  def tag_release(directory, tag)
+    File.write(File.join(directory, "VERSION"), tag)
+    git(directory, "add", "-A")
+    commit(directory, "release #{tag}")
+    git(directory, "tag", tag)
+  end
+
+  def push_upstream(path, content, work: "upstream_work")
+    upstream_work = File.join(@tmp, work)
     File.write(File.join(upstream_work, path), content)
     git(upstream_work, "add", "-A")
     commit(upstream_work, "more")
