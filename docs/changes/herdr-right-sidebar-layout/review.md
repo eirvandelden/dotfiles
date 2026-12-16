@@ -23,3 +23,21 @@ No `REVIEW.md` or `REVIEW.local.md` at the repository root: the reviewer's defau
 Bugs: the round 2 fix holds. The `moved` advice now has three cases, and each names a way back that works: `was` is a tag, so set the pin back (this covers a dropped pin too); the entry has a pin and `was` is a commit, so remove the pin; no pin and a commit, so check out that commit. The two changed tests assert the full advice text and refute the other cases. Security: no finding; every git argument still comes from `packages.conf`. Compliance: each new commit holds one change; the regression test came before the fix. Design: the extra `[tag]` argument keeps design A's shape.
 
 No findings.
+
+## Round 4 — 2026-12-16T20:48:05Z — ce78ab51
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root: the reviewer's default passes apply. This round reads the two commits after round 3: `049995e2` (test) and `ce78ab51` (the Personal pair in `settings.json`, with a plan decision). `bin/test test/herdr_app_look_test.rb` passes (5 runs, 28 assertions). Rubocop on the look test passes and `settings.json` parses. The full `bin/test` run has one failure, `MobileToolingTest#test_both_registrations_disable_sentry_telemetry`. `origin/main` (`9383068a`) does hold `MOBILEBUILDMCP_SENTRY_DISABLED = "true"`, under `[mcp_servers.MobileBuildMCP.env]`; the test's `codex_block` stops before that subtable, so the test fails on main too. This branch does not touch it: it needs its own branch (playbook rule 25), not a finding here.
+
+Bugs: none. herdr-app's own `AGENTS.md` documents the settings `theme` as "a theme name or `{light, dark}`; used where the layout sets none", and the pinned `herdr-right-sidebar-layout@0.1.0` `right.json` has no root `theme`, so the right layout shows the Personal pair. Security: no finding. Compliance: the test came before the change. Design: a global `theme` that also colours main is the decision Etienne recorded.
+
+- [x] Nit: `herdr-app-look.md` still says "The root theme of the layout repository's `right.json` names the pair." The `0.1.0` release has no root `theme`; `settings.json` `theme` names the pair now. An agent that follows the reference looks for the pair in the wrong file. Name `settings.json` there — `agents/.agents/skills/dotfiles-maintenance/references/herdr-app-look.md:7` → fixed (Name settings.json as the place that holds the theme pair)
+- [x] Nit: The plan's Proof entry for the look test lists the tests it keeps and omits the new `test_settings_name_the_personal_theme_pair`. Add it, so `## Proof` names every test the branch holds — `docs/changes/herdr-right-sidebar-layout/plan.md:260` → fixed (Check that each theme named in settings.json has a theme file)
+- [x] Nit: `assert_equal(PERSONAL_PAIR, settings["theme"])` restates a configuration value; playbook rule 3 says configuration has no tests. The check that each named theme has a theme file is a real link between two files. Keep that check for whatever `settings["theme"]` names and drop the value equality, or dismiss with a reason — `test/herdr_app_look_test.rb:25` → fixed (Check that each theme named in settings.json has a theme file)
+
+## Round 5 — 2026-12-16T21:04:50Z — eeea5492
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root: the reviewer's default passes apply. This round reads the two commits after round 4: `6b0471b0` (the look test checks each theme `settings.json` names, plus the plan's Proof entry) and `eeea5492` (the look reference names `settings.json`). `bin/test test/herdr_app_look_test.rb` passes (5 runs, 27 assertions). Rubocop on the look test passes. The full `bin/test` run has one failure, `MobileToolingTest#test_both_registrations_disable_sentry_telemetry`, the same main failure round 4 recorded; this branch does not touch it.
+
+Bugs: the round 4 fixes hold. `test_settings_theme_names_existing_theme_files` checks every name in `settings["theme"]` against `themes/` and no longer restates the value; `Hash(nil)` lets a settings file without `theme` pass, which herdr-app allows. The plan's Proof entry names the renamed test. The reference now says `settings.json` holds the pair, and no other line in it points at a root theme in `right.json`. Security: no finding. Compliance: each commit holds one change. Design: unchanged.
+
+No findings.
