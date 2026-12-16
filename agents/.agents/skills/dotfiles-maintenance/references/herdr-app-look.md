@@ -4,7 +4,7 @@ The `right` layout puts the sidebar on the right. It lives in `eirvandelden/herd
 
 ## The themes
 
-The package holds two themes in `herdr-app/.config/herdr-app/themes/`: `solunized-light-blue` and `solunized-dark-blue`. Each file is a byte-for-byte copy of a Dist theme. The solunized repository generates the Dist themes with `ruby generate_themes.rb`. The root theme of the layout repository's `right.json` names the pair.
+The package holds two themes in `herdr-app/.config/herdr-app/themes/`: `solunized-light-blue` and `solunized-dark-blue`. Each file is a byte-for-byte copy of a Dist theme. The solunized repository generates the Dist themes with `ruby generate_themes.rb`. The `theme` in `settings.json` names the pair; the layout release has no root theme.
 
 Copy the Dist themes after each change in the solunized repository. Run the loop from the root of the dotfiles repository:
 
