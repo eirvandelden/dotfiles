@@ -225,19 +225,21 @@ class HerdrAppModsInstallTest < Minitest::Test
     _out, err, status = install_mods(FINDER_PIN % "0.2.0", check_status: 1)
 
     refute_predicate(status, :success?)
-    assert_match(/Remove the pin/, err)
-    refute_match(/pin back|ORIG_HEAD/, err)
+    assert_includes(err, "Remove the pin from packages.conf and run the task again. If a restart")
+    refute_match(/pin back|ORIG_HEAD|checkout/, err)
   end
 
-  def test_a_failed_check_after_leaving_an_untagged_detached_commit_names_no_pull_rollback
+  def test_a_failed_check_after_leaving_an_untagged_detached_commit_names_only_the_checkout
     2.times { |n| push_upstream("CHANGELOG", "change #{n}", work: "finder_work") }
     install_mods("space-finder=#{FINDER}:mods/space-finder")
     git(clone(FINDER), "checkout", "--quiet", "--detach", "HEAD~1")
+    sha = head(FINDER)[0, 7]
 
     _out, err, status = install_mods("space-finder=#{FINDER}:mods/space-finder", check_status: 1)
 
     refute_predicate(status, :success?)
-    refute_match(/ORIG_HEAD/, err)
+    assert_match(/go back with: git -C #{Regexp.escape(clone(FINDER))} checkout #{sha}\w* If a restart/, err)
+    refute_match(/ORIG_HEAD|pin/i, err)
   end
 
   def test_a_failed_check_without_a_move_names_no_rollback
