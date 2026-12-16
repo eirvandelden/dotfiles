@@ -228,6 +228,17 @@ class HerdrAppModsInstallTest < Minitest::Test
     refute_match(/pin back|ORIG_HEAD/, err)
   end
 
+  def test_a_failed_check_after_leaving_an_untagged_detached_commit_names_no_pull_rollback
+    2.times { |n| push_upstream("CHANGELOG", "change #{n}", work: "finder_work") }
+    install_mods("space-finder=#{FINDER}:mods/space-finder")
+    git(clone(FINDER), "checkout", "--quiet", "--detach", "HEAD~1")
+
+    _out, err, status = install_mods("space-finder=#{FINDER}:mods/space-finder", check_status: 1)
+
+    refute_predicate(status, :success?)
+    refute_match(/ORIG_HEAD/, err)
+  end
+
   def test_a_failed_check_without_a_move_names_no_rollback
     install_mods(FINDER_PIN % "0.2.0")
 

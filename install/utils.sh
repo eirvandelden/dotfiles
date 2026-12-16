@@ -698,14 +698,20 @@ herdr_app_mod_was() {
   fi
 }
 
+herdr_app_mod_detached() {
+  # Usage: herdr_app_mod_detached <clone dir>   (prints yes when the clone sits on a detached HEAD; call before the sync)
+  [[ -d "$1/.git" ]] || return 0
+  git -C "$1" symbolic-ref -q HEAD >/dev/null || echo yes
+}
+
 herdr_app_mod_state() {
-  # Usage: herdr_app_mod_state <clone dir> <was> <tag>   (after the sync: cloned|kept|moved|pulled)
-  local dir="$1" was="$2" tag="${3:-}" before
+  # Usage: herdr_app_mod_state <clone dir> <was> <tag> [detached]   (after the sync: cloned|kept|moved|pulled)
+  local dir="$1" was="$2" tag="${3:-}" detached="${4:-}" before
   [[ -n "$was" ]] || { echo cloned; return 0; }
   before="$(git -C "$dir" rev-parse -q --verify "$was^{commit}" || true)"
   if [[ "$before" == "$(git -C "$dir" rev-parse HEAD)" ]]; then
     echo kept
-  elif [[ -n "$tag" ]] || git -C "$dir" rev-parse -q --verify "refs/tags/$was" >/dev/null; then
+  elif [[ -n "$tag" || -n "$detached" ]]; then
     echo moved
   else
     echo pulled
@@ -773,7 +779,7 @@ install_herdr_app_mods() {
   local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
   local mods_dir="${HERDR_APP_MODS_DIR:-$HOME/.local/share/herdr-app-mods}"
   local links_dir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"
-  local entry name rest repo tag path link was state
+  local entry name rest repo tag path link was detached state
   for entry in "$@"; do
     [[ -z "$entry" ]] && continue
     [[ "$entry" == *=*/*:* ]] || die "herdr-app mod: expected <name>=<owner>/<repo>[@X.Y.Z]:<path>, got: $entry"
@@ -791,9 +797,10 @@ install_herdr_app_mods() {
     herdr_app_mod_link_ok "$link" "$mods_dir" || die "herdr-app mod: $link is not a link into $mods_dir; leaving it alone"
 
     was="$(herdr_app_mod_was "$mods_dir/$repo")"
+    detached="$(herdr_app_mod_detached "$mods_dir/$repo")"
     log "herdr-app mod: syncing $name from $repo${tag:+ at $tag}"
     herdr_app_mod_sync "$mods_dir/$repo" "$base/$repo" "$tag"
-    state="$(herdr_app_mod_state "$mods_dir/$repo" "$was" "$tag")"
+    state="$(herdr_app_mod_state "$mods_dir/$repo" "$was" "$tag" "$detached")"
     [[ -d "$mods_dir/$repo/$path" ]] || die "herdr-app mod: $repo has no folder $path"
     mkdir -p "$links_dir"
     ln -sfn "$mods_dir/$repo/$path" "$link"
@@ -812,7 +819,7 @@ install_herdr_app_layouts() {
   local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
   local mods_dir="${HERDR_APP_MODS_DIR:-$HOME/.local/share/herdr-app-mods}"
   local home_dir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
-  local entry name repo tag clone layout_link folder mod was state
+  local entry name repo tag clone layout_link folder mod was detached state
   for entry in "$@"; do
     [[ -z "$entry" ]] && continue
     [[ "$entry" == *=*/* && "$entry" != *:* ]] || die "herdr-app layout: expected <name>=<owner>/<repo>[@X.Y.Z], got: $entry"
@@ -829,9 +836,10 @@ install_herdr_app_layouts() {
     herdr_app_mod_link_ok "$layout_link" "$mods_dir" || die "herdr-app layout: $layout_link is not a link into $mods_dir; leaving it alone"
 
     was="$(herdr_app_mod_was "$clone")"
+    detached="$(herdr_app_mod_detached "$clone")"
     log "herdr-app layout: syncing $name from $repo${tag:+ at $tag}"
     herdr_app_mod_sync "$clone" "$base/$repo" "$tag"
-    state="$(herdr_app_mod_state "$clone" "$was" "$tag")"
+    state="$(herdr_app_mod_state "$clone" "$was" "$tag" "$detached")"
     [[ -f "$clone/layouts/$name.json" ]] || die "herdr-app layout: $repo has no file layouts/$name.json"
 
     for folder in "$clone"/mods/*/; do
