@@ -743,12 +743,21 @@ herdr_app_mod_check() {
   herdr-app check "$2" || herdr_app_mod_check_failed "$1" "$3" "$4" "${5:-}"
 }
 
+herdr_app_mod_moved_advice() {
+  # Usage: herdr_app_mod_moved_advice <clone dir> [was]   (a pin takes only a tag, so a commit gets another way back)
+  if [[ -n "${2:-}" ]] && git -C "$1" rev-parse -q --verify "refs/tags/$2" >/dev/null; then
+    echo "Set the pin back to $2 in packages.conf and run the task again."
+  else
+    echo "Remove the pin from packages.conf and run the task again, or go back with: git -C $1 checkout ${2:-the earlier commit}"
+  fi
+}
+
 herdr_app_mod_check_failed() {
   # Usage: herdr_app_mod_check_failed <name> <clone dir> <cloned|pulled|moved|kept> [was]
   local advice="Remove the link and the clone $2 to undo it."
   case "$3" in
     pulled) advice="Roll back with: git -C $2 reset --hard ORIG_HEAD" ;;
-    moved) advice="Set the pin back to ${4:-the earlier tag} in packages.conf and run the task again." ;;
+    moved) advice="$(herdr_app_mod_moved_advice "$2" "${4:-}")" ;;
     kept) advice="The clone did not move in this run." ;;
   esac
   die "herdr-app mod: herdr-app check failed for $1. The link now points at the failed version, so a restart can load it. $advice If a restart loaded it, ctrl-shift-l switches the layout back."
