@@ -217,6 +217,17 @@ class HerdrAppModsInstallTest < Minitest::Test
     refute_match(/ORIG_HEAD/, err)
   end
 
+  def test_a_failed_check_after_moving_off_a_branch_says_to_remove_the_pin
+    push_upstream("CHANGELOG", "after 0.2.0", work: "finder_work")
+    install_mods("space-finder=#{FINDER}:mods/space-finder")
+
+    _out, err, status = install_mods(FINDER_PIN % "0.2.0", check_status: 1)
+
+    refute_predicate(status, :success?)
+    assert_match(/Remove the pin/, err)
+    refute_match(/pin back|ORIG_HEAD/, err)
+  end
+
   def test_a_failed_check_without_a_move_names_no_rollback
     install_mods(FINDER_PIN % "0.2.0")
 
