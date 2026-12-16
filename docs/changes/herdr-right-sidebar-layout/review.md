@@ -1,0 +1,25 @@
+# Review: herdr-right-sidebar-layout
+
+## Round 1 — 2026-12-17T14:02:29Z — 2674603e
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root: the reviewer's default passes apply. The four herdr-app test files pass (46 runs). Rubocop, `shellcheck -x -S warning` and no-hardwrap pass on the changed files. Every test that `## Proof` names exists; no existing test was weakened. The full `bin/test` run has one failure, `MobileToolingTest#test_both_registrations_disable_sentry_telemetry`: `codex/.codex/config.toml` lacks `MOBILEBUILDMCP_SENTRY_DISABLED`. The branch sits on `origin/main` (`9383068a`) and does not touch that file, so the failure exists on main too: it needs its own branch (playbook rule 25), not a finding here.
+
+- [x] Important: The `moved` advice can name a commit that a pin cannot take. `herdr_app_mod_was` prints a short commit for a clone on its branch, and `herdr_app_mod_pin` resolves only `refs/tags/<tag>`. The first run after merge moves the space-finder clone from `main` to the `0.2.0` pin. When `herdr-app check` then fails, the message says "Set the pin back to <short sha> in packages.conf". Following it fails with "has no tag <short sha>". When `was` is not a tag, the advice must say to remove the pin (or name another way back that works) — `install/utils.sh:751` → fixed (Say to remove the pin when the moved clone was not on a tag)
+- [x] Nit: `herdr_app_mod_state` deviates from the signed design. The plan says `moved` when "`was` was detached"; the code tests whether `was` is a tag. A clone detached at an untagged commit, then unpinned, reports `pulled`, and the ORIG_HEAD advice then points at the branch tip before the pull, not at the earlier commit — `install/utils.sh:708` → fixed (Report a clone that left a detached commit as moved, not pulled)
+- [x] Nit: `herdr-app-cores.md` still documents the removed agent lists: the heading "The leader and the agent lists" and the sentence "`; d` lists the done agents and `; b` the blocked ones, from the `agents-done` and `agents-blocked` mods" — `agents/.agents/skills/dotfiles-maintenance/references/herdr-app-cores.md:45` → fixed (Remove the agent lists from the herdr-app cores reference)
+- [x] Nit: The comment "# herdr rewrites these in every mod folder on each start" stays in `.gitignore` with nothing under it — `.gitignore:45` → fixed (Remove the orphan comment from .gitignore)
+- [x] Nit: The test class comment still says task 55 only clones and fast-forwards mods; it does not mention layouts or pins — `test/herdr_app_mods_install_test.rb:9` → fixed (Update the mods install test comment for layouts and pins)
+
+## Round 2 — 2026-12-16T14:16:11Z — 6fa0ebbc
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root: the reviewer's default passes apply. The four herdr-app test files pass. `shellcheck -x -S warning` on `install/utils.sh` and task 55, rubocop on the four test files, and no-hardwrap on the changed markdown pass. All five round 1 findings hold in their fixes. No leftover reference to a moved file or a dropped glossary term remains outside the change folder. Security: no finding; every git argument comes from `packages.conf`.
+
+- [x] Nit: The `moved` advice for a commit that is not a tag fits neither case that reaches it. An unpinned entry whose clone sat detached at an untagged commit reports `moved` (round 1 fix), and the advice then says "Remove the pin from packages.conf", but that entry has no pin. For a pinned entry that left its branch, the alternative "go back with: git -C <clone> checkout <sha>" is undone by the next run, which re-pins; the plan's critique rejected that kind of advice. Make the advice depend on the tag: with a tag, say to remove the pin; without one, name the checkout only. `test_a_failed_check_after_leaving_an_untagged_detached_commit_names_no_pull_rollback` only refutes ORIG_HEAD, so it does not catch the wrong text — `install/utils.sh:757` → fixed (Give the moved advice a way back that fits whether the entry has a pin)
+
+## Round 3 — 2026-12-16T14:33:20Z — e05c477a
+
+No `REVIEW.md` or `REVIEW.local.md` at the repository root: the reviewer's default passes apply. The four herdr-app test files pass (31 runs, 131 assertions). `shellcheck -x -S warning` on `install/utils.sh` and task 55 and rubocop on the four test files pass. The full `bin/test` run has one failure, `MobileToolingTest#test_both_registrations_disable_sentry_telemetry`, the same one round 1 traced to main; this branch does not touch it.
+
+Bugs: the round 2 fix holds. The `moved` advice now has three cases, and each names a way back that works: `was` is a tag, so set the pin back (this covers a dropped pin too); the entry has a pin and `was` is a commit, so remove the pin; no pin and a commit, so check out that commit. The two changed tests assert the full advice text and refute the other cases. Security: no finding; every git argument still comes from `packages.conf`. Compliance: each new commit holds one change; the regression test came before the fix. Design: the extra `[tag]` argument keeps design A's shape.
+
+No findings.
