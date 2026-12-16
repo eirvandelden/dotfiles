@@ -30,7 +30,7 @@ The right sidebar layout (`layouts/right.json`, `mods/tabs-right`, `mods/pane-ri
 - `tabs-right`, `pane-right` and `right.json` are clones of shipped herdr-app files (`sheet-tabs`, `pane`, `main.json`) with listed hand edits and mirror edits; `test/herdr_app_look_test.rb` proves they differ from the shipped files only in those edits.
 - `right.json` sets its root `theme` to the Personal pair (`solunized-light-blue`, `solunized-dark-blue`), which only the dotfiles `herdr-app/themes/` ships; another person who installs the layout lacks those themes.
 - herdr-app writes `jsconfig.json` and `*.d.ts` into every mod folder it loads; after the move those folders are the clones.
-- `keys.json` `layout:right` is Etienne's own config and stays in dotfiles. `settings.json` holds no layout setting.
+- `keys.json` `layout:right` is Etienne's own config and stays in dotfiles. `settings.json` holds the Personal theme pair as its global `theme`, which the layout without a root theme uses; it holds no other layout setting.
 - `/bin/bash` 3.2 runs the install task: no associative arrays, and an empty array under `set -u` is unbound.
 - Never run stow (rule 12). The stowed change reaches `~/.config/herdr-app/` only through the main checkout after merge.
 - Approved permissions: create both GitHub repositories as public and push to them; agents tag `0.1.0` (signed) and create the GitHub Release in each new repository after its pull request merges; add `HERDR_APP_LAYOUTS`, the golden-ratio entry and the pins to `packages.conf`; the new repositories may add the dev tooling herdr-space-finder has (`package.json`, eslint, the node test runner). No gems, system tools, migrations or deploy files.
@@ -89,6 +89,7 @@ Dotfiles change, after both releases exist:
 
 ## Decisions
 
+- Set the Personal theme pair in settings.json, also colouring main — Etienne chose it over a right-only setting
 - Split the right layout into its own repository `eirvandelden/herdr-right-sidebar-layout`, released as a separate mod like herdr-space-finder — so it can be released on its own.
 - Start only after branch `right-layout-trim` is merged — the trim changes `layouts/right.json` and `tabs-right`.
 - The layout repository holds `layouts/right.json`, `tabs-right` and `pane-right`, with no history — keeping history with filter-repo was rejected.
