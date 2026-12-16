@@ -238,7 +238,7 @@ class HerdrAppModsInstallTest < Minitest::Test
     _out, err, status = install_mods("space-finder=#{FINDER}:mods/space-finder", check_status: 1)
 
     refute_predicate(status, :success?)
-    assert_match(/go back with: git -C #{Regexp.escape(clone(FINDER))} checkout #{sha}\w* If a restart/, err)
+    assert_match(/Go back with: git -C #{Regexp.escape(clone(FINDER))} checkout #{sha}\w*\. If a restart/, err)
     refute_match(/ORIG_HEAD|pin/i, err)
   end
 

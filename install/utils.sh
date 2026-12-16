@@ -741,29 +741,31 @@ herdr_app_pins_agree() {
 }
 
 herdr_app_mod_check() {
-  # Usage: herdr_app_mod_check <name> <link> <clone dir> <cloned|pulled|moved|kept> [was]
+  # Usage: herdr_app_mod_check <name> <link> <clone dir> <cloned|pulled|moved|kept> [was] [tag]
   if ! command -v herdr-app >/dev/null 2>&1; then
     log "herdr-app mod: herdr-app is not installed, skipping the check of $1."
     return 0
   fi
-  herdr-app check "$2" || herdr_app_mod_check_failed "$1" "$3" "$4" "${5:-}"
+  herdr-app check "$2" || herdr_app_mod_check_failed "$1" "$3" "$4" "${5:-}" "${6:-}"
 }
 
 herdr_app_mod_moved_advice() {
-  # Usage: herdr_app_mod_moved_advice <clone dir> [was]   (a pin takes only a tag, so a commit gets another way back)
+  # Usage: herdr_app_mod_moved_advice <clone dir> [was] [tag]   (a pin takes only a tag and the next run re-pins)
   if [[ -n "${2:-}" ]] && git -C "$1" rev-parse -q --verify "refs/tags/$2" >/dev/null; then
     echo "Set the pin back to $2 in packages.conf and run the task again."
+  elif [[ -n "${3:-}" ]]; then
+    echo "Remove the pin from packages.conf and run the task again."
   else
-    echo "Remove the pin from packages.conf and run the task again, or go back with: git -C $1 checkout ${2:-the earlier commit}"
+    echo "Go back with: git -C $1 checkout ${2:-the earlier commit}."
   fi
 }
 
 herdr_app_mod_check_failed() {
-  # Usage: herdr_app_mod_check_failed <name> <clone dir> <cloned|pulled|moved|kept> [was]
+  # Usage: herdr_app_mod_check_failed <name> <clone dir> <cloned|pulled|moved|kept> [was] [tag]
   local advice="Remove the link and the clone $2 to undo it."
   case "$3" in
     pulled) advice="Roll back with: git -C $2 reset --hard ORIG_HEAD" ;;
-    moved) advice="$(herdr_app_mod_moved_advice "$2" "${4:-}")" ;;
+    moved) advice="$(herdr_app_mod_moved_advice "$2" "${4:-}" "${5:-}")" ;;
     kept) advice="The clone did not move in this run." ;;
   esac
   die "herdr-app mod: herdr-app check failed for $1. The link now points at the failed version, so a restart can load it. $advice If a restart loaded it, ctrl-shift-l switches the layout back."
@@ -804,7 +806,7 @@ install_herdr_app_mods() {
     [[ -d "$mods_dir/$repo/$path" ]] || die "herdr-app mod: $repo has no folder $path"
     mkdir -p "$links_dir"
     ln -sfn "$mods_dir/$repo/$path" "$link"
-    herdr_app_mod_check "$name" "$link" "$mods_dir/$repo" "$state" "$was"
+    herdr_app_mod_check "$name" "$link" "$mods_dir/$repo" "$state" "$was" "$tag"
   done
 
   log "herdr-app mod: restart herdr-app from a plain terminal to load a changed mod."
@@ -855,7 +857,7 @@ install_herdr_app_layouts() {
       [[ -d "$folder" ]] || continue
       mod="$(basename "$folder")"
       ln -sfn "${folder%/}" "$home_dir/mods/$mod"
-      herdr_app_mod_check "$mod" "$home_dir/mods/$mod" "$clone" "$state" "$was"
+      herdr_app_mod_check "$mod" "$home_dir/mods/$mod" "$clone" "$state" "$was" "$tag"
     done
   done
 
