@@ -6,8 +6,9 @@ require "shellwords"
 require "tmpdir"
 require_relative "isolated_git"
 
-# Task 55 clones the herdr-app mods that packages.conf lists (HERDR_APP_MODS), fast-forwards them and links each
-# into the herdr-app home. These tests run the real script against a local bare repository
+# Task 55 clones the herdr-app mods (HERDR_APP_MODS) and layouts (HERDR_APP_LAYOUTS) that packages.conf lists and
+# links each into the herdr-app home. A pinned entry (@X.Y.Z) stays detached at its tag; an unpinned one is
+# fast-forwarded. These tests run the real script against a local bare repository
 # (HERDR_APP_MODS_GIT_BASE) with a stub `herdr-app` first on PATH, in a temporary HOME.
 class HerdrAppModsInstallTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
