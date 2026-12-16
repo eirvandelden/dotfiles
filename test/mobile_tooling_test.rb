@@ -40,7 +40,8 @@ class MobileToolingTest < Minitest::Test
   end
 
   def codex_block
-    block = File.read(CODEX_CONFIG)[/^\[mcp_servers\.MobileBuildMCP\]\n.*?(?=^\[|\z)/m]
+    # The table runs on through its own subtables, such as [mcp_servers.MobileBuildMCP.env].
+    block = File.read(CODEX_CONFIG)[/^\[mcp_servers\.MobileBuildMCP\]\n.*?(?=^\[(?!mcp_servers\.MobileBuildMCP\.)|\z)/m]
     assert(block, "config.toml has no [mcp_servers.MobileBuildMCP] block")
     block
   end
