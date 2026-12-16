@@ -650,35 +650,129 @@ herdr_app_mod_link_ok() {
   [[ -L "$link" && "$(readlink "$link")" == "$mods_dir"/* ]]
 }
 
+herdr_app_mod_pin() {
+  # Usage: herdr_app_mod_pin <repo dir> <tag>   (detached at the tag; fetches only when the tag is not local)
+  local repo_dir="$1" tag="$2" target
+  if ! target="$(git -C "$repo_dir" rev-parse -q --verify "refs/tags/$tag^{commit}")"; then
+    git -C "$repo_dir" fetch --quiet --tags origin
+    target="$(git -C "$repo_dir" rev-parse -q --verify "refs/tags/$tag^{commit}")" ||
+      die "herdr-app: $(basename "$(dirname "$repo_dir")")/$(basename "$repo_dir") has no tag $tag"
+  fi
+  if [[ "$(git -C "$repo_dir" rev-parse HEAD)" == "$target" ]] && ! git -C "$repo_dir" symbolic-ref -q HEAD >/dev/null; then
+    return 0
+  fi
+  git -C "$repo_dir" checkout --quiet --detach "$target"
+}
+
 herdr_app_mod_sync() {
-  # Usage: herdr_app_mod_sync <repo dir> <repo url>   (clones, else fast-forwards)
-  local repo_dir="$1" url="$2"
-  if [[ -d "$repo_dir/.git" ]]; then
-    git -C "$repo_dir" pull --quiet --ff-only
-  else
+  # Usage: herdr_app_mod_sync <repo dir> <repo url> [tag]
+  # Clones when missing. With a tag the clone stays detached there and is never pulled. Without one, a
+  # detached clone returns to the default branch, then fast-forwards.
+  local repo_dir="$1" url="$2" tag="${3:-}" fresh=false default_branch
+  if [[ ! -d "$repo_dir/.git" ]]; then
+    fresh=true
     mkdir -p "$(dirname "$repo_dir")"
     git clone --quiet "$url" "$repo_dir"
   fi
+  if [[ -n "$tag" ]]; then
+    herdr_app_mod_pin "$repo_dir" "$tag"
+    return 0
+  fi
+  if [[ "$fresh" == true ]]; then
+    return 0
+  fi
+  if ! git -C "$repo_dir" symbolic-ref -q HEAD >/dev/null; then
+    default_branch="$(git -C "$repo_dir" symbolic-ref --short refs/remotes/origin/HEAD)"
+    git -C "$repo_dir" checkout --quiet "${default_branch#origin/}"
+  fi
+  git -C "$repo_dir" pull --quiet --ff-only
+}
+
+herdr_app_mod_was() {
+  # Usage: herdr_app_mod_was <clone dir>   (the tag a detached HEAD sits on, else the short commit; empty without a clone)
+  [[ -d "$1/.git" ]] || return 0
+  if git -C "$1" symbolic-ref -q HEAD >/dev/null; then
+    git -C "$1" rev-parse --short HEAD
+  else
+    git -C "$1" describe --tags --exact-match 2>/dev/null || git -C "$1" rev-parse --short HEAD
+  fi
+}
+
+herdr_app_mod_detached() {
+  # Usage: herdr_app_mod_detached <clone dir>   (prints yes when the clone sits on a detached HEAD; call before the sync)
+  [[ -d "$1/.git" ]] || return 0
+  git -C "$1" symbolic-ref -q HEAD >/dev/null || echo yes
+}
+
+herdr_app_mod_state() {
+  # Usage: herdr_app_mod_state <clone dir> <was> <tag> [detached]   (after the sync: cloned|kept|moved|pulled)
+  local dir="$1" was="$2" tag="${3:-}" detached="${4:-}" before
+  [[ -n "$was" ]] || { echo cloned; return 0; }
+  before="$(git -C "$dir" rev-parse -q --verify "$was^{commit}" || true)"
+  if [[ "$before" == "$(git -C "$dir" rev-parse HEAD)" ]]; then
+    echo kept
+  elif [[ -n "$tag" || -n "$detached" ]]; then
+    echo moved
+  else
+    echo pulled
+  fi
+}
+
+herdr_app_pins_agree() {
+  # Usage: herdr_app_pins_agree <entry>...   (mod and layout entries; dies when one repository has two pins)
+  local entry spec repo pin i count=0
+  local seen_repos=() seen_pins=()
+  for entry in "$@"; do
+    [[ -z "$entry" ]] && continue
+    spec="${entry#*=}"
+    spec="${spec%%:*}"
+    repo="${spec%%@*}"
+    pin=""
+    [[ "$spec" == *@* ]] && pin="${spec#*@}"
+    for ((i = 0; i < count; i++)); do
+      if [[ "${seen_repos[$i]}" == "$repo" && "${seen_pins[$i]}" != "$pin" ]]; then
+        die "herdr-app: $repo is pinned at both '${seen_pins[$i]:-none}' and '${pin:-none}'; use one pin"
+      fi
+    done
+    seen_repos[count]="$repo"
+    seen_pins[count]="$pin"
+    count=$((count + 1))
+  done
 }
 
 herdr_app_mod_check() {
-  # Usage: herdr_app_mod_check <name> <link> <clone dir> <pulled|cloned>
+  # Usage: herdr_app_mod_check <name> <link> <clone dir> <cloned|pulled|moved|kept> [was] [tag]
   if ! command -v herdr-app >/dev/null 2>&1; then
     log "herdr-app mod: herdr-app is not installed, skipping the check of $1."
     return 0
   fi
-  herdr-app check "$2" || herdr_app_mod_check_failed "$1" "$3" "$4"
+  herdr-app check "$2" || herdr_app_mod_check_failed "$1" "$3" "$4" "${5:-}" "${6:-}"
+}
+
+herdr_app_mod_moved_advice() {
+  # Usage: herdr_app_mod_moved_advice <clone dir> [was] [tag]   (a pin takes only a tag and the next run re-pins)
+  if [[ -n "${2:-}" ]] && git -C "$1" rev-parse -q --verify "refs/tags/$2" >/dev/null; then
+    echo "Set the pin back to $2 in packages.conf and run the task again."
+  elif [[ -n "${3:-}" ]]; then
+    echo "Remove the pin from packages.conf and run the task again."
+  else
+    echo "Go back with: git -C $1 checkout ${2:-the earlier commit}."
+  fi
 }
 
 herdr_app_mod_check_failed() {
-  # Usage: herdr_app_mod_check_failed <name> <clone dir> <pulled|cloned>
+  # Usage: herdr_app_mod_check_failed <name> <clone dir> <cloned|pulled|moved|kept> [was] [tag]
   local advice="Remove the link and the clone $2 to undo it."
-  [[ "$3" == "pulled" ]] && advice="Roll back with: git -C $2 reset --hard ORIG_HEAD"
+  case "$3" in
+    pulled) advice="Roll back with: git -C $2 reset --hard ORIG_HEAD" ;;
+    moved) advice="$(herdr_app_mod_moved_advice "$2" "${4:-}" "${5:-}")" ;;
+    kept) advice="The clone did not move in this run." ;;
+  esac
   die "herdr-app mod: herdr-app check failed for $1. The link now points at the failed version, so a restart can load it. $advice If a restart loaded it, ctrl-shift-l switches the layout back."
 }
 
 install_herdr_app_mods() {
-  # Usage: install_herdr_app_mods "${HERDR_APP_MODS[@]}"   (items are <name>=<owner>/<repo>:<path in repo>)
+  # Usage: install_herdr_app_mods "${HERDR_APP_MODS[@]}"   (items are <name>=<owner>/<repo>[@X.Y.Z]:<path in repo>)
   # HERDR_APP_MODS_GIT_BASE (default https://github.com) and HERDR_APP_MODS_DIR (default
   # ~/.local/share/herdr-app-mods) let a test use a local repository. Links go in $HERDR_APP_HOME/mods
   # (default ~/.config/herdr-app/mods).
@@ -687,29 +781,87 @@ install_herdr_app_mods() {
   local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
   local mods_dir="${HERDR_APP_MODS_DIR:-$HOME/.local/share/herdr-app-mods}"
   local links_dir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"
-  local entry name rest repo path link synced
+  local entry name rest repo tag path link was detached state
   for entry in "$@"; do
     [[ -z "$entry" ]] && continue
-    [[ "$entry" == *=*/*:* ]] || die "herdr-app mod: expected <name>=<owner>/<repo>:<path>, got: $entry"
+    [[ "$entry" == *=*/*:* ]] || die "herdr-app mod: expected <name>=<owner>/<repo>[@X.Y.Z]:<path>, got: $entry"
     name="${entry%%=*}"
     rest="${entry#*=}"
     repo="${rest%%:*}"
     path="${rest#*:}"
+    tag=""
+    if [[ "$repo" == *@* ]]; then
+      tag="${repo#*@}"
+      repo="${repo%%@*}"
+    fi
     link="$links_dir/$name"
 
     herdr_app_mod_link_ok "$link" "$mods_dir" || die "herdr-app mod: $link is not a link into $mods_dir; leaving it alone"
 
-    synced=cloned
-    [[ -d "$mods_dir/$repo/.git" ]] && synced=pulled
-    log "herdr-app mod: syncing $name from $repo"
-    herdr_app_mod_sync "$mods_dir/$repo" "$base/$repo"
+    was="$(herdr_app_mod_was "$mods_dir/$repo")"
+    detached="$(herdr_app_mod_detached "$mods_dir/$repo")"
+    log "herdr-app mod: syncing $name from $repo${tag:+ at $tag}"
+    herdr_app_mod_sync "$mods_dir/$repo" "$base/$repo" "$tag"
+    state="$(herdr_app_mod_state "$mods_dir/$repo" "$was" "$tag" "$detached")"
     [[ -d "$mods_dir/$repo/$path" ]] || die "herdr-app mod: $repo has no folder $path"
     mkdir -p "$links_dir"
     ln -sfn "$mods_dir/$repo/$path" "$link"
-    herdr_app_mod_check "$name" "$link" "$mods_dir/$repo" "$synced"
+    herdr_app_mod_check "$name" "$link" "$mods_dir/$repo" "$state" "$was" "$tag"
   done
 
   log "herdr-app mod: restart herdr-app from a plain terminal to load a changed mod."
+}
+
+install_herdr_app_layouts() {
+  # Usage: install_herdr_app_layouts "${HERDR_APP_LAYOUTS[@]}"   (items are <name>=<owner>/<repo>[@X.Y.Z])
+  # Links layouts/<name>.json and every mods/* folder of the repository into the herdr-app home. The
+  # clones folder and the git base are the same as for install_herdr_app_mods.
+  require_cmd git
+
+  local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
+  local mods_dir="${HERDR_APP_MODS_DIR:-$HOME/.local/share/herdr-app-mods}"
+  local home_dir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+  local entry name repo tag clone layout_link folder mod was detached state
+  for entry in "$@"; do
+    [[ -z "$entry" ]] && continue
+    [[ "$entry" == *=*/* && "$entry" != *:* ]] || die "herdr-app layout: expected <name>=<owner>/<repo>[@X.Y.Z], got: $entry"
+    name="${entry%%=*}"
+    repo="${entry#*=}"
+    tag=""
+    if [[ "$repo" == *@* ]]; then
+      tag="${repo#*@}"
+      repo="${repo%%@*}"
+    fi
+    clone="$mods_dir/$repo"
+    layout_link="$home_dir/layouts/$name.json"
+
+    herdr_app_mod_link_ok "$layout_link" "$mods_dir" || die "herdr-app layout: $layout_link is not a link into $mods_dir; leaving it alone"
+
+    was="$(herdr_app_mod_was "$clone")"
+    detached="$(herdr_app_mod_detached "$clone")"
+    log "herdr-app layout: syncing $name from $repo${tag:+ at $tag}"
+    herdr_app_mod_sync "$clone" "$base/$repo" "$tag"
+    state="$(herdr_app_mod_state "$clone" "$was" "$tag" "$detached")"
+    [[ -f "$clone/layouts/$name.json" ]] || die "herdr-app layout: $repo has no file layouts/$name.json"
+
+    for folder in "$clone"/mods/*/; do
+      [[ -d "$folder" ]] || continue
+      mod="$(basename "$folder")"
+      herdr_app_mod_link_ok "$home_dir/mods/$mod" "$mods_dir" ||
+        die "herdr-app layout: $home_dir/mods/$mod is not a link into $mods_dir; leaving it alone"
+    done
+
+    mkdir -p "$home_dir/layouts" "$home_dir/mods"
+    ln -sfn "$clone/layouts/$name.json" "$layout_link"
+    for folder in "$clone"/mods/*/; do
+      [[ -d "$folder" ]] || continue
+      mod="$(basename "$folder")"
+      ln -sfn "${folder%/}" "$home_dir/mods/$mod"
+      herdr_app_mod_check "$mod" "$home_dir/mods/$mod" "$clone" "$state" "$was" "$tag"
+    done
+  done
+
+  log "herdr-app layout: restart herdr-app from a plain terminal to load a changed layout."
 }
 
 ###############################################################################

@@ -28,8 +28,6 @@ class HerdrAppKeysTest < Minitest::Test
     "; a o" => { "command" => "tab.new", "args" => { "argv" => [ "codex" ] } },
     "; a n" => "agent.next",
     "; a p" => "agent.prev",
-    "; d" => "mod.open:agents-done",
-    "; b" => "mod.open:agents-blocked",
     "; v" => "pane.split:right",
     "; -" => "pane.split:down",
     "; x" => "pane.close",
@@ -308,7 +306,7 @@ class HerdrAppKeysTest < Minitest::Test
     opened = all_actions.grep(String).filter_map { |action| action.delete_prefix("mod.open:") if action.start_with?("mod.open:") }
 
     refute_empty(opened, "keys.json opens no mod")
-    assert_empty(opened - mods - installed_mods, "mod.open names a mod that is neither shipped, stowed nor installed")
+    assert_empty(opened - mods - installed_mods, "mod.open names a mod that is neither shipped nor installed")
   end
 
   def test_semicolon_twice_types_one_semicolon
@@ -413,7 +411,7 @@ class HerdrAppKeysTest < Minitest::Test
 
   #: -> Array[String]
   def mods
-    SHIPPED_MODS + Dir.children(File.join(File.dirname(KEYS), "mods"))
+    SHIPPED_MODS
   end
 
   # The names of the third-party mods that packages.conf installs (HERDR_APP_MODS, `<name>=<owner>/<repo>:<path>`).

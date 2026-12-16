@@ -7,15 +7,13 @@ require "pathname"
 require "tmpdir"
 require_relative "isolated_git"
 
-# The herdr-app package carries the files Etienne edits: keys.json, settings.json, the right clones
-# of the tabs mod and the main layout, and the pipeline's stage scripts. herdr-app writes other files
-# into its config folder (view.json, window.json, caches, each mod's .d.ts), so the folder must stay a
-# real folder with file links; packages.conf lists the package in STOW_SHARED for that.
+# The herdr-app package carries the files Etienne edits: keys.json, settings.json, the themes and the
+# pipeline's stage scripts. Layouts and mods come from their repositories (packages.conf, task 55).
+# herdr-app writes other files into its config folder (view.json, window.json, caches), so the folder
+# must stay a real folder with file links; packages.conf lists the package in STOW_SHARED for that.
 class HerdrAppPackageTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
   PACKAGE = File.join(REPO_ROOT, "herdr-app/.config/herdr-app")
-  PATH_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["'](\.{0,2}\/[^"']*)["']/
-  AGENT_LISTS = { "agents-done" => "done", "agents-blocked" => "blocked" }.freeze
 
   def test_both_files_parse_as_json
     %w[keys.json settings.json].each do |name|
@@ -26,96 +24,13 @@ class HerdrAppPackageTest < Minitest::Test
   def test_the_package_holds_only_etiennes_files
     assert_equal(
       %w[
-        keys.json layouts/right.json
-        mods/agents-blocked/main.js mods/agents-blocked/mod.json mods/agents-done/main.js mods/agents-done/mod.json
-        mods/golden-ratio/main.js mods/golden-ratio/mod.json
-        mods/pane-right/close.svg mods/pane-right/main.js mods/pane-right/mod.json mods/pane-right/split-down.svg
-        mods/pane-right/split-right.svg mods/pane-right/unzoom.svg mods/pane-right/zoom.svg
-        mods/tabs-right/foot-left.svg mods/tabs-right/foot-right.svg mods/tabs-right/main.js mods/tabs-right/mod.json
-        mods/tabs-right/win-close.svg mods/tabs-right/win-max.svg mods/tabs-right/win-min.svg
-        mods/tabs-right/win-restore.svg
+        keys.json
         scripts/hand-off-plan.sh scripts/open-pr-dash.sh scripts/start-review.sh
         settings.json
         themes/solunized-dark-blue.json themes/solunized-light-blue.json
       ],
       tracked_package_files.sort
     )
-  end
-
-  def test_the_right_layout_uses_space_folders
-    mods = layout_mods("right")
-
-    assert_includes(mods, "space-folders")
-    assert_includes(mods, "tabs-right")
-    assert_equal(%w[space-folders], mods.grep(/\Aspaces?(-|\z)/))
-  end
-
-  def test_the_generated_mod_files_are_ignored
-    mods = %w[agents-done agents-blocked tabs-right pane-right]
-    generated = mods.product(%w[jsconfig.json herdr.d.ts gpui-kit.d.ts])
-    generated.map { |mod, name| "mods/#{mod}/#{name}" }.each do |path|
-      _stdout, _stderr, status = Open3.capture3(
-        IsolatedGit::ENVIRONMENT, "git", "check-ignore", "-q", "herdr-app/.config/herdr-app/#{path}", chdir: REPO_ROOT
-      )
-
-      assert_predicate(status, :success?, path)
-    end
-  end
-
-  def test_the_blocked_list_shares_the_done_list_code
-    path = File.join(PACKAGE, "mods/agents-blocked/main.js")
-
-    assert(File.symlink?(path), "#{path} is not a symlink")
-    assert_equal("../agents-done/main.js", File.readlink(path))
-  end
-
-  def test_each_agent_list_names_its_status
-    AGENT_LISTS.each do |mod, status|
-      overlay = mod_json(mod).fetch("overlay", {})
-
-      assert_equal([ "popup", status ], [ overlay["kind"], overlay.dig("props", "status") ], mod)
-    end
-  end
-
-  # herdr-app's loader refuses a path import whose real path leaves the mod folder, and every file in a
-  # stowed mod resolves into this repository. The scan runs everywhere, CI included.
-  def test_no_mod_holds_a_path_import
-    found = path_imports(File.join(PACKAGE, "mods"))
-
-    assert_empty(found, found.map { |mod, hits| "mod #{mod}: #{hits.join(', ')}" }.join("\n"))
-  end
-
-  def test_the_import_guard_names_a_mod_with_a_path_import
-    Dir.mktmpdir("herdr-app-mods") do |root|
-      FileUtils.mkdir_p(File.join(root, "helper-user"))
-      File.write(File.join(root, "helper-user/main.js"), %(import { x } from "./helper.js";\n))
-
-      assert_equal({ "helper-user" => [ "main.js imports ./helper.js" ] }, path_imports(root))
-    end
-  end
-
-  def test_the_agent_list_names_no_other_agent_list
-    path = File.join(PACKAGE, "mods/agents-done/main.js")
-    assert_path_exists(path)
-
-    refute_includes(File.read(path), "mods/agents-")
-  end
-
-  # The real loader, through links as stow makes them. Needs herdr-app, so CI skips it.
-  def test_herdr_app_loads_every_mod_through_links
-    skip("herdr-app is not installed") unless system("command -v herdr-app >/dev/null 2>&1")
-
-    failures = Dir.mktmpdir("hal", "/tmp") do |home|
-      mod_names.filter_map { |mod| linked_mod_failure(home, mod) }
-    end
-
-    assert_empty(failures, failures.join("\n"))
-  end
-
-  def test_the_agent_lists_are_clones_of_a_shipped_mod
-    AGENT_LISTS.each_key do |mod|
-      assert_equal("picker", mod_json(mod).dig("cloned_from", "name"), mod)
-    end
   end
 
   def test_settings_keep_monolisa
@@ -170,58 +85,6 @@ class HerdrAppPackageTest < Minitest::Test
   end
 
   private
-
-  def mod_names
-    tracked_package_files.filter_map { |path| path[%r{\Amods/([^/]+)/}, 1] }.uniq.sort
-  end
-
-  # Builds a folder of one link per tracked file of the mod, the way stow links it, and checks it.
-  # Returns a line that names the mod and the first line of the output, or nil when herdr-app accepts it.
-  def linked_mod_failure(home, mod)
-    folder = File.join(home, "mods", mod)
-    FileUtils.rm_rf(folder)
-    tracked_package_files.grep(%r{\Amods/#{mod}/}).each do |path|
-      target = File.join(folder, path.delete_prefix("mods/#{mod}/"))
-      FileUtils.mkdir_p(File.dirname(target))
-      File.symlink(File.join(PACKAGE, path), target)
-    end
-    output, status = Open3.capture2e({ "HERDR_APP_HOME" => home }, "herdr-app", "check", folder)
-    "mod #{mod}: #{output.lines.first&.strip}" unless status.success?
-  end
-
-  # { mod => ["<file> imports <specifier>"] } for each mod with a path import.
-  #: (String) -> Hash[String, Array[String]]
-  def path_imports(mods_root)
-    Dir.children(mods_root).sort.to_h { |mod| [ mod, mod_path_imports(mods_root, mod) ] }.reject { |_, hits| hits.empty? }
-  end
-
-  def mod_path_imports(mods_root, mod)
-    folder = File.join(mods_root, mod)
-    Dir.glob("**/*.{js,mjs,cjs}", base: folder).sort.flat_map do |file|
-      File.read(File.join(folder, file)).scan(PATH_IMPORT).flatten.map { |specifier| "#{file} imports #{specifier}" }
-    end
-  end
-
-  #: (String) -> Hash[String, untyped]
-  def mod_json(mod)
-    path = File.join(PACKAGE, "mods/#{mod}/mod.json")
-    assert_path_exists(path)
-
-    JSON.parse(File.read(path))
-  end
-
-  def layout_mods(name)
-    nodes = [ JSON.parse(File.read(File.join(PACKAGE, "layouts/#{name}.json"))) ]
-    nodes.flat_map { |node| collect_mods(node) }
-  end
-
-  def collect_mods(node)
-    case node
-    when Hash then [ node["mod"] ].grep(String) + node.each_value.flat_map { |child| collect_mods(child) }
-    when Array then node.flat_map { |child| collect_mods(child) }
-    else []
-    end
-  end
 
   def settings
     JSON.parse(File.read(File.join(PACKAGE, "settings.json")))
