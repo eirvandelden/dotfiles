@@ -257,7 +257,7 @@ Dotfiles:
 - `herdr-app/.config/herdr-app/keys.json` — `; d` and `; b` removed.
 - `.gitignore` — the two `herdr-app/.config/herdr-app/mods/*` lines removed.
 - `test/herdr_app_mods_install_test.rb` — the new tests; fixtures gain tags and a layout repository, because the task runs over the real `packages.conf` entries.
-- `test/herdr_app_look_test.rb` — keeps only the tests that read the theme files and `settings.json` (`test_settings_leave_the_accent_to_the_theme`, `test_each_owned_theme_has_a_theme_file`, `test_the_herdr_app_themes_match_ghosttys_solunized_colors`, `test_the_themes_match_the_solunized_dist`); every test that reads `right.json`, `tabs-right` or `pane-right`, `test_the_root_theme_is_the_blue_pair` included, moves to the layout repository.
+- `test/herdr_app_look_test.rb` — keeps only the tests that read the theme files and `settings.json` (`test_settings_leave_the_accent_to_the_theme`, `test_settings_theme_names_existing_theme_files`, `test_each_owned_theme_has_a_theme_file`, `test_the_herdr_app_themes_match_ghosttys_solunized_colors`, `test_the_themes_match_the_solunized_dist`); every test that reads `right.json`, `tabs-right` or `pane-right`, `test_the_root_theme_is_the_blue_pair` included, moves to the layout repository.
 - `test/herdr_app_package_test.rb` — file list without the moved files; right-layout, agent-list and mod-folder tests removed.
 - `test/herdr_app_keys_test.rb` — no `; d` and `; b`.
 - `test/herdr_app_golden_ratio_test.rb`, `test/herdr_app_pane_right_test.rb` — removed; `test/herdr_app_mod_copy.rb` removed when nothing else uses it.

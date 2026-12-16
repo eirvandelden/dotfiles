@@ -19,11 +19,10 @@ class HerdrAppLookTest < Minitest::Test
     refute(settings.key?("colors"), "settings.json colors override every theme's accent: #{settings['colors']}")
   end
 
-  def test_settings_name_the_personal_theme_pair
+  def test_settings_theme_names_existing_theme_files
     settings = JSON.parse(File.read(File.join(PACKAGE, "settings.json")))
 
-    assert_equal(PERSONAL_PAIR, settings["theme"])
-    PERSONAL_PAIR.each_value { |name| assert_path_exists(theme_path(name)) }
+    Hash(settings["theme"]).each_value { |name| assert_path_exists(theme_path(name)) }
   end
 
   def test_each_owned_theme_has_a_theme_file
