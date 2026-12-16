@@ -114,9 +114,20 @@ class YaziColumnTest < Minitest::Test
   end
 
   #: () -> void
-  def test_the_shared_config_opens_markdown_in_glow
-    assert_match(/^\[\[opener\.glow\]\]\nrun = "glow -p -w 0 %s1"\nblock = true$/, shared_text)
-    assert_match(/^\[\[open\.prepend_rules\]\]\nurl = "\*\.md"\nuse = "glow"$/, shared_text)
+  def test_the_shared_config_reads_markdown_through_markdown_read
+    assert_match(%r{^\[\[opener\.markdown\]\]\nrun = '"\$HOME/\.config/yazi/bin/markdown-read" %s1'\nblock = true$},
+                 shared_text)
+    assert_match(/^\[\[open\.prepend_rules\]\]\nurl = "\*\.md"\nuse = "markdown"$/, shared_text)
+  end
+
+  #: () -> void
+  def test_the_shared_config_offers_markdown_in_the_browser
+    assert_match(%r{^run = '"\$HOME/\.config/yazi/bin/markdown-browse" %s1'\norphan = true$}, shared_text)
+  end
+
+  #: () -> void
+  def test_the_shared_config_leaves_glow_its_word_wrap
+    refute_match(/-w 0/, shared_text)
   end
 
   #: () -> void
