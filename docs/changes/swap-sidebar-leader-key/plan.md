@@ -50,6 +50,8 @@ Two value swaps in `keys.json`. No new commands.
 ## Files that change
 
 - `herdr-app/.config/herdr-app/keys.json`
+- `test/herdr_app_keys_test.rb`: its leader map pins both bindings.
+- `GLOSSARY.md`: the Agent list entry names `; b` for the blocked list.
 
 ## Order of work
 
