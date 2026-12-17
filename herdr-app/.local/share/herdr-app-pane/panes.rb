@@ -125,14 +125,6 @@ module HerdrAppPane
       rows.map { |row| row.merge("terminal" => @machine.hc_address(row["terminal"])) }
     end
 
-    # The pane next to pane in direction, as a herdr-app address; nil when focus did not move. It moves focus with
-    # pane.go, reads where it landed, and always puts focus back on pane.
-    #: (String pane, String direction) -> String?
-    def neighbour(pane, direction)
-      focus(pane) unless focused == pane
-      hop(pane, direction)
-    end
-
     # Every terminal listed in every space of the own machine, as space_of rows. One ls.
     #: -> Array[Hash[String, untyped]]
     def own_terminals
@@ -214,15 +206,6 @@ module HerdrAppPane
     #: -> Array[Hash[String, untyped]]
     def own_spaces
       @command_line.json("herdr-app", "ls").fetch("spaces", []).select { |space| space["machine"] == @machine.name }
-    end
-
-    #: (String pane, String direction) -> String?
-    def hop(pane, direction)
-      act("pane.go", "direction" => direction)
-      landed = focused
-      landed == pane ? nil : landed
-    ensure
-      focus(pane)
     end
 
     #: (Hash[String, untyped] space) -> Array[Hash[String, untyped]]

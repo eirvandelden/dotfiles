@@ -80,37 +80,6 @@ class HerdrAppWindowTest < Minitest::Test
     assert_nil(window("default").started_at("t99"))
   end
 
-  def test_neighbour_answers_the_left_pane
-    @world["neighbours"] = { "p11" => { "left" => "p20" } }
-
-    assert_equal("p20", window("default").neighbour("p11", "left"))
-  end
-
-  def test_neighbour_answers_nil_when_focus_did_not_move
-    assert_nil(window("default").neighbour("p11", "left"))
-  end
-
-  def test_neighbour_focuses_the_own_pane_again
-    @world["neighbours"] = { "p11" => { "left" => "p20" } }
-
-    window("default").neighbour("p11", "left")
-
-    assert_equal("p11", @world["focused_pane"])
-  end
-
-  def test_neighbour_focuses_the_own_pane_again_when_status_refuses
-    world = @world
-    world["neighbours"] = { "p11" => { "left" => "p20" } }
-    line = HerdrAppHarness::FakeCommandLine.new(world, @calls)
-    line.define_singleton_method(:json) do |*command|
-      super(*command).tap { world["fail"] = { "herdr-app status" => "status refused" } if command[2] == "pane.go" }
-    end
-    window = HerdrAppPane::Window.new(line, machine: HerdrAppPane::Machine.new(nil))
-
-    assert_raises(HerdrAppPane::Refusal) { window.neighbour("p11", "left") }
-    assert_equal("p11", world["focused_pane"])
-  end
-
   def test_space_at_finds_the_own_machines_space_by_spawn_folder
     add_change_space("sp5", "t50", "p50", folder: @change)
 

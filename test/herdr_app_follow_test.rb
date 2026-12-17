@@ -42,7 +42,6 @@ class HerdrAppFollowTest < Minitest::Test
     world = default_world(cwd: @repo)
     add_terminal(world, terminal_row("t12", "p12"), terminal("t12", cwd: @repo))
     world[HerdrAppHarness::FOCUS_KEY] = "p12"
-    world["neighbours"] = { "p12" => { "left" => "p10" } }
     herdr_app_setup(world)
   end
 
@@ -67,35 +66,19 @@ class HerdrAppFollowTest < Minitest::Test
     assert_equal(File.join(File.realpath(@repo), ".worktrees", "y"), follow(own: "t12", core: "work"))
   end
 
-  def test_the_source_agents_record_wins_over_a_newer_one_in_the_tab
+  def test_the_newest_record_in_the_tab_wins
     add_second_agent
-    write_record("t10", @worktree_a, mtime: Time.now - 60)
-    write_record("t13", @worktree_b)
-
-    assert_equal(@worktree_a, follow)
-  end
-
-  def test_a_shell_source_takes_the_newest_record_in_the_tab
-    add_second_agent
-    set_source("p11")
     write_record("t10", @worktree_a, mtime: Time.now - 60)
     write_record("t13", @worktree_b)
 
     assert_equal(@worktree_b, follow)
   end
 
-  def test_no_source_takes_the_newest_record_in_the_tab
-    herdr_app_world_change { |world| world["neighbours"] = {} }
-    write_record("t10", @worktree_a)
+  def test_a_shells_record_never_counts_beside_an_agent
+    write_record("t10", @worktree_a, mtime: Time.now - 60)
+    write_record("t11", @worktree_b)
 
     assert_equal(@worktree_a, follow)
-  end
-
-  def test_a_source_agent_without_a_record_runs_in_the_pane_folder
-    add_second_agent
-    write_record("t13", @worktree_b)
-
-    assert_equal(pane_folder, follow)
   end
 
   def test_a_tab_without_records_runs_in_the_pane_folder
@@ -105,7 +88,6 @@ class HerdrAppFollowTest < Minitest::Test
   def test_a_shells_record_in_a_tab_without_agents_runs_in_the_pane_folder
     herdr_app_world_change do |world|
       world["spaces"].first["tabs"].first["terminals"].reject! { |row| row["terminal"] == "t10" }
-      world["neighbours"] = { "p12" => { "left" => "p11" } }
     end
     write_record("t11", @worktree_a)
 
@@ -153,11 +135,12 @@ class HerdrAppFollowTest < Minitest::Test
     assert_equal(pane_folder, follow)
   end
 
-  def test_focus_ends_on_the_launchers_own_pane
+  def test_it_moves_no_focus
     write_record("t10", @worktree_a)
     follow
 
     assert_equal("p12", herdr_app_world[HerdrAppHarness::FOCUS_KEY])
+    assert_empty(herdr_app_actions("pane.go") + herdr_app_actions("pane.focus"))
   end
 
   def test_it_runs_the_command_with_its_arguments
@@ -217,10 +200,6 @@ class HerdrAppFollowTest < Minitest::Test
     end
   end
 
-  def set_source(pane)
-    herdr_app_world_change { |world| world["neighbours"] = { "p12" => { "left" => pane } } }
-  end
-
   # The work core of work_world: agent work/t20 (pane work/p20) is a codex, and the launcher's terminal is t12
   # (pane work/p12) in the same tab, right of it. The default core keeps its own t20.
   def work_world_with_codex_agent
@@ -232,7 +211,6 @@ class HerdrAppFollowTest < Minitest::Test
       work["terminals"]["work/t20"] = [ terminal("t20", cwd: @repo, status: agent("done", app: "codex"), space: "sp3", tab: "tb3") ]
       work["terminals"]["work/t12"] = [ terminal("t12", cwd: @repo, space: "sp3", tab: "tb3") ]
       work[HerdrAppHarness::FOCUS_KEY] = "work/p12"
-      work["neighbours"] = { "work/p12" => { "left" => "work/p20" } }
       world.replace(work)
     end
   end
