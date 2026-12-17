@@ -9,8 +9,9 @@ require_relative "herdr_app_harness"
 require_relative "isolated_git"
 require File.join(HerdrAppHarness::PANE_LIBRARY, "follow")
 
-# herdr-app-follow runs a command in the worktree the agent beside it last made. The herdr-app and hc executables
-# are stubs over a World (herdr_app_harness.rb); worktree-create runs for real against a temporary clone.
+# herdr-app-follow runs a command in the worktree of the newest fresh worktree record among the agent terminals of
+# its own tab, else in the pane's folder. The herdr-app and hc executables are stubs over a World
+# (herdr_app_harness.rb); worktree-create runs for real against a temporary clone.
 class HerdrAppFollowTest < Minitest::Test
   include HerdrAppHarness
   include HerdrAppHarness::Fixtures
