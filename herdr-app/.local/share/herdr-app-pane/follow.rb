@@ -9,7 +9,7 @@ module HerdrAppPane
     def initialize(own:, common_dir:, env: ENV, window: Window.new)
       @own = own
       @common_dir = common_dir
-      @core = env.fetch("HC_SESSION", "").then { |name| name.empty? ? WorktreeTools::WorktreeRecord::DEFAULT_CORE : name }
+      @env = env
       @window = window
     end
 
@@ -41,14 +41,11 @@ module HerdrAppPane
     # The terminal's record when it exists, names a directory and is not older than the terminal; else nil.
     #: (Hash[String, untyped] row) -> WorktreeTools::WorktreeRecord?
     def record_for(row)
-      terminal = row["terminal"]
-      return unless WorktreeTools::WorktreeRecord::SAFE_NAME.match?(terminal)
-
-      record = WorktreeTools::WorktreeRecord.new(common_dir: @common_dir, core: @core, terminal: terminal)
-      written = record.recorded_at
+      record = WorktreeTools::WorktreeRecord.of(@common_dir, row["terminal"].to_s, @env)
+      written = record&.recorded_at
       return unless written && record.worktree
 
-      started = @window.started_at(terminal)
+      started = @window.started_at(row["terminal"])
       record unless started && written < started
     end
   end

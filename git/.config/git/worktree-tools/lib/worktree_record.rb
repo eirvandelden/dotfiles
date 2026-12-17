@@ -13,7 +13,13 @@ module WorktreeTools
     # terminal name could escape the herdr-app folder.
     #: (String common_dir, ?Hash[String, String] env) -> WorktreeRecord?
     def self.own(common_dir, env = ENV)
-      terminal = env.fetch("HC_TERMINAL_ID", "")
+      of(common_dir, env.fetch("HC_TERMINAL_ID", ""), env)
+    end
+
+    # The record of terminal in the core of env (HC_SESSION, else default); nil when the core or terminal name
+    # could escape the herdr-app folder.
+    #: (String common_dir, String terminal, ?Hash[String, String] env) -> WorktreeRecord?
+    def self.of(common_dir, terminal, env = ENV)
       core = env.fetch("HC_SESSION", "")
       core = DEFAULT_CORE if core.empty?
       return unless SAFE_NAME.match?(terminal) && SAFE_NAME.match?(core)

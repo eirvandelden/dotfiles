@@ -40,6 +40,23 @@ class WorktreeRecordTest < Minitest::Test
     assert_nil(Record.own(@common, "HC_TERMINAL_ID" => "t5", "HC_SESSION" => "a/b"))
   end
 
+  def test_of_keys_the_record_by_the_core_of_env_and_the_given_terminal
+    Record.of(@common, "t7", "HC_TERMINAL_ID" => "t5", "HC_SESSION" => "work").write(@tree)
+
+    assert_path_exists(File.join(@common, "herdr-app", "worktree-work.t7"))
+  end
+
+  def test_of_uses_default_without_hc_session
+    Record.of(@common, "t7", {}).write(@tree)
+
+    assert_path_exists(File.join(@common, "herdr-app", "worktree-default.t7"))
+  end
+
+  def test_of_refuses_an_unsafe_core_or_terminal_name
+    assert_nil(Record.of(@common, "../t7", {}))
+    assert_nil(Record.of(@common, "t7", "HC_SESSION" => "a/b"))
+  end
+
   def test_write_replaces_the_line
     record = Record.own(@common, "HC_TERMINAL_ID" => "t5")
     other = File.realpath(Dir.mktmpdir("other"))
