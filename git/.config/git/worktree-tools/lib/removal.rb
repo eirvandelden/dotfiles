@@ -1,6 +1,7 @@
 require "open3"
 require "rbconfig"
 require "tempfile"
+require_relative "worktree_record"
 
 module WorktreeTools
   # The steps that take a worktree away: close its panes, run worktree-remove, git worktree remove (never --force)
@@ -53,20 +54,42 @@ module WorktreeTools
       return warn("#{@program}: #{dir}: #{blocker}, worktree kept") if blocker
 
       run_helper(dir)
+      record = record_location(dir)
       showing_errors(*artefact_exclusion, "worktree", "remove", dir)
+      forget_records(record, dir)
       showing_errors("branch", forced ? "-D" : "-d", branch)
     end
 
     # nil when every removal step succeeded, else the first failure.
     #: (String dir, String branch) -> String?
     def failure(dir, branch)
-      error = write_blocker(dir) || helper_failure(dir) ||
-              step("git worktree remove", *artefact_exclusion, "worktree", "remove", dir) ||
-              step("git branch -D", "branch", "-D", branch)
+      error = write_blocker(dir) || helper_failure(dir) || remove_worktree(dir) || step("git branch -D", "branch", "-D", branch)
       error && "removal stopped: #{error.strip}"
     end
 
     private
+
+    # git worktree remove, then the herdr-app records that named the worktree; nil on success, else the error.
+    def remove_worktree(dir)
+      record = record_location(dir)
+      error = step("git worktree remove", *artefact_exclusion, "worktree", "remove", dir)
+      forget_records(record, dir)
+      error
+    end
+
+    # The git common dir and real path of the worktree at dir, read before the removal; nil when git cannot say.
+    def record_location(dir)
+      common, status = Open3.capture2("git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir",
+                                      err: File::NULL)
+      status.success? ? [ common.strip, WorktreeRecord.real(dir) ] : nil
+    end
+
+    # Deletes the records of a removed worktree; a worktree that is still there keeps them.
+    def forget_records(record, dir)
+      return if record.nil? || File.directory?(dir)
+
+      WorktreeRecord.forget(*record)
+    end
 
     def probe(admin)
       file = File.join(admin, ".removal-probe-#{Process.pid}")

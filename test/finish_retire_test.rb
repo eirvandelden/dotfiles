@@ -57,6 +57,18 @@ class FinishRetireTest < Minitest::Test
     assert_includes(calls, "pane close-at #{@worktree} --including-own")
   end
 
+  def test_retire_forgets_the_record_of_the_retired_worktree
+    record = write_record(@worktree, "t7")
+    other = write_record(@repo, "t8")
+
+    _, stderr, status = retire(chdir: @worktree, env: herdr_app_env)
+
+    assert(status.success?, stderr)
+    wait_for_outcome
+    refute_path_exists(record)
+    assert_path_exists(other)
+  end
+
   def test_prints_when_the_worktree_goes_and_returns_before_the_removal
     stdout, stderr, status = retire(chdir: @worktree, env: herdr_app_env.merge("RETIRE_DELAY" => "3"))
 
@@ -323,6 +335,13 @@ class FinishRetireTest < Minitest::Test
   end
 
   private
+
+  def write_record(worktree, terminal)
+    path = File.join(@repo, ".git", "herdr-app", "worktree-default.#{terminal}")
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, "#{File.realpath(worktree)}\n")
+    path
+  end
 
   def with_read_only_admin_dir
     admin = File.join(@repo, ".git", "worktrees", "foo")
