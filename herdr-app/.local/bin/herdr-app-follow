@@ -1,0 +1,20 @@
+#!/usr/bin/env ruby
+# herdr-app-follow <command>...: runs the command in the worktree the agent beside it last made, else in the
+# folder it started in. `; g` and `; f` in keys.json run lazygit and yazi-column through it. It never fails
+# to start the command: a refusal, no git repository or no record leaves the folder as it was.
+require File.expand_path("../share/herdr-app-pane/follow", File.dirname(File.realpath(__FILE__)))
+
+abort("usage: herdr-app-follow <command>...") if ARGV.empty?
+
+common_dir = begin
+  HerdrAppPane::RowRecord.common_dir
+rescue HerdrAppPane::Refusal
+  nil
+end
+folder = HerdrAppPane::Follow.new(own: ENV.fetch("HC_TERMINAL_ID", ""), common_dir: common_dir).folder
+begin
+  Dir.chdir(folder) if folder
+rescue SystemCallError
+  nil
+end
+exec(*ARGV)

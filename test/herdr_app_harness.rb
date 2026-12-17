@@ -17,6 +17,7 @@ require "tmpdir"
 #   "status","app","sub_agents"}]}]}]}; status is idle, done, working, blocked or null; app claude-code, codex or null.
 # - `herdr-app status` → {FOCUS_KEY => pane}.
 # - `herdr-app do pane.split '{"pane","direction","argv"}'` → {"pane","terminal"}, and it moves focus to the new pane.
+# - `herdr-app do pane.go '{"direction"}'` → {"ok":true}; focus moves to world["neighbours"][focused][direction], if any.
 # - `herdr-app do pane.close '{"pane"}'` → {"ok":true}; `pane.focus '{"pane"}'` → {"ok":true}.
 # - A refusal → {"error":"..."} on stdout, exit 1.
 # - `herdr-app do tab.new '{"space","folder","name","argv","focus"}'` → {"pane","terminal"}, confirmed live on
@@ -78,8 +79,8 @@ module HerdrAppHarness
     end
 
     # One `hc get` answer. foreground_cwd defaults to cwd; pass nil for a terminal hc shows no foreground cwd for.
-    def terminal(address, cwd:, foreground_cwd: cwd, status: nil, state: "live", space: SPACE, tab: TAB)
-      { "address" => address, "cwd" => cwd, "state" => state, "exit_code" => nil,
+    def terminal(address, cwd:, foreground_cwd: cwd, status: nil, state: "live", space: SPACE, tab: TAB, created_ms: 0)
+      { "address" => address, "created_ms" => created_ms, "cwd" => cwd, "state" => state, "exit_code" => nil,
         "foreground" => { "cwd" => foreground_cwd, "argv" => [ status ? status["app"] : "zsh" ] },
         "status" => status, "labels" => { "herdr.space" => space, "herdr.tab" => tab } }
     end
@@ -192,6 +193,7 @@ module HerdrAppHarness
       when "terminal.open" then open_terminal(request)
       when "pane.close" then close(request["pane"])
       when "pane.focus" then focus(request["pane"])
+      when "pane.go" then go(request["direction"])
       when "tab.new" then tab_new(request)
       when "space.new" then space_new(request)
       when "space.select" then space_select(request)
@@ -313,6 +315,14 @@ module HerdrAppHarness
       return error("no pane \"#{pane}\"") unless locate(pane).last
 
       state[FOCUS_KEY] = pane
+      ok("ok" => true)
+    end
+
+    # pane.go moves focus from the focused pane to its neighbour in world["neighbours"] ({pane => {direction => pane}});
+    # with none there focus stays.
+    def go(direction)
+      target = state.fetch("neighbours", {}).dig(state[FOCUS_KEY], direction)
+      state[FOCUS_KEY] = target if target
       ok("ok" => true)
     end
 

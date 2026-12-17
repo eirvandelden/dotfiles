@@ -35,6 +35,13 @@ module HerdrAppPane
       !folder.nil? && Terminal.real(@answer["cwd"]) == folder
     end
 
+    # When hc started the terminal, from created_ms; nil when hc names none.
+    #: -> Time?
+    def created_at
+      milliseconds = @answer["created_ms"]
+      Time.at(milliseconds / 1000.0) if milliseconds.is_a?(Numeric)
+    end
+
     #: -> bool
     def live?
       @answer["state"] == "live"
@@ -107,6 +114,25 @@ module HerdrAppPane
       !!wait_for(seconds) { addresses.none? { |address| terminal(address).live? } }
     end
 
+    # The terminals listed in the tab of terminal, as space_of rows; the tab is the one its herdr.tab label names.
+    # Refuses as Machine#space does when the space is not listed; [] when no listed tab carries the label.
+    #: (String terminal) -> Array[Hash[String, untyped]]
+    def tab_of(terminal)
+      label = @command_line.json("hc", "get", terminal, "--json").dig("labels", "herdr.tab")
+      space = listed_space(terminal)
+      tab = space.fetch("tabs", []).find { |candidate| @machine.hc_address(candidate["id"]) == label }
+      rows = tab ? tab.fetch("terminals", []) : []
+      rows.map { |row| row.merge("terminal" => @machine.hc_address(row["terminal"])) }
+    end
+
+    # The pane next to pane in direction, as a herdr-app address; nil when focus did not move. It moves focus with
+    # pane.go, reads where it landed, and always puts focus back on pane.
+    #: (String pane, String direction) -> String?
+    def neighbour(pane, direction)
+      focus(pane) unless focused == pane
+      hop(pane, direction)
+    end
+
     # Every terminal listed in every space of the own machine, as space_of rows. One ls.
     #: -> Array[Hash[String, untyped]]
     def own_terminals
@@ -125,6 +151,12 @@ module HerdrAppPane
     def new_tab(space, request)
       opened = act("tab.new", request.merge("space" => space))
       { "pane" => opened["pane"], "terminal" => opened["terminal"]&.then { |address| @machine.hc_address(address) } }
+    end
+
+    # When hc started the terminal at address; nil when hc names none or refuses.
+    #: (String address) -> Time?
+    def started_at(address)
+      terminal(address).created_at
     end
 
     # True when the terminal at address runs in cwd; both sides compare as real paths.
@@ -182,6 +214,15 @@ module HerdrAppPane
     #: -> Array[Hash[String, untyped]]
     def own_spaces
       @command_line.json("herdr-app", "ls").fetch("spaces", []).select { |space| space["machine"] == @machine.name }
+    end
+
+    #: (String pane, String direction) -> String?
+    def hop(pane, direction)
+      act("pane.go", "direction" => direction)
+      landed = focused
+      landed == pane ? nil : landed
+    ensure
+      focus(pane)
     end
 
     #: (Hash[String, untyped] space) -> Array[Hash[String, untyped]]
