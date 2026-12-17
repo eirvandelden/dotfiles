@@ -2,6 +2,7 @@
 require "minitest/autorun"
 require "fileutils"
 require "tmpdir"
+require_relative "isolated_git"
 require_relative "../git/.config/git/worktree-tools/lib/worktree_record"
 
 # WorktreeTools::WorktreeRecord: the worktree one herdr-app terminal last made, kept in the git common dir.
