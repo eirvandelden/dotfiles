@@ -72,6 +72,7 @@
 - **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
+- **Source pane** — the pane that had focus when `f13 g` or `f13 f` was pressed: the left neighbour of the split those keys open. Avoid: parent, focused pane (after the split, the focused pane is the new one).
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
 - **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `f13 space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
 - **Stage terminal** — a terminal that `hand-off-plan` or `start-review` opened for one change and listed in its row record. Avoid: stage block. The `herdr-app-pane` code still says "stage pane".
@@ -84,4 +85,5 @@
 - **Transcript** — the session log at the hook payload's `transcript_path`. Its mtime is the session's last write.
 - **Work repository** — a repository whose change scope is `work`: its origin matches an entry of `~/.claude/consent-guard-allowed-remotes.txt`. Avoid: employer repo.
 - **Worktree prompt** — the pane that `f13 w n` splits below the focused pane: it reads a branch name, runs `worktree-create --no-space`, opens the change space with a focus request, shows any error until a key press, and closes itself. Avoid: dialog (the shipped mod), panel.
+- **Worktree record** — `<git-common-dir>/herdr-app/worktree-<core>.<terminal>`: one line, the real path of the worktree that `worktree-create` last made or reused in that terminal of that core. `<core>` is `HC_SESSION`, or `default` when it is empty or unset. Avoid: agent record (taken), pane record.
 - **Worktree terminal** — the shell terminal that `worktree-pane open` opens for a worktree, through `herdr-app-pane open <path> --worktree`. No row record lists it.
