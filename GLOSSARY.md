@@ -1,6 +1,5 @@
 # Glossary
 
-- **Agent list** — a herdr-app popup that lists the running agents of one status and shows the one picked: `; d` opens the done list (`agents-done`), `; b` the blocked list (`agents-blocked`).
 - **Agent record** — `<state>/herdr-app/agents/<core>/<terminal>.json`: the agent session that last started in one terminal of one core, with its kind, session id, folder, transcript path, permission flags, `recorded_at` and `resumed_at`. Avoid: pane record, session file.
 - **Bare shell** — a live terminal with no agent status, whose foreground process is its own login shell (`foreground.pid == pid`, `argv[0]` a shell). Its folder does not matter: the resume line changes folder.
 - **App space** — the space whose first terminal was spawned in an app's main checkout; the coordinator runs there.
@@ -29,20 +28,15 @@
 - **hc address** — the id the own core's `hc` uses for a space, tab, pane or terminal, never prefixed, such as `t25`: the part of a herdr-app address after its last `/`. Avoid: local id.
 - **herdr-app address** — the id `herdr-app ls` and `herdr-app do` use for a space, tab, pane or terminal; outside the `default` core it carries a `<machine>/` prefix, such as `<machine>/t25`. Avoid: global id.
 - **Hook lineage** — the parent chain from the hook process up to the pane's foreground agent. Only hook runners (`sh`, `bash`, `zsh`, `dash`, `env`, `ruby`, `rv`) may stand between them.
-- **Host module** — a module that herdr-app gives a mod at run time (`herdr`, `gpui-kit`); node cannot resolve it.
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
 - **Issues pane** — the gh-dash that `; i` opens as a right split, or `; shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`; f`) owns "panel".
 - **Late refusal** — a reason the worktree stays that shows up only after `retire` detached.
 - **Layout entry** — one item of `HERDR_APP_LAYOUTS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]`; the install task links `layouts/<name>.json` and every `mods/*` folder of that repository's clone.
 - **Leader** — the `;` key that starts every herdr-app shortcut sequence, such as `; t`. A leader category takes a third key, such as `; a c`. `; ;` types a `;` in a terminal.
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `; a` is the agent category, `; w` the worktree category.
-- **Linked mod folder** — a scratch folder that holds one link per tracked file of a mod, the way stow links it; the guard runs `herdr-app check` on it.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
-- **Mirror edit** — one listed difference between `herdr-app/.config/herdr-app/layouts/right.json` and the shipped `main.json` it was cloned from; the look test applies the list to compare both files.
-- **Mod copy** — a scratch folder that holds one mod's `main.js` as `main.mjs`, plus one module stub per host module, so node can import it.
 - **Mod entry** — one item of `HERDR_APP_MODS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]:<path>`; the install task links `<path>` of that repository's clone.
-- **Module stub** — a package a test writes into a scratch `node_modules` folder in place of a host module; a PATH stub for imports.
 - **Native lefthook** — the Go executable: `libexec/lefthook-<os>-<arch>/lefthook` inside a gem, or a stand-alone executable such as CI's `/usr/local/bin/lefthook`. Avoid: binary.
 - **Origin repo** — the `owner/name` that the `origin` remote names, only when its URL is on github.com. Avoid: upstream, current repo.
 - **Original** — the directory a git fixture's build block fills once per process; no test gets its path. Avoid: template, seed.
@@ -50,7 +44,6 @@
 - **Own space** — the space that holds a terminal of the own core: the one listed space on the own core's machine whose hc address is that terminal's `herdr.space` label. Avoid: current space, focused space.
 - **Pane backend** — the backend that hands a stage to a fresh stage terminal, picked when `HC_TERMINAL_ID` is set.
 - **Pane hand-off** — the `plan` skill's backend that starts a fresh plan worker pane in its own worktree through `hand-off-plan`. It is not the **Pane backend**, which names the tool.
-- **Path import** — an import whose specifier is a file path (`./`, `../` or `/`), not a module name. herdr-app refuses one from a stowed mod, because its real path leaves the mod folder.
 - **PATH stub** — an executable that a test writes into its own bin directory to stand in for a tool.
 - **Personal owner** — a GitHub user or organisation whose repositories are personal: `eirvandelden` and `eirvandelden-dev`. `RemoteMatcher::PERSONAL_OWNERS` holds the list. Avoid: personal account, because `eirvandelden-dev` is an organisation.
 - **Personal pair** — the theme pair `solunized-light-blue` and `solunized-dark-blue`.
@@ -59,7 +52,6 @@
 - **Pin** — the optional `@X.Y.Z` after the repository in a mod entry or layout entry: the tag its clone stays on, detached; the install task never pulls a pinned clone. Avoid: lock, version (alone).
 - **Playbook** — `agents/.agents/PLAYBOOK.md`, the one rules file that all agents read in every repository.
 - **PR head** — the `headRefOid` that `gh pr view <branch> --json state,headRefOid` reports for the branch's pull request.
-- **Program ink** — the black-or-white pane header text that `programInk` mixes against a pane's `program_background`, so the header reads on a full-screen program's own color.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
 - **Repo agents file** — the root `agents.md`, which describes only this repository; `CLAUDE.md` is a symlink to it.
 - **Repo config** — the first of `lefthook.yml`, `.lefthook.yml` or `.config/lefthook.yml` at the git toplevel.
@@ -76,15 +68,12 @@
 - **Scope menu** — the numbered list "cancel, personal, work, both" that a bare `unlock` or `secrets` shows on a terminal.
 - **Shared config** — the dotfiles `lefthook.yml`, which a repo config names under `remotes:`.
 - **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
-- **Sheet** — the rounded `sheet` row in the `background` color that holds a layout's tab block, on `chrome`, as in herdr-app's `main` layout and the personal `right` layout. Avoid: card, frame.
-- **Sheet margin** — the childless rows `sheet-left-margin`, `sheet-right-margin` and `work-bottom` that show `chrome` around the sheet; the `right` layout's `sheet_margin` option sets them. Avoid: gutter, padding.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
 - **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `; space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
 - **Stage terminal** — a terminal that `hand-off-plan` or `start-review` opened for one change and listed in its row record. Avoid: stage block. The `herdr-app-pane` code still says "stage pane".
 - **Starter config** — the documented `lefthook.yml` with the `remotes:` block that a personal repository copies. Avoid: template.
-- **Stowed mod** — a mod folder under `~/.config/herdr-app/mods/` whose files are links into the repository, as `stow --no-folding` makes them.
 - **Terminal** — one `hc` terminal in a core, as `hc ls` lists it.
 - **Terminal address** — the id `hc` gives a terminal, such as `t6g`. Inside the terminal, `$HC_TERMINAL_ID` holds it. A row record holds terminal addresses. Avoid: pane id, block id.
 - **Terminal name** — the name `hc ls` shows for a terminal: 1 to 32 characters of `a-z 0-9 - _`, unique among live terminals.

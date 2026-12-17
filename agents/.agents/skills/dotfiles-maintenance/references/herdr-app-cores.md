@@ -4,7 +4,7 @@ herdr-app shows one herdr-core session per window: the `default` core, this comp
 
 ## The layout
 
-The package holds a clone of the `main` layout, `right`, which puts the sidebar on the right and uses the `space-folders` list (see "Third-party mods") and the `tabs-right` clone. The window shows it after `herdr-app do layout.switch --name right`. Run that once per machine. Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start, so `.gitignore` leaves them out.
+The `right` layout puts the sidebar on the right. It comes from `eirvandelden/herdr-right-sidebar-layout` (see "Pinned mods and layouts"), with the `space-folders` list and its own `tabs-right` and `pane-right` clones. The window shows it after `herdr-app do layout.switch --name right`. Run that once per machine. Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start; the repositories ignore them.
 
 ## Change spaces
 
@@ -16,9 +16,13 @@ The worktree sweep closes the change space before it removes the worktree, and w
 
 When herdr-app refuses `space.new`, or the new space is not listed in time, `herdr-app-pane` warns and opens the pane beside the coordinator, as before. A space that shows up late holds a duplicate agent: close it by hand. A review on a branch without a change folder opens beside the coordinator too. Never use herdr's "New worktree" action: it runs its own `git worktree add`, which `worktree-create` and the worktree-first hook forbid.
 
-## Third-party mods
+## Pinned mods and layouts
 
-`HERDR_APP_MODS` in `packages.conf` lists mods as `<name>=<owner>/<repo>:<path in repo>`. Task `install/tasks/55_install_herdr_app_mods.sh` clones each repository into `~/.local/share/herdr-app-mods/<owner>/<repo>` or fast-forwards it, links the mod folder as `~/.config/herdr-app/mods/<name>` and runs `herdr-app check` on the link. The first entry is `space-folders` from jankeesvw/herdr-space-folders. The task refuses to replace a path at the link that is not a link into that folder.
+`HERDR_APP_MODS` in `packages.conf` lists mods as `<name>=<owner>/<repo>[@X.Y.Z]:<path in repo>`. `HERDR_APP_LAYOUTS` lists layouts as `<name>=<owner>/<repo>[@X.Y.Z]`. Task `install/tasks/55_install_herdr_app_mods.sh` clones each repository into `~/.local/share/herdr-app-mods/<owner>/<repo>` or fast-forwards it. It links each mod folder as `~/.config/herdr-app/mods/<name>`, and a layout's `layouts/<name>.json` and every `mods/*` folder into `~/.config/herdr-app`. It runs `herdr-app check` on every mod link. The task refuses to replace a path at a link that is not a link into that folder.
+
+An entry with `@X.Y.Z` is a Pin: the clone stays detached at that tag and is never pulled. Updating is editing the tag in `packages.conf`; going back is setting an older tag; dropping the pin returns the clone to its default branch. One repository has one pin across both arrays. Etienne's herdr repositories are pinned: herdr-space-finder, herdr-golden-ratio and herdr-right-sidebar-layout. `space-folders` is not his and stays unpinned.
+
+Old stow folders block the links. On a machine that had the stowed mods, move them away once with `trash` before the first install: `~/.config/herdr-app/mods/{tabs-right,pane-right,golden-ratio,agents-done,agents-blocked}` and `~/.config/herdr-app/layouts/right.json`.
 
 herdr-app does not reload a symlinked mod folder. After an update, restart herdr-app from a plain terminal. If the layout breaks, `ctrl-shift-l` switches back to another layout.
 
