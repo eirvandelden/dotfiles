@@ -73,6 +73,12 @@ class HerdrAppWindowTest < Minitest::Test
     assert_empty(window("default").tab_of("t20"))
   end
 
+  def test_tab_of_asks_hc_once
+    window("default").tab_of("t20")
+
+    assert_equal(1, @calls.count { |call| call.first(3) == %w[hc get t20] })
+  end
+
   def test_started_at_reads_created_ms
     @world["terminals"]["t20"] = [ terminal("t20", cwd: @main, created_ms: 1_700_000_000_000) ]
 

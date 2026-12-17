@@ -118,9 +118,9 @@ module HerdrAppPane
     # Refuses as Machine#space does when the space is not listed; [] when no listed tab carries the label.
     #: (String terminal) -> Array[Hash[String, untyped]]
     def tab_of(terminal)
-      label = @command_line.json("hc", "get", terminal, "--json").dig("labels", "herdr.tab")
-      space = listed_space(terminal)
-      tab = space.fetch("tabs", []).find { |candidate| @machine.hc_address(candidate["id"]) == label }
+      labels = labels_of(terminal)
+      tabs = labelled_space(labels).fetch("tabs", [])
+      tab = tabs.find { |candidate| @machine.hc_address(candidate["id"]) == labels["herdr.tab"] }
       rows = tab ? tab.fetch("terminals", []) : []
       rows.map { |row| row.merge("terminal" => @machine.hc_address(row["terminal"])) }
     end
@@ -242,8 +242,19 @@ module HerdrAppPane
 
     #: (String terminal) -> Hash[String, untyped]
     def listed_space(terminal)
-      label = @command_line.json("hc", "get", terminal, "--json").dig("labels", "herdr.space")
-      @machine.space(@command_line.json("herdr-app", "ls").fetch("spaces", []), label)
+      labelled_space(labels_of(terminal))
+    end
+
+    # The listed space that the herdr.space label names; refuses as Machine#space does.
+    #: (Hash[String, untyped] labels) -> Hash[String, untyped]
+    def labelled_space(labels)
+      @machine.space(@command_line.json("herdr-app", "ls").fetch("spaces", []), labels["herdr.space"])
+    end
+
+    # The labels of one `hc get` answer; {} when it carries none.
+    #: (String terminal) -> Hash[String, untyped]
+    def labels_of(terminal)
+      @command_line.json("hc", "get", terminal, "--json")["labels"] || {}
     end
 
     #: (String address) -> Terminal
