@@ -1,7 +1,8 @@
 #!/usr/bin/env ruby
-# herdr-app-follow <command>...: runs the command in the worktree the agent beside it last made, else in the
-# folder it started in. `; g` and `; f` in keys.json run lazygit and yazi-column through it. It never fails
-# to start the command: a refusal, no git repository or no record leaves the folder as it was.
+# herdr-app-follow <command>...: runs the command in the worktree of the newest fresh worktree record among the
+# agent terminals of its own tab, else in the pane's folder. `; g` and `; f` in keys.json run lazygit and
+# yazi-column through it. It never fails to start the command: a refusal, no git repository or no record leaves
+# the folder as it was.
 require File.expand_path("../share/herdr-app-pane/follow", File.dirname(File.realpath(__FILE__)))
 
 abort("usage: herdr-app-follow <command>...") if ARGV.empty?
