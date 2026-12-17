@@ -113,6 +113,13 @@ class HerdrAppFollowTest < Minitest::Test
     assert_equal(pane_folder, follow)
   end
 
+  def test_an_unreadable_record_runs_in_the_pane_folder
+    write_record("t10", @worktree_a)
+    File.chmod(0o000, record_path("t10"))
+
+    assert_equal(pane_folder, follow)
+  end
+
   def test_outside_herdr_app_runs_in_the_pane_folder
     write_record("t10", @worktree_a)
 
@@ -186,8 +193,12 @@ class HerdrAppFollowTest < Minitest::Test
     File.realpath(File.join(@repo, ".worktrees", name))
   end
 
+  def record_path(terminal, core: "default")
+    File.join(@repo, ".git", "herdr-app", "worktree-#{core}.#{terminal}")
+  end
+
   def write_record(terminal, worktree, core: "default", mtime: nil)
-    path = File.join(@repo, ".git", "herdr-app", "worktree-#{core}.#{terminal}")
+    path = record_path(terminal, core: core)
     FileUtils.mkdir_p(File.dirname(path))
     File.write(path, "#{worktree}\n")
     File.utime(mtime, mtime, path) if mtime

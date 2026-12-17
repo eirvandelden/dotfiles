@@ -14,13 +14,13 @@ module HerdrAppPane
     end
 
     # The newest record among the agent terminals of the own tab. A record older than its terminal never counts.
-    # nil when nothing applies, also when herdr-app or hc refuses.
+    # nil when nothing applies, also when herdr-app or hc refuses or a record cannot be read.
     #: -> String?
     def folder
       return unless @common_dir && !@own.empty?
 
       newest(@window.tab_of(@own).select { |row| agent?(row) })
-    rescue Refusal
+    rescue Refusal, SystemCallError
       nil
     end
 
