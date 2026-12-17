@@ -72,7 +72,6 @@
 - **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
-- **Source pane** — the pane that had focus when `f13 g` or `f13 f` was pressed: the left neighbour of the split those keys open. Avoid: parent, focused pane (after the split, the focused pane is the new one).
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
 - **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `f13 space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
 - **Stage terminal** — a terminal that `hand-off-plan` or `start-review` opened for one change and listed in its row record. Avoid: stage block. The `herdr-app-pane` code still says "stage pane".
