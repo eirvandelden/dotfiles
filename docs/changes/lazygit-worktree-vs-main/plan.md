@@ -155,6 +155,8 @@ def tab_of(terminal)                         # rows of the terminal's own tab, f
 def neighbour(pane, direction)               # pane.go from pane, read focused_pane; focus pane again in an ensure; nil when focus did not move
 ```
 
+`Window` also gets `started_at(address) -> Time?` (and `Terminal#created_at`), the terminal's `created_ms` from `hc get`: `Follow` needs it for the stale-record check. Added during implementation; proof: `test_started_at_reads_created_ms` in `test/herdr_app_window_test.rb`.
+
 `HerdrAppPane::Follow` (new, `herdr-app/.local/share/herdr-app-pane/follow.rb`) — picks the folder for a command beside an agent.
 
 ```ruby
