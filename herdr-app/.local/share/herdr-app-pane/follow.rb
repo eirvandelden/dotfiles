@@ -13,7 +13,8 @@ module HerdrAppPane
       @window = window
     end
 
-    # The newest record among the agent terminals of the own tab. A record older than its terminal never counts.
+    # The newest record among the agent terminals of the own tab. A record older than its terminal, or of a
+    # terminal with no known start time, never counts.
     # nil when nothing applies, also when herdr-app or hc refuses or a record cannot be read.
     #: -> String?
     def folder
@@ -39,6 +40,7 @@ module HerdrAppPane
     end
 
     # The terminal's record when it exists, names a directory and is not older than the terminal; else nil.
+    # A terminal without a known start time keeps nil: its address may be reused.
     #: (Hash[String, untyped] row) -> WorktreeTools::WorktreeRecord?
     def record_for(row)
       record = WorktreeTools::WorktreeRecord.of(@common_dir, row["terminal"].to_s, @env)
@@ -46,7 +48,7 @@ module HerdrAppPane
       return unless written && record.worktree
 
       started = @window.started_at(row["terminal"])
-      record unless started && written < started
+      record if started && written >= started
     end
   end
 end

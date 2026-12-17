@@ -104,6 +104,15 @@ class HerdrAppFollowTest < Minitest::Test
     assert_equal(pane_folder, follow)
   end
 
+  def test_a_record_of_a_terminal_without_a_start_time_runs_in_the_pane_folder
+    herdr_app_world_change do |world|
+      world["terminals"]["t10"] = [ terminal("t10", cwd: @repo, status: agent).except("created_ms") ]
+    end
+    write_record("t10", @worktree_a)
+
+    assert_equal(pane_folder, follow)
+  end
+
   def test_a_vanished_worktree_runs_in_the_pane_folder
     gone = File.join(@enclosing, "gone")
     FileUtils.mkdir_p(gone)
