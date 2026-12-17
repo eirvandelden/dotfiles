@@ -94,4 +94,14 @@ class WorktreeRecordTest < Minitest::Test
   def test_forget_answers_zero_without_records
     assert_equal(0, Record.forget(@common, @tree))
   end
+
+  def test_forget_warns_and_goes_on_when_a_record_cannot_be_deleted
+    Record.own(@common, "HC_TERMINAL_ID" => "t5").write(@tree)
+    folder = File.join(@common, "herdr-app")
+    File.chmod(0o555, folder)
+
+    assert_output(nil, /worktree-default\.t5/) { assert_equal(0, Record.forget(@common, @tree)) }
+  ensure
+    File.chmod(0o755, folder)
+  end
 end

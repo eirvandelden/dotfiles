@@ -21,7 +21,8 @@ module WorktreeTools
       new(common_dir: common_dir, core: core, terminal: terminal)
     end
 
-    # Deletes every record that names worktree's real path; answers how many it deleted.
+    # Deletes every record that names worktree's real path; answers how many it deleted. A record it cannot
+    # delete stays, with a warning.
     #: (String common_dir, String worktree) -> Integer
     def self.forget(common_dir, worktree)
       target = real(worktree)
@@ -30,8 +31,19 @@ module WorktreeTools
       rescue SystemCallError
         false
       end
-      records.count { |path| File.delete(path) == 1 }
+      records.count { |path| delete(path) }
     end
+
+    # true when path is gone; a deletion error warns and answers false.
+    #: (String path) -> bool
+    def self.delete(path)
+      File.delete(path)
+      true
+    rescue SystemCallError => error
+      warn("worktree record kept: #{error.message}")
+      false
+    end
+    private_class_method :delete
 
     # The real path of path, or its expanded path when it does not exist.
     #: (String path) -> String

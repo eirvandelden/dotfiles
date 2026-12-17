@@ -221,6 +221,21 @@ class WorktreeSweepTest < Minitest::Test
     assert_path_exists(other)
   end
 
+  def test_the_sweep_removes_the_branch_when_a_record_cannot_be_deleted
+    merged = add_worktree("merged-branch")
+    write_gh_states("merged-branch" => "MERGED")
+    record = write_record(merged, "t7")
+    File.chmod(0o555, File.dirname(record))
+
+    _, stderr, status = run_script
+
+    assert(status.success?, stderr)
+    refute(File.directory?(merged))
+    refute(branch?("merged-branch"))
+  ensure
+    File.chmod(0o755, File.dirname(record))
+  end
+
   def test_a_kept_worktree_keeps_its_record
     kept = add_worktree("open-branch")
     write_gh_states("open-branch" => "OPEN")
