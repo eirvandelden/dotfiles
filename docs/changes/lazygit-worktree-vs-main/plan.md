@@ -136,8 +136,13 @@ sequenceDiagram
 ```ruby
 #: (String common_dir, ?Hash[String, String] env) -> WorktreeRecord?
 def self.own(common_dir, env = ENV)          # nil outside herdr-app or for an unsafe core or terminal name
+#: (String common_dir, String terminal, ?Hash[String, String] env) -> WorktreeRecord?
+def self.of(common_dir, terminal, env = ENV) # terminal's record in env's core (HC_SESSION, else default); own and Follow use it
 #: (String common_dir, String worktree) -> Integer
-def self.forget(common_dir, worktree)        # deletes every record naming worktree's real path; answers the count
+def self.forget(common_dir, worktree)        # deletes every record naming worktree's real path; answers the count;
+                                             # a record it cannot delete stays, with a warning
+#: (String path) -> String
+def self.real(path)                          # File.realpath, else the expanded path; Removal reads it before removal
 #: (common_dir: String, core: String, terminal: String) -> void
 def initialize(common_dir:, core:, terminal:)
 #: (String path) -> void
@@ -164,7 +169,8 @@ def tab_of(terminal)                         # rows of the terminal's own tab, f
 def initialize(own:, common_dir:, env: ENV, window: Window.new)
 #: -> String?
 def folder   # the newest record among the tab's agent terminals.
-             # A record older than its terminal's created_ms is stale and never counts. Refusal: nil.
+             # A record older than its terminal's created_ms is stale and never counts.
+             # Refusal or a record that cannot be read (SystemCallError): nil.
 ```
 
 `herdr-app/.local/bin/herdr-app-follow <command>...` (new, about 10 lines): reads the common dir (nil outside git), asks `Follow#folder`, `chdir`s when it is non-nil, and `exec`s the command. A `SystemCallError` from `chdir` (the worktree vanished or denies access) keeps the original folder. It loads `worktree_record.rb` relative to its real path, as `retirement.rb` loads the worktree-tools lib.
