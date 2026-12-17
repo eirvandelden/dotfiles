@@ -146,7 +146,7 @@ class HerdrAppModsInstallTest < Minitest::Test
 
     assert_equal("0.1.0", describe(GOLDEN))
     assert_equal("0.1.0", describe(LAYOUT))
-    assert_equal("0.2.0", describe(FINDER))
+    assert_equal(pins_for(FINDER).first, describe(FINDER))
     refute(attached?(GOLDEN), "a pinned clone must stay detached")
   end
 
@@ -188,7 +188,7 @@ class HerdrAppModsInstallTest < Minitest::Test
 
     assert_predicate(status, :success?, err)
     assert(attached?(FINDER), "an unpinned clone sits on its branch")
-    assert_equal("0.2.0", describe(FINDER))
+    assert_equal(pins_for(FINDER).first, describe(FINDER))
   end
 
   def test_an_unknown_tag_fails_naming_repo_and_tag
