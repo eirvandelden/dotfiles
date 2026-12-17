@@ -83,6 +83,46 @@ class WorktreeCreateTest < Minitest::Test
     assert_empty(Dir.glob(File.join(@state_home, "**", "*")).select { |entry| File.file?(entry) })
   end
 
+  def test_records_the_worktree_for_the_calling_terminal
+    stdout, stderr, status = run_script("feature")
+
+    assert(status.success?, stderr)
+    assert_equal("#{stdout.strip}\n", File.read(record_path("t10")))
+  end
+
+  def test_a_second_worktree_replaces_the_terminals_record
+    run_script("first")
+    stdout, stderr, status = run_script("second")
+
+    assert(status.success?, stderr)
+    assert_equal("#{stdout.strip}\n", File.read(record_path("t10")))
+  end
+
+  def test_it_records_a_reused_worktree_too
+    run_script("feature")
+    File.delete(record_path("t10"))
+    stdout, stderr, status = run_script("feature", extra_args: [ "--no-space" ])
+
+    assert(status.success?, stderr)
+    assert_equal("#{stdout.strip}\n", File.read(record_path("t10")))
+  end
+
+  def test_it_records_nothing_outside_herdr_app
+    _stdout, stderr, status = run_script("feature", herdr_app: false)
+
+    assert(status.success?, stderr)
+    assert_empty(Dir.glob(File.join(@repo, ".git", "herdr-app", "worktree-*")))
+  end
+
+  def test_an_unwritable_record_folder_still_prints_the_path
+    File.write(File.join(@repo, ".git", "herdr-app"), "not a folder")
+    stdout, stderr, status = run_script("feature")
+
+    assert(status.success?, stderr)
+    assert_includes(stderr, "could not record the worktree")
+    assert(File.directory?(stdout.strip))
+  end
+
   def test_no_pane_flag_skips_opening_a_pane
     run_script("feature", extra_args: [ "--no-pane" ])
 
@@ -437,6 +477,10 @@ class WorktreeCreateTest < Minitest::Test
     hookless_git(@enclosing, "clone", "--quiet", @origin, extra_clone)
     commit(extra_clone, "origin moved on")
     hookless_git(extra_clone, "push", "--quiet", "origin", "main")
+  end
+
+  def record_path(terminal)
+    File.join(File.realpath(@repo), ".git", "herdr-app", "worktree-default.#{terminal}")
   end
 
   def origin_and_clone

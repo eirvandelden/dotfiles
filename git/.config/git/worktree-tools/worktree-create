@@ -5,6 +5,7 @@ $LOAD_PATH.unshift(File.expand_path("lib", __dir__))
 
 require "common"
 require "repository"
+require "worktree_record"
 require "sweep"
 require "open3"
 require "rbconfig"
@@ -35,7 +36,9 @@ module WorktreeTools
       die("worktree-create: .worktrees is not gitignored; add it to .git/info/exclude") unless worktrees_ignored?
       git("worktree", "prune")
 
-      path = repository.exclusively(waiting_message: WAITING) { prepare_worktree(repository, name) }
+      path = repository.exclusively(waiting_message: WAITING) do
+        prepare_worktree(repository, name).tap { |made| record(repository, made) }
+      end
       open_for(path, mode)
       puts path
     end
@@ -49,6 +52,13 @@ module WorktreeTools
       path = create_worktree(name, default_branch)
       run_worktree_init(path)
       path
+    end
+
+    # Remembers the worktree for this herdr-app terminal; a failed write warns and never fails the create.
+    def record(repository, path)
+      WorktreeRecord.own(repository.common_dir)&.write(path)
+    rescue SystemCallError => error
+      warn("worktree-create: could not record the worktree: #{error.message}")
     end
 
     def kept_paths(name)
