@@ -266,14 +266,14 @@ Not checked: dotfiles has no Steepfile or Gemfile, so no Steep check runs; signa
 
 ## Proof
 
-- A Claude agent in the main checkout made worktree `x`; `; g` beside it opens `.worktrees/x` → `test/herdr_app_follow_test.rb` `test_a_claude_agents_new_worktree_opens_beside_it` (chained: `worktree-create`, then `herdr-app-follow`); live: check step 10.
+- A Claude agent in the main checkout made worktree `x`; `; g` beside it opens `.worktrees/x` → `test/herdr_app_follow_test.rb` `test_a_claude_agents_new_worktree_opens_beside_it` (chained: `worktree-create`, then `herdr-app-follow`); live: check step 11.
 - `; f` beside the same agent opens yazi in `.worktrees/x` → `test/herdr_app_keys_test.rb` `LEADER_MAP` row for `; f` (argv `herdr-app-follow yazi-column`) and `test/herdr_app_follow_test.rb` `test_a_claude_agents_new_worktree_opens_beside_it`.
 - A Codex agent's `worktree-create y` opens beside it → `test/herdr_app_follow_test.rb` `test_a_codex_agents_new_worktree_opens_beside_it` (chained, `app` `codex`, named core `work` with the same terminal address as a `default` record); `test/worktree_create_test.rb` `test_records_the_worktree_for_the_calling_terminal`; check: step 1 probe, `HC_TERMINAL_ID` in a Codex shell.
 - The coordinator hands off `a`, then `b`; `; g` opens `b` → `test/worktree_create_test.rb` `test_a_second_worktree_replaces_the_terminals_record`.
 - Two agents in one tab; the newest record wins beside either agent or a shell → `test/herdr_app_follow_test.rb` `test_the_newest_record_in_the_tab_wins` (named by the implementer; one test per source kind is welcome).
 - No record, or no agent in the tab: the pane's folder → `test/herdr_app_follow_test.rb` `test_a_tab_without_records_runs_in_the_pane_folder`, `test_a_shells_record_in_a_tab_without_agents_runs_in_the_pane_folder`, `test_a_record_older_than_its_terminal_runs_in_the_pane_folder`, `test_a_vanished_worktree_runs_in_the_pane_folder`, `test_outside_herdr_app_runs_in_the_pane_folder`, `test_outside_git_runs_in_the_pane_folder`, `test_a_refusal_runs_in_the_pane_folder`.
 - Retired change `x` leaves no record → `test/worktree_sweep_test.rb` `test_the_sweep_forgets_the_record_of_a_removed_worktree`, `test/finish_retire_test.rb` `test_retire_forgets_the_record_of_the_retired_worktree`; a failed removal keeps it → `test/worktree_sweep_test.rb` `test_a_kept_worktree_keeps_its_record`.
-- `; g` in a change space opens that worktree → `test/herdr_app_follow_test.rb` `test_a_tab_without_records_runs_in_the_pane_folder`; live: check step 10.
+- `; g` in a change space opens that worktree → `test/herdr_app_follow_test.rb` `test_a_tab_without_records_runs_in_the_pane_folder`; live: check step 11.
 - `; shift-g` and `; shift-f` unchanged → check: `bin/test test/herdr_app_keys_test.rb`, their `LEADER_MAP` rows untouched.
 - Invariant: the launcher never moves focus → `test/herdr_app_follow_test.rb`: the stub harness logs no `pane.go` or `pane.focus` call.
 - Invariant: a record name cannot escape `herdr-app/`, enforced by `WorktreeRecord.own` → `test/worktree_record_test.rb` `test_own_refuses_an_unsafe_terminal_name`.
