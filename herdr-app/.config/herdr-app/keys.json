@@ -95,8 +95,6 @@
     },
     "; a n": "agent.next",
     "; a p": "agent.prev",
-    "; d": "mod.open:agents-done",
-    "; b": "mod.open:agents-blocked",
     "; v": "pane.split:right",
     "; -": "pane.split:down",
     "; x": "pane.close",

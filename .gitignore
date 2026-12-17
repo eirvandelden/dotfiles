@@ -43,5 +43,3 @@ docs/handoffs/
 herdr-app/.config/herdr-app/*.tmp.*
 
 # herdr rewrites these in every mod folder on each start
-herdr-app/.config/herdr-app/mods/*/jsconfig.json
-herdr-app/.config/herdr-app/mods/*/*.d.ts
