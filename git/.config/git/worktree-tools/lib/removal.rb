@@ -54,9 +54,7 @@ module WorktreeTools
       return warn("#{@program}: #{dir}: #{blocker}, worktree kept") if blocker
 
       run_helper(dir)
-      record = record_location(dir)
-      showing_errors(*artefact_exclusion, "worktree", "remove", dir)
-      forget_records(record, dir)
+      removing_worktree(dir) { |*arguments| showing_errors(*arguments) }
       showing_errors("branch", forced ? "-D" : "-d", branch)
     end
 
@@ -71,10 +69,16 @@ module WorktreeTools
 
     # git worktree remove, then the herdr-app records that named the worktree; nil on success, else the error.
     def remove_worktree(dir)
+      removing_worktree(dir) { |*arguments| step("git worktree remove", *arguments) }
+    end
+
+    # Reads the record location, yields the git arguments of `worktree remove` to run them, then forgets the
+    # records of a removed worktree. Answers the block's answer.
+    def removing_worktree(dir)
       record = record_location(dir)
-      error = step("git worktree remove", *artefact_exclusion, "worktree", "remove", dir)
+      answer = yield(*artefact_exclusion, "worktree", "remove", dir)
       forget_records(record, dir)
-      error
+      answer
     end
 
     # The git common dir and real path of the worktree at dir, read before the removal; nil when git cannot say.
