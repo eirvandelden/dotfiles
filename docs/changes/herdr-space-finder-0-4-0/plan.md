@@ -26,6 +26,7 @@ The dotfiles install the space finder at `0.4.0`. After a herdr-app restart, the
 
 - `packages.conf:151`: `space-finder=eirvandelden/herdr-space-finder@0.2.0:mods/space-finder` becomes `@0.4.0`.
 - `test/herdr_app_mods_install_test.rb:115` (`test_packages_conf_lists_space_finder`): the expected entry becomes `@0.4.0`.
+- Lines 149 and 191 of the same file: two tests that read the real pin through the fixture assert `pins_for(FINDER).first` instead of a literal `0.2.0` (departure found while implementing: the fixture tags the real pin on the main head).
 
 ## Out of scope
 
