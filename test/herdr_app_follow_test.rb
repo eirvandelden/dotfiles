@@ -7,6 +7,7 @@ require "tmpdir"
 require_relative "git_fixture"
 require_relative "herdr_app_harness"
 require_relative "isolated_git"
+require File.join(HerdrAppHarness::PANE_LIBRARY, "follow")
 
 # herdr-app-follow runs a command in the worktree the agent beside it last made. The herdr-app and hc executables
 # are stubs over a World (herdr_app_harness.rb); worktree-create runs for real against a temporary clone.
@@ -31,6 +32,25 @@ class HerdrAppFollowTest < Minitest::Test
     git.call(File.join(root, "seed"), "push", "--quiet", "origin", "main")
     git.call(root, "clone", "--quiet", origin, File.join(root, "repo"))
     File.write(File.join(root, "repo", ".git", "info", "exclude"), ".worktrees\n")
+  end
+
+  # A Window over fixed tab rows whose started_at deletes the record at doomed when it reaches the terminal
+  # named by after, as a retirement that runs while Follow reads the tab would.
+  class RetiringWindow
+    def initialize(rows, doomed:, after:)
+      @rows = rows
+      @doomed = doomed
+      @after = after
+    end
+
+    def tab_of(_terminal)
+      @rows
+    end
+
+    def started_at(terminal)
+      FileUtils.rm_f(@doomed) if terminal == @after
+      Time.at(0)
+    end
   end
 
   def setup
@@ -111,6 +131,17 @@ class HerdrAppFollowTest < Minitest::Test
     write_record("t10", @worktree_a)
 
     assert_equal(pane_folder, follow)
+  end
+
+  def test_a_record_retired_while_the_tab_is_read_still_answers_a_folder
+    write_record("t10", @worktree_a, mtime: Time.now - 60)
+    write_record("t13", @worktree_b)
+    rows = [ agent_row("t10", "p10"), agent_row("t13", "p13") ]
+    window = RetiringWindow.new(rows, doomed: record_path("t10"), after: "t13")
+
+    follow = HerdrAppPane::Follow.new(own: "t12", common_dir: File.join(@repo, ".git"), env: {}, window: window)
+
+    assert_equal(@worktree_b, follow.folder)
   end
 
   def test_a_vanished_worktree_runs_in_the_pane_folder
