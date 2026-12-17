@@ -3,7 +3,7 @@ require_relative "../../../../git/.config/git/worktree-tools/lib/worktree_record
 
 module HerdrAppPane
   # Picks the folder a command (lazygit, yazi) opens in when it starts in a split beside an agent: the worktree
-  # the newest agent record in the own tab made. The split's own terminal is the launcher's.
+  # that the newest worktree record of an agent in the own tab names. The split's own terminal is the launcher's.
   class Follow
     #: (own: String, common_dir: String?, ?env: Hash[String, String], ?window: Window) -> void
     def initialize(own:, common_dir:, env: ENV, window: Window.new)
