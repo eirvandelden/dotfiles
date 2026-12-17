@@ -169,7 +169,8 @@ def tab_of(terminal)                         # rows of the terminal's own tab, f
 def initialize(own:, common_dir:, env: ENV, window: Window.new)
 #: -> String?
 def folder   # the newest record among the tab's agent terminals.
-             # A record older than its terminal's created_ms is stale and never counts.
+             # A record older than its terminal's created_ms is stale and never counts;
+             # neither does a record of a terminal without a known created_ms.
              # Refusal or a record that cannot be read (SystemCallError): nil.
 ```
 
@@ -195,7 +196,7 @@ Not checked: dotfiles has no Steepfile or Gemfile, so no Steep check runs; signa
 - `; g` and `; f` always start their command, never worse than today: a refusal, no git repository or no record runs it in the pane's folder. Enforced by the rescue in `Follow#folder` and the CLI guard.
 - The launcher never moves focus (amendment 2026-12-17).
 - A shell terminal's record never applies: the tab fallback reads only the records of agent terminals (`app` is `claude-code` or `codex`). Enforced in `Follow#folder`.
-- A record written before its terminal started (a reused terminal address) never applies. Enforced in `Follow#folder`: the record's mtime must not be older than the terminal's `created_ms` from `hc get`.
+- A record written before its terminal started (a reused terminal address) never applies. Enforced in `Follow#folder`: the record's mtime must not be older than the terminal's `created_ms` from `hc get`, and a terminal without a known `created_ms` (no field, or `hc get` refuses) never applies.
 - A record names an existing directory, or `worktree` answers nil. Enforced in `WorktreeRecord#worktree`.
 - A record file name cannot escape `herdr-app/`: core and terminal match `/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/`. Enforced in `WorktreeRecord.own`.
 - After a retirement or a sweep, no record names the removed worktree. Enforced in `Removal`.
