@@ -111,7 +111,7 @@
     },
     "; shift-x": "tab.close",
     "; z": "pane.zoom",
-    "; shift-b": "layout.toggle:sidebar",
+    "; b": "layout.toggle:sidebar",
     "; space": "mod.open:space-finder",
     "; shift-n": "space.new",
     "; shift-w": "space.rename",
