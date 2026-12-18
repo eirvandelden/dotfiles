@@ -11,6 +11,8 @@ require_relative "isolated_git"
 # wording, so any repository's own phrasing still gets filled; a heading
 # nothing matches keeps its own text.
 class FillPrTemplateTest < Minitest::Test
+  WORK_URL = "git@github.com:employer/their-app.git".freeze
+  PERSONAL_URL = "git@github.com:eirvandelden/dots.git".freeze
   SCRIPT = File.expand_path("../agents/.agents/skills/finish/scripts/fill-pr-template", __dir__)
 
   INTENT_SECTIONS = <<~MARKDOWN
@@ -596,16 +598,146 @@ class FillPrTemplateTest < Minitest::Test
     assert_operator(output.index("## Verification"), :<, output.index("## Delivered behaviour"))
   end
 
+  GOLDEN_TEMPLATE = <<~MARKDOWN
+    ## Summary
+
+    _x_
+
+    ## Why
+
+    _y_
+
+    ## Implementation
+
+    _how_
+
+    ## Testing
+
+    _t_
+  MARKDOWN
+
+  GOLDEN_BODY = <<~'MARKDOWN'
+    ## Summary
+
+    Claims adjusters cannot see export status without asking engineering.
+
+    The export status appears on the claim page within a minute of the run finishing.
+
+    ## Why
+
+    Claims adjusters cannot see export status without asking engineering.
+
+    ## Implementation
+
+    ### Domain terms
+
+    - **Export**: a run that sends claims out.
+
+    ### Diagrams
+
+    ```mermaid
+    classDiagram
+      Claim --> Export
+    ```
+
+    ## Testing
+
+    - pass, tests, suite: `bin/rails test` returned exit 0, 312 runs, 0 failures (at abc1234)
+
+    ## Delivered behaviour
+
+    Claims adjusters now see the export status.
+
+    ## Review
+
+    - Round 1 (claude), reviewed abc1234: no findings.
+
+    ## Limitations
+
+    None recorded.
+  MARKDOWN
+
+  def test_a_personal_body_matches_the_golden_output
+    assert_equal(GOLDEN_BODY, run_fill(GOLDEN_TEMPLATE, plan: PLAN_WITH_DESIGN, handover: HANDOVER))
+  end
+
+  def test_a_personal_origin_and_no_origin_give_the_same_body
+    assert_equal(run_fill(GOLDEN_TEMPLATE, plan: PLAN_WITH_DESIGN), run_fill(GOLDEN_TEMPLATE, plan: PLAN_WITH_DESIGN, origin: PERSONAL_URL))
+  end
+
+  def test_on_work_a_why_heading_takes_the_problem_out_of_the_summary
+    output = run_fill("## Summary\n\n_x_\n\n## Why\n\n_y_\n", origin: WORK_URL)
+
+    assert_match(/## Summary\n\nThe export status appears on the claim page within a minute of the run finishing\.\n\n## Why\n\nClaims adjusters cannot see/, output)
+    assert_equal(1, output.scan("Claims adjusters cannot see export status").length)
+  end
+
+  def test_on_work_without_a_why_heading_the_summary_keeps_problem_and_outcome
+    output = run_fill("## Summary\n\n_x_\n", origin: WORK_URL)
+
+    assert_match(/## Summary\n\nClaims adjusters cannot see export status[^\n]*\n\nThe export status appears/, output)
+    assert_equal(1, output.scan("Claims adjusters cannot see export status").length)
+  end
+
+  def test_on_work_without_a_template_no_implementation_part_is_appended
+    output = run_fill(nil, plan: PLAN_WITH_DESIGN, origin: WORK_URL)
+
+    assert_match(/\A## Summary/, output)
+    refute_match(/## Implementation/, output)
+  end
+
+  def test_on_work_no_design_subsection_reaches_the_body
+    output = run_fill("## Summary\n\n_x_\n\n## Implementation\n\n_how_\n", plan: PLAN_WITH_DESIGN, origin: WORK_URL)
+
+    refute_match(/Domain terms|Diagrams|mermaid|Claim --> Export/, output)
+    assert_match(/_how_/, output)
+  end
+
+  def test_on_work_a_why_sub_heading_absorbed_under_summary_keeps_the_problem_in_the_summary
+    output = run_fill("## Summary\n\n_x_\n\n### Why\n\n_y_\n", origin: WORK_URL)
+
+    assert_equal(1, output.scan("Claims adjusters cannot see export status").length)
+    assert_match(/## Summary\n\nClaims adjusters cannot see export status/, output)
+  end
+
+  def test_on_work_a_choice_list_why_heading_keeps_the_problem_in_the_summary
+    output = run_fill("## Summary\n\n_x_\n\n## Why\n\n- [ ] Bug\n- [ ] Feature\n", origin: WORK_URL)
+
+    assert_match(/## Summary\n\nClaims adjusters cannot see export status/, output)
+    assert_match(/- \[ \] Bug/, output)
+    assert_equal(1, output.scan("Claims adjusters cannot see export status").length)
+  end
+
   private
 
-  def run_fill(template, plan: PLAN, handover: nil)
+  # Runs the script in a fresh directory. origin: nil is no git repository; a URL is a repository
+  # with that origin. The temporary HOME lists WORK_URL's repository as a work repository.
+  def run_fill(template, plan: PLAN, handover: nil, origin: nil)
+    @runs = @runs.to_i + 1
+    run_dir = File.join(@dir, "run#{@runs}")
+    FileUtils.mkdir_p(run_dir)
+    prepare_origin(run_dir, origin)
     plan_path = write("plan.md", plan.sub("## ", "#{INTENT_SECTIONS}## "))
     template_path = template.nil? ? "" : write("template.md", template)
     extra = handover ? [ write("handover.md", handover) ] : []
 
-    stdout, stderr, status = Open3.capture3(SCRIPT, template_path, plan_path, *extra)
+    stdout, stderr, status = Open3.capture3(script_environment, SCRIPT, template_path, plan_path, *extra, chdir: run_dir)
     assert(status.success?, stderr)
     stdout
+  end
+
+  def prepare_origin(run_dir, origin)
+    return unless origin
+
+    system("git", "init", "-q", run_dir, exception: true)
+    system("git", "-C", run_dir, "remote", "add", "origin", origin, exception: true)
+  end
+
+  def script_environment
+    home = File.join(@dir, "home")
+    FileUtils.mkdir_p(File.join(home, ".claude"))
+    File.write(File.join(home, ".claude", "consent-guard-allowed-remotes.txt"), "employer/their-app\n")
+    { "HOME" => home, "GIT_DIR" => nil, "GIT_WORK_TREE" => nil }
   end
 
   def write(name, content)
