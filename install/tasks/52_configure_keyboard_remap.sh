@@ -19,7 +19,8 @@
 #   task warns and leaves the option to KDE's keyboard settings. Log out and in afterwards.
 #
 # Idempotency:
-# - The hwdb file is copied, and the database rebuilt, only when the file differs.
+# - The hwdb file is copied only when it differs. The database is rebuilt on every run, so a
+#   rebuild that failed after the copy is retried.
 # - The option is added only when missing; other options in kxkbrc stay.
 
 set -euo pipefail
@@ -34,15 +35,20 @@ install_hwdb() {
   target="${target_dir}/$(basename "$source_file")"
 
   if cmp -s "$source_file" "$target" 2>/dev/null; then
-    log "keyboard-remap: hwdb already installed, skipping."
-    return 0
+    log "keyboard-remap: hwdb file already installed."
+  else
+    sudo mkdir -p "$target_dir"
+    sudo install -m 644 "$source_file" "$target"
+    log "keyboard-remap: hwdb file installed."
   fi
 
-  sudo mkdir -p "$target_dir"
-  sudo install -m 644 "$source_file" "$target"
+  rebuild_hwdb
+}
+
+# Runs on every SteamOS run, so a failed rebuild after the copy is retried next time.
+rebuild_hwdb() {
   sudo systemd-hwdb update
   sudo udevadm trigger --subsystem-match=input --action=change
-  log "keyboard-remap: hwdb installed."
 }
 
 # Print the Options value with the xkb option added once; keep the options already there.

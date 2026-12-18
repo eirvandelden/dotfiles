@@ -64,9 +64,19 @@ class KeyboardRemapLinuxTest < Minitest::Test
     stdout, = run_task
 
     assert_equal(kxkbrc, File.read(kxkbrc_path))
-    refute_match(/hwdb update|trigger/, calls.join("\n"))
     refute_match(/kwriteconfig6/, calls.join("\n"))
     assert_match(/already/, stdout)
+  end
+
+  def test_with_the_hwdb_file_already_installed_the_task_still_rebuilds_the_database
+    run_task
+    File.write(log_path, "")
+
+    run_task
+
+    assert_includes(calls, "systemd-hwdb update")
+    assert_includes(calls, "udevadm trigger --subsystem-match=input --action=change")
+    refute_match(/sudo install/, calls.join("\n"))
   end
 
   def test_the_task_skips_on_macos_and_debian
