@@ -16,7 +16,7 @@ Etienne, in herdr-app on macOS and SteamOS. The file is `herdr-app/.config/herdr
 
 ## Constraints
 
-Configuration only, so no tests (playbook rule 3). The JSON must stay valid.
+A configuration change. `test/herdr_app_keys_test.rb` pins the key map, so the change updates that test and adds one for the freed key. The JSON must stay valid.
 
 ## In scope
 
@@ -51,7 +51,7 @@ One key rename in `keys.json`: `; shift-b` becomes `; b`. No new commands.
 ## Files that change
 
 - `herdr-app/.config/herdr-app/keys.json`
-- `test/herdr_app_keys_test.rb`: its leader map pins `; b`.
+- `test/herdr_app_keys_test.rb`: its leader map pins `; b`, and a freed-keys test keeps `; shift-b` unbound.
 
 ## Order of work
 
