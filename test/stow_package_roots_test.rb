@@ -17,8 +17,9 @@ class StowPackageRootsTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
 
   # Non-dot directories that a named package may hold at its root because they are real $HOME
-  # directories. macOS keeps glow's config in ~/Library, so `glow/Library` is intended.
-  HOME_DIRECTORIES = { "glow" => [ "Library" ] }.freeze
+  # directories. macOS keeps glow's config in ~/Library, so `glow/Library` is intended, and launchd
+  # reads user agents from ~/Library/LaunchAgents, so `keyboard-remap/Library` is intended too.
+  HOME_DIRECTORIES = { "glow" => [ "Library" ], "keyboard-remap" => [ "Library" ] }.freeze
 
   def test_a_package_of_only_dotfiles_is_accepted
     root = fixture_repository("tidy" => [ ".config", ".gitignore" ])

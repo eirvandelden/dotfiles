@@ -1,0 +1,19 @@
+# Caps Lock sends F13 on every keyboard except the Model 100 (SteamOS).
+# Installed to /etc/udev/hwdb.d/ by install/tasks/52_configure_keyboard_remap.sh.
+# udev merges every matching record, and the last one wins, so the Model 100 comes last.
+
+# USB keyboards: HID usage 0x70039 is Caps Lock.
+evdev:input:b0003v*
+ KEYBOARD_KEY_70039=f13
+
+# Bluetooth keyboards, such as the Jomaa.
+evdev:input:b0005v*
+ KEYBOARD_KEY_70039=f13
+
+# Built-in AT keyboard: scan code 0x3a is Caps Lock.
+evdev:atkbd:*
+ KEYBOARD_KEY_3a=f13
+
+# Model 100 (USB 3496:0006): its firmware sends F13 itself, and its NAVIGATION Caps Lock stays Caps Lock.
+evdev:input:b0003v3496p0006*
+ KEYBOARD_KEY_70039=capslock
