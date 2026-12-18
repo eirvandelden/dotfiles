@@ -1,6 +1,8 @@
 # Plan: F13 leader keys, home-row mods and a typing profile
 
-Author: Etienne van Delden de la Haije. Status: accepted (2026-12-10). Type: feature. Delivery: autonomous. Codex review: no.
+Author: Etienne van Delden de la Haije. Status: accepted (2026-12-18). Type: feature. Delivery: autonomous. Codex review: no.
+
+Update 2026-12-18 (first accepted 2026-12-10): the dotfiles review found that Linux loses every herdr-app leader shortcut. This update adds Caps Lock → F13 on Linux (SteamOS). Everything else stays as accepted.
 
 Slug and branch: `semicolon-space-key` in both repositories (kept from the first request, so the worktree and tooling stay valid).
 
@@ -8,18 +10,22 @@ Slug and branch: `semicolon-space-key` in both repositories (kept from the first
 
 Etienne starts every herdr-app and Zed shortcut with the `;` leader (`; space` opens Space finder, `; a n` the next agent). In Dvorak, `;` sits on the lower left, under the left pinky, so many leader combinations are physically uncomfortable, and the right pinky has no way to start a shortcut at all. On the Model 100 the home-row mods sit one row above the home row, on `' , . p` / `g c r l`, and Etienne wants them on the home row. Moving them there raises the risk of accidental mods, and today's timing values are generic, not tuned to how Etienne types.
 
+herdr-app also runs on SteamOS, with the same `keys.json`. Once the leader is F13, no keyboard there types the leader: the Jomaa and other keyboards send no F13, and Linux xkb names the F13 key code `XF86Tools`, so even the Model 100's F13 may not reach herdr-app as `f13`.
+
 ## Proposed outcome
 
 - On the Model 100 either pinky starts a shortcut from the home row: a held outer home-row key sends F13, and F13 is the herdr-app leader. Hold the left one and tap space to open Space finder. The Mac keyboards get F13 from Caps Lock, under the left pinky. Zed keeps `;` as its leader, and neovim moves its leader from Space to `;`, so both editors share one leader and Etienne relearns less.
 - Tapping the Model 100 keys still types what they type today: `(` and `-`. On the Jomaa and the built-in keyboard, Caps Lock sends F13 and `-` stays a plain `-` (update 2026-12-11, see Decisions).
 - The Model 100 home-row mods sit on the home row (`a o e u` / `h t n s`), and NUMBERS has its digits on the home row with the same mods.
 - The tap-hold timing comes from a recording of Etienne's own typing, so fast typing gives letters and deliberate holds give mods.
+- On SteamOS, Caps Lock sends F13 on every keyboard except the Model 100, and the F13 key reaches herdr-app as `f13` from every keyboard, the Model 100 included (update 2026-12-18).
 
 ## Affected users and systems
 
 - Etienne, the only user of both repositories, on the Model 100 (QMK), the Jomaa Bluetooth keyboard and the MacBook built-in keyboard, with macOS software Dvorak.
+- Etienne on SteamOS (Desktop mode, KDE Plasma), with the Jomaa, the Model 100 and any other keyboard plugged in.
 - keyboardio-config: the QMK keymap, `tap_hold.c`/`.h`, `config.h`, `rules.mk`, the host tests in `test/tap_hold/`, the parity tool and the Chrysalis files, `docs/qmk-migration.md`, a new typing-profile tool.
-- dotfiles: herdr-app `keys.json` and `test/herdr_app_keys_test.rb`, `GLOSSARY.md`, comments in `herdr-app/.config/herdr-app/scripts/hand-off-plan.sh` and `herdr-app/.local/share/herdr-app-pane/panes.rb`, the neovim config (`neovim/.config/nvim/lua/config/options.lua`, `keymaps.lua`), `packages.conf`, a new `keyboard-remap` stow package (a `hidutil` script and a LaunchAgent).
+- dotfiles: herdr-app `keys.json` and `test/herdr_app_keys_test.rb`, `GLOSSARY.md`, comments in `herdr-app/.config/herdr-app/scripts/hand-off-plan.sh` and `herdr-app/.local/share/herdr-app-pane/panes.rb`, the neovim config (`neovim/.config/nvim/lua/config/options.lua`, `keymaps.lua`), `packages.conf`, a new `keyboard-remap` stow package (a `hidutil` script and a LaunchAgent, macOS only), a udev hwdb file and a SteamOS-only install task, `install.sh`.
 
 ## Constraints
 
@@ -33,7 +39,12 @@ Etienne starts every herdr-app and Zed shortcut with the `;` leader (`; space` o
 - The typing log is a keylogger: key positions rebuild the text. It exists only in a debug build that is never the default, only while Etienne types a prepared practice text, and the raw log is deleted after the analysis. Only summary statistics are committed.
 - The `qmk` CLI on this Mac is broken today (`bad interpreter: /opt/homebrew/Cellar/qmk/1.1.8/libexec/bin/python`). `qmk compile`, `qmk flash`, `qmk console` and `bin/tap-hold-test` need it.
 - One PR per repository: keyboardio-config first, then dotfiles.
-- Permissions approved by Etienne for this delivery: `brew reinstall qmk` (rule 8); `karabiner-elements` in `packages.conf` (rule 11); `brew install --cask karabiner-elements` and `stow karabiner` on this Mac (rules 8, 12); a new `karabiner` stow package (rule 12); `gh issue create` on keyboardio-config with the approved parentheses text. Etienne flashes the keyboard (PROG key) and approves the Karabiner driver and input monitoring himself. Approved 2026-12-11 (plan mode): `brew uninstall --cask karabiner-elements`, `stow -D karabiner`, a new `keyboard-remap` stow package, `stow keyboard-remap` and loading its LaunchAgent.
+- Linux xkb (xkeyboard-config `symbols/inet`) maps key code `<FK13>` (evdev `KEY_F13`) to the keysym `XF86Tools`, not `F13`. xkeyboard-config has the option `fkeys:basic_13-24` ("Use F13-F24 as usual function keys", listed in the xkeyboard-config 2.49 man page; the version that added it and its symbols were not confirmed, because the GitLab source refuses automated fetches). A system option works in Plasma Wayland and X11 sessions and shows in KDE's keyboard settings. KDE Plasma applies the options in `~/.config/kxkbrc`, group `[Layout]`: `Options` (comma-separated) and `ResetOldOptions=true`, which KDE's own dialog writes next to it.
+- SteamOS keeps `/etc` across OS updates and wipes packages installed with pacman. A udev hwdb file in `/etc/udev/hwdb.d/` needs no new package and survives updates. Writing it needs sudo.
+- udev hwdb merges every record that matches a device; for a key set twice, the later record wins (file name order, then order in the file). The Model 100 record must come after the catch-all records. The Model 100 is USB `3496:0006` (`keyboards/keyboardio/model100/keyboard.json` in the QMK checkout).
+- `install.sh` runs a fixed `run_task` list (`install.sh:110-126`); a new task needs its own `run_task` line. `determine_os` (`install/utils.sh:48`) sets `OS` to `SteamOS`, `Debian`, `macOS` or `Unknown`; `OS_RELEASE_FILE` lets a test reach the SteamOS branch.
+- Claude cannot reach the SteamOS machine from this Mac: no SSH host is set up. Every SteamOS check is Etienne's, after the merge.
+- Permissions approved by Etienne for this delivery: `brew reinstall qmk` (rule 8); `karabiner-elements` in `packages.conf` (rule 11); `brew install --cask karabiner-elements` and `stow karabiner` on this Mac (rules 8, 12); a new `karabiner` stow package (rule 12); `gh issue create` on keyboardio-config with the approved parentheses text. Etienne flashes the keyboard (PROG key) and approves the Karabiner driver and input monitoring himself. Approved 2026-12-11 (plan mode): `brew uninstall --cask karabiner-elements`, `stow -D karabiner`, a new `keyboard-remap` stow package, `stow keyboard-remap` and loading its LaunchAgent. Approved 2026-12-18: on SteamOS, an install task that copies a hwdb file to `/etc/udev/hwdb.d/` with sudo, runs `systemd-hwdb update` and `udevadm trigger`, and adds `fkeys:basic_13-24` to the `Options` in `~/.config/kxkbrc` with `kwriteconfig6`.
 
 ## In scope
 
@@ -67,6 +78,7 @@ Phase 3 — dotfiles (PR 2):
 - `GLOSSARY.md`: **Leader** becomes the F13 key; **Leader category** and the terms that quote `; x` sequences follow. Every other place that quotes a `; x` sequence follows: the comments in `hand-off-plan.sh`, `panes.rb` and `test/herdr_app_keys_test.rb`, `agents/.agents/skills/dotfiles-maintenance/references/herdr-app-cores.md`, `agents/.agents/skills/plan/SKILL.md`.
 - Neovim: the leader becomes `;` (`vim.g.mapleader` in `lua/config/options.lua`, which LazyVim loads before its plugins), and the `;` `<Nop>` reservation for herdr-app in `lua/config/keymaps.lua` goes.
 - `keyboard-remap` stow package (update 2026-12-11, replaces Karabiner): `.local/bin/keyboard-remap` runs `hidutil` to map Caps Lock (`0x700000039`) to F13 (`0x700000068`) on the built-in keyboard (`Built-In`) and the Jomaa (`0x04E8`:`0x7021`) only, never globally; a LaunchAgent `family.vandelden.keyboard-remap` runs it at load and every 15 s, because a Bluetooth reconnect drops the mapping; `keyboard-remap` in `STOW`. The unused Karabiner package is kept on branch `karabiner-tap-hold`.
+- Caps Lock → F13 on SteamOS (update 2026-12-18): `install/hwdb/70-keyboard-remap.hwdb`, which maps Caps Lock to `f13` on every USB and Bluetooth keyboard and the built-in AT keyboard, and maps it back to `capslock` on the Model 100; a SteamOS-only install task `install/tasks/52_configure_keyboard_remap.sh` that installs the hwdb file from the repository and switches on the xkb option `fkeys:basic_13-24`; its `run_task` line in `install.sh`. The `STOW` comment for `keyboard-remap` says that the package is for macOS and that Linux gets its files unused.
 
 ## Out of scope
 
@@ -81,6 +93,9 @@ Phase 3 — dotfiles (PR 2):
 - A right-pinky F13 on the Mac keyboards.
 - Logging during everyday typing; the typing profile only runs in its debug build.
 - The old `;`+space key: r3c6 stays Ctrl+S.
+- Linux desktops other than KDE Plasma, SteamOS Game Mode, and Debian machines: the task runs on SteamOS only.
+- Tap-hold on Linux keyboards (keyd can, but SteamOS updates remove it).
+- A SteamOS check before PR 2 opens: Etienne checks SteamOS after the merge, and the PR body lists it as not yet run.
 
 ## Acceptance criteria
 
@@ -96,6 +111,10 @@ Phase 3 — dotfiles (PR 2):
 - In neovim normal mode, `; b d` deletes the buffer (today Space `b d`), and Space no longer starts a leader sequence.
 - On the Jomaa and the built-in keyboard, Caps Lock sends F13 (it no longer toggles Caps Lock); holding it and tapping space opens Space finder; the `-` key types `-`. After the Jomaa reconnects, Caps Lock sends F13 again within 15 s.
 - The Model 100's own Caps Lock (NAVIGATION layer) still toggles Caps Lock.
+- On SteamOS, after the install task and a new login: on the Jomaa, Caps Lock held with space opens Space finder in herdr-app, and Caps Lock no longer toggles Caps Lock. A keyboard that was never listed, plugged in later, behaves the same.
+- On SteamOS, holding the Model 100's left F13 key and tapping space opens Space finder, and its NAVIGATION Caps Lock still toggles Caps Lock.
+- On SteamOS, `wev` (or `xev`) shows the keysym `F13`, not `XF86Tools`, for Caps Lock on the Jomaa and for the Model 100's F13 key.
+- Running the install task a second time changes nothing and keeps the other options in `kxkbrc`.
 - `qmk compile -kb keyboardio/model100 -km eirvandelden` builds, and keyboardio-config holds no parity tool or Chrysalis file.
 
 ## Decisions
@@ -129,6 +148,12 @@ Phase 3 — dotfiles (PR 2):
 - Make Caps Lock send F13 on the Mac keyboards, giving up Control on Caps Lock there — Etienne (2026-12-11), when the macOS Modifier Keys setting (Caps Lock → Control) turned out to override `hidutil`. Etienne set Caps Lock → Caps Lock for both keyboards.
 - If the keyboard check shows home-row mod misfires after two tuning rounds of `SHIFT_FLOW_TAP_TERM`, PR 1 ships the F13 keys and the typing profile with the mods kept on row 1 and NUMBERS unchanged, and the PR body says so — the F13 keys must not wait for the mods.
 - Design agreed by Etienne (2026-12-10): design B, phases 0–3.
+- Map Caps Lock to F13 on Linux too (2026-12-18), after the review found that Linux loses every leader shortcut — one leader on every keyboard and system.
+- On Linux, map every keyboard except the Model 100, the Jomaa included — Etienne picked both the Jomaa and "every other keyboard"; no reason given.
+- Use a udev hwdb rule, not keyd — no new dependency, and it survives SteamOS updates.
+- Plan the xkb override now, without a spike on SteamOS — no reason given.
+- Switch the override on as an xkb option through KDE's `kxkbrc` — it shows in KDE's keyboard settings and can be switched off there. Etienne picked a custom option `custom:f13`; the critique (2026-12-18) found the built-in `fkeys:basic_13-24`, which meets that rationale with no files of its own, so the plan uses it. Etienne confirms this at acceptance.
+- Deliver PR 2 now and check SteamOS after the merge — no reason given.
 
 ## Open questions
 
@@ -143,6 +168,7 @@ None.
 - **Tap-hold key**: a mod-tap or a layer-tap. `tap_hold.c` checks it with a local `is_tap_hold(keycode)` (`IS_QK_MOD_TAP || IS_QK_LAYER_TAP`), because QMK's `is_mt_or_lt` is `static`. The roll rule now counts these, not only mod-taps.
 - **Home-row mod**: a mod-tap on base row 2 (`a` Ctrl, `o` Alt, `e` Cmd, `u` Shift / `h` Shift, `t` Cmd, `n` Alt, `s` Ctrl), or on NUMBERS row 2 with digits.
 - **Shift Flow Tap window**: the Flow Tap time for Shift mod-taps (`SHIFT_FLOW_TAP_TERM`), separate from `FLOW_TAP_TERM`.
+- **Keyboard remap**: the Mac and SteamOS setup that makes Caps Lock send F13 on every keyboard except the Model 100 (the `keyboard-remap` stow package on macOS, the hwdb file and install task on SteamOS). New term for dotfiles' `GLOSSARY.md`.
 - **Typing profile**: the timing statistics of Etienne's typing, from a console log of the `TYPING_PROFILE` debug build.
 - Existing terms from `docs/qmk-migration.md` keep their meaning: dual-use key, roll, nested press (ABBA), rolling keys (ABAB), Chordal Hold, Flow Tap, Permissive Hold.
 - keyboardio-config has no glossary file; on acceptance the terms above go into a new `GLOSSARY.md` there, and Leader into dotfiles' `GLOSSARY.md` in phase 3.
@@ -242,6 +268,19 @@ Not checked: keyboardio-config has no Steep or RBS setup; the `#:` comments docu
 
 Superseded 2026-12-11 by `keyboard-remap` (see In scope). Karabiner (dotfiles, configuration, kept on branch `karabiner-tap-hold`): two complex-modification rules with a `device_if` condition for the built-in keyboard (`is_built_in_keyboard`) and the Jomaa (`vendor_id`/`product_id`, read before the install from `hidutil list` or System Information), and a `devices` entry that ignores the Model 100. The implementer checks the Karabiner documentation for the tap-hold pattern (`to_if_alone`, `to_if_held_down`, `to_delayed_action`) that keeps `-` on a fast roll, and records why it chose it.
 
+Linux keyboard remap (update 2026-12-18), two layers:
+
+```mermaid
+flowchart LR
+  caps[Caps Lock, scan code 70039 or 3a] -->|udev hwdb| f13code[KEY_F13]
+  m100[Model 100 F13 key] --> f13code
+  f13code -->|xkb option fkeys:basic_13-24| keysym[keysym F13]
+  keysym --> herdr[herdr-app binding f13 ...]
+```
+
+- `install/hwdb/70-keyboard-remap.hwdb` (not stowed): records `evdev:input:b0003v*` (USB) and `evdev:input:b0005v*` (Bluetooth) set `KEYBOARD_KEY_70039=f13`; `evdev:atkbd:*` (a built-in AT keyboard) sets `KEYBOARD_KEY_3a=f13`; the last record, `evdev:input:b0003v3496p0006*` (the Model 100), sets `KEYBOARD_KEY_70039=capslock`. `70-` sorts after systemd's `60-keyboard.hwdb`.
+- `52_configure_keyboard_remap.sh`: runs only when `determine_os` gives `SteamOS`, and logs a skip otherwise. It copies the hwdb file from the repository to `/etc/udev/hwdb.d/` with sudo only when it differs, then runs `sudo systemd-hwdb update` and `sudo udevadm trigger --subsystem-match=input --action=change`. With `kreadconfig6`/`kwriteconfig6` present, it merges `fkeys:basic_13-24` into `[Layout]` `Options` of `kxkbrc`, keeps the options already there, and sets `ResetOldOptions=true`. Without them it warns that Caps Lock now sends `XF86Tools` until the option is set by hand in KDE's keyboard settings. `install.sh` runs it after `51_configure_glow_style.sh`.
+
 ### Complexity
 
 - Firmware: O(1) per key event — one F13 comparison, one switch in `is_flow_tap_key`, one bit operation in the roll tracker. No new RAM. A few hundred bytes of flash; the debug build adds the console.
@@ -257,6 +296,9 @@ Superseded 2026-12-11 by `keyboard-remap` (see In scope). Karabiner (dotfiles, c
 - I5: when a tap-hold key is pressed while a same-hand tap-hold key is down, both lose Permissive Hold until their next press — `tap_hold_track_event` / `get_permissive_hold`.
 - I6: `tap_hold_process_record` returns true for every key that is not an F13 key.
 - I7: the default build has no `typing_profile` code and no `-DTYPING_PROFILE` — `TYPING_PROFILE ?= no` in `rules.mk`.
+- I8: the Model 100 never gets a Caps Lock mapping, on macOS or Linux — `keyboard-remap`'s device list on macOS; the last hwdb record on Linux.
+- I9: the install task keeps every `kxkbrc` option that was there before, adds `fkeys:basic_13-24` only once, and sets `ResetOldOptions=true` — `52_configure_keyboard_remap.sh`.
+- I10: the install task changes nothing outside SteamOS — `52_configure_keyboard_remap.sh`.
 
 ### Alternatives
 
@@ -266,6 +308,11 @@ Superseded 2026-12-11 by `keyboard-remap` (see In scope). Karabiner (dotfiles, c
 - **Shift kept out of Flow Tap** (rejected): nested presses inside `u`/`h` give capitals (`tE`).
 - **hidutil + LaunchAgent** (rejected at first: cannot tap-hold; chosen 2026-12-11 for Caps Lock → F13, because the MDM blocks Karabiner's driver).
 - **Always-on key logging** (rejected): a permanent keylogger in the daily firmware.
+- **keyd on Linux** (rejected): could tap-hold Caps Lock, but is a new package and a SteamOS update removes it.
+- **hwdb that names each keyboard** (rejected): Etienne wants every keyboard but the Model 100, so the hwdb maps all and excludes one.
+- **Duplicate `keys.json` bindings under the Linux name (`xf86tools …`)** (rejected): every leader binding twice, and the names differ per system.
+- **xkb override applied to every layout without an option** (rejected): cannot be switched off in KDE's settings.
+- **A custom option `custom:f13` in stowed `~/.config/xkb` rules and symbols** (replaced after the critique): needs its own `evdev.xml` to show in KDE's settings, and the X server ignores user rules in a Plasma X11 session; `fkeys:basic_13-24` has neither problem.
 
 ## Design decisions
 
@@ -281,6 +328,7 @@ Superseded 2026-12-11 by `keyboard-remap` (see In scope). Karabiner (dotfiles, c
 - QMK host test framework through `bin/tap-hold-test`.
 - herdr-app `keys.json` live reload; escape hatch for a bad binding: `ctrl-alt-shift-escape`.
 - Neovim (LazyVim), `hidutil` and launchd, Homebrew, GNU Stow.
+- Linux: udev hwdb (`systemd-hwdb`, `udevadm`), xkeyboard-config `fkeys:basic_13-24`, KDE Plasma `kxkbrc` (`kreadconfig6`, `kwriteconfig6`), `install.sh`.
 - GitHub: the parentheses issue on eirvandelden/keyboardio-config, approved text:
 
   > Title: Find a better place for the parentheses
@@ -313,6 +361,7 @@ dotfiles (PR 2):
 - `herdr-app/.config/herdr-app/keys.json`, `test/herdr_app_keys_test.rb`, `GLOSSARY.md`, `herdr-app/.config/herdr-app/scripts/hand-off-plan.sh`, `herdr-app/.local/share/herdr-app-pane/panes.rb`, `agents/.agents/skills/dotfiles-maintenance/references/herdr-app-cores.md`, `agents/.agents/skills/plan/SKILL.md`.
 - `neovim/.config/nvim/lua/config/options.lua`, `neovim/.config/nvim/lua/config/keymaps.lua`.
 - `packages.conf` (`STOW`); `keyboard-remap/.local/bin/keyboard-remap`, `keyboard-remap/Library/LaunchAgents/family.vandelden.keyboard-remap.plist` (new stow package); `test/keyboard_remap_test.rb`.
+- `install/hwdb/70-keyboard-remap.hwdb` (new); `install/tasks/52_configure_keyboard_remap.sh` (new); `install.sh` (`run_task` line); `test/keyboard_remap_linux_test.rb` (new); `GLOSSARY.md` (Keyboard remap); `packages.conf` (`STOW` comment); `herdr-app-cores.md` (Linux paragraph).
 
 ## Order of work
 
@@ -346,7 +395,9 @@ Phase 3 (dotfiles worktree `semicolon-space-key`):
 17. Change `test/herdr_app_keys_test.rb` to the `f13 ` sequences; run it, watch it fail; change `keys.json`; run it green.
 18. Update `GLOSSARY.md`, the script and test comments, the two skill files, and the neovim leader; `grep -rnE '`; (shift-)?[^`]+`' --exclude-dir=.worktrees --exclude-dir=.git .` lists every remaining hit, and each one must be a false positive, such as a closing backtick followed by `;`, or a description of Zed's or neovim's own `;` leader; check in neovim that `:lua print(vim.g.mapleader)` prints `;`, that `:map ;` lists no plugin mapping that shadows the leader, and that `; b d` deletes the buffer; stop and ask if a plugin takes `;`.
 19. (Updated 2026-12-11.) Karabiner was installed and its driver blocked by the MDM; it is unstowed, uninstalled and kept on branch `karabiner-tap-hold`. Write `test/keyboard_remap_test.rb` and the `keyboard-remap` package; add it to `STOW`; `stow keyboard-remap` from the worktree and `launchctl bootstrap` its LaunchAgent; Etienne sets Modifier Keys › Caps Lock to Caps Lock for both keyboards. After the merge, `stow -R keyboard-remap` from `~/Developer/dotfiles`.
-20. Check in herdr-app (F13 then `t` opens a tab; `; t` typed in a terminal pane reaches it) and neovim, and on the Jomaa and the built-in keyboard; record the evidence; review; deliver PR 2.
+    - (Added 2026-12-18.) Write `test/keyboard_remap_linux_test.rb` for the hwdb file and the install task; run it, watch it fail. Add the hwdb file, `52_configure_keyboard_remap.sh` and its `run_task` line in `install.sh` until green; run `test/install_tasks_test.rb`. Add **Keyboard remap** to `GLOSSARY.md`; update the `STOW` comment and the Linux paragraph of `herdr-app-cores.md`, which today calls `f13` + arrow the Linux fallback.
+20. Check in herdr-app (F13 then `t` opens a tab; `; t` typed in a terminal pane reaches it) and neovim, and on the Jomaa and the built-in keyboard; record the evidence; review; deliver PR 2, with the SteamOS checks listed as not yet run.
+21. After the merge, on SteamOS (Etienne): `grep basic_13-24 /usr/share/X11/xkb/rules/evdev.lst` finds the option; pull `main`, run `install/tasks/52_configure_keyboard_remap.sh`, log out and in, and run the SteamOS checks under Proof. A failure becomes a new issue.
 
 ## Risks
 
@@ -359,6 +410,11 @@ Phase 3 (dotfiles worktree `semicolon-space-key`):
 - The `hidutil` mapping is lost when the Jomaa reconnects; the LaunchAgent restores it within 15 s. A macOS Modifier Keys setting for Caps Lock overrides it.
 - A neovim plugin may map `;` itself and shadow the leader; step 18 checks `:map ;` and stops if one does. Neovim loses `;` (repeat `f`/`t`), which the herdr-app reservation already took.
 - A bad herdr-app binding can lock the window; `ctrl-alt-shift-escape` is the escape.
+- Linux ships unchecked: no SteamOS check runs before PR 2. If SteamOS's xkeyboard-config lacks `fkeys:basic_13-24`, or herdr-app (gpui) names the `F13` keysym differently from `f13`, the leader stays broken on SteamOS until a follow-up.
+- If hwdb merges records in a different order than planned, the Model 100's NAVIGATION Caps Lock sends F13 on Linux; `systemd-hwdb query` on SteamOS shows it.
+- A catch-all hwdb record also maps Caps Lock on keyboards Etienne does not own but plugs in, such as a borrowed one; this is intended.
+- `kxkbrc` is KDE's own file; a later KDE settings change may drop `fkeys:basic_13-24`. Running the task again restores it.
+- `keyboard-remap` stays in the cross-platform `STOW` list, so Linux gets `~/.local/bin/keyboard-remap` (a `hidutil` script that fails there) and `~/Library/LaunchAgents/…`, both unused. The `STOW` comment says so.
 - Ctrl+S remains at r3c6; nothing else is removed.
 
 ## Proof
@@ -393,16 +449,27 @@ Phase 3:
 - F13 then `t` opens a tab in herdr-app; `; t` typed in a terminal pane reaches the terminal; neovim `; b d` deletes the buffer; no herdr-app `; x` sequence left in the docs → check: manual and the step 18 grep, recorded with `delivery-evidence`
 - Mac keyboards: Caps Lock sends F13, Model 100 never mapped → `test/keyboard_remap_test.rb`; check: `hidutil property --get UserKeyMapping` and the key tester on the Jomaa and the built-in keyboard, recorded with `delivery-evidence`
 
+Linux (update 2026-12-18):
+
+- Caps Lock sends F13 on every keyboard but the Model 100 → `test/keyboard_remap_linux_test.rb` `test_the_hwdb_maps_caps_lock_to_f13_on_usb_bluetooth_and_built_in_keyboards`, `test_the_hwdb_gives_the_model_100_caps_lock_back_in_its_last_record`
+- F13 reaches herdr-app as `f13` → `test_the_task_adds_the_f13_xkb_option_to_kxkbrc`; check: Etienne's `wev` output on SteamOS (step 21)
+- `install.sh` runs the task → `test_install_runs_the_keyboard_remap_task`
+- Invariant I9, existing `kxkbrc` options kept and `ResetOldOptions=true`, enforced by `52_configure_keyboard_remap.sh` → `test_the_task_keeps_other_kxkbrc_options_and_sets_reset_old_options`, `test_a_second_run_changes_nothing`
+- Invariant I10, nothing outside SteamOS → `test_the_task_skips_on_macos_and_debian`
+- No KDE tools: the hwdb installs and the task warns → `test_without_kwriteconfig6_the_task_warns`
+- SteamOS behaviour (`evdev.lst` lists `fkeys:basic_13-24`, Jomaa Caps Lock + space opens Space finder, Model 100 F13 + space opens it, Model 100 Caps Lock toggles Caps Lock, `wev` shows `F13`, `systemd-hwdb query` for `3496:0006` shows `capslock`) → check: Etienne on SteamOS after the merge (step 21); not run before PR 2
+
 Per changed file, the unit tests expected:
 
 - `tap_hold.c`: `TapHold.FlowTappedShiftHeldDoesNotRepeat`, `TapHold.IsFlowTapKeyAcceptsF13KeysDigitsAndLetters`, `TapHold.GetFlowTapTermGivesShiftItsOwnWindow`, `TapHold.ProcessRecordPassesOtherKeysThrough`, plus the integration tests above.
 - `lib/typing_profile.rb`: `test_read_parses_down_and_up_events`, `test_read_accepts_lines_with_the_qmk_console_prefix`, `test_read_skips_lines_that_are_not_key_events`, `test_fingers_map_every_matrix_position_to_a_hand_and_finger`, `test_report_lists_gaps_overlaps_and_tap_lengths_per_finger`, `test_suggestions_derive_from_the_measured_percentiles`, `test_empty_log_is_refused_with_a_readable_message`.
 - `typing_profile.c`: no host test (debug-only print); checked by the recording session.
+- `install/tasks/52_configure_keyboard_remap.sh`: the task tests above, run against a scratch `$HOME` with `OS_RELEASE_FILE` pointing at a SteamOS or Debian `os-release`, a scratch `/etc` target, and stub `sudo`, `systemd-hwdb` and `udevadm` that log their calls. The `kreadconfig6`/`kwriteconfig6` stubs read and write a real INI `[Layout]` section in the scratch `~/.config/kxkbrc`; the tests assert on that file's contents.
 
 Test setup: host tests use QMK's `TestFixture` and `KeymapKey` with the real keycodes (`LPRN_F13`, `MINS_F13`, the home-row mod-taps) on test rows 0–1 (left) and 2–3 (right); the fixture records the mods byte with each typed key; F13 tests assert that `KC_F13` and Ctrl/Alt/Cmd are absent, not that all mods are 0 (the `(` tap carries Shift). Ruby tests use small synthetic logs in `test/typing_profile/fixtures/`, never a real recording.
 
 ---
-Domain skills applied: software-design, diagrams, glossary, dependencies (Karabiner, approved, then removed).
+Domain skills applied: software-design, diagrams, glossary, dependencies (Karabiner, approved, then removed; keyd rejected).
 
 ## Critique
 
@@ -417,3 +484,16 @@ Domain skills applied: software-design, diagrams, glossary, dependencies (Karabi
 - Four acceptance criteria had no Proof line (NAVIGATION Caps Lock, `; t` in a terminal, palm + `e` gives `3`, right F13 + space) → fixed (added to the step 14 and step 20 checklists and to the Proof; `TapHold.F13KeyWithSameHandKeyTypesMinus` added)
 - The NUMBERS decision gave "mods on the home row on every layer" as its reason while NAVIGATION keeps row-1 mod-taps → fixed (the reason now says BASE and NUMBERS; NAVIGATION's row-1 mod-taps are listed under Out of scope)
 - Phase 1 tests could depend on `test/test_helper.rb`, which phase 2 deletes → fixed (the typing-profile tests require only `minitest/autorun` and `typing_profile`; step 8 deletes the helper without a condition)
+
+### Round 2 (Claude, opus, fresh session, update 2026-12-18)
+
+- `install.sh` runs a fixed `run_task` list, so a full install never runs `52_configure_keyboard_remap.sh` → fixed (the `run_task` line is in scope, in Files, in step 19, with `test_install_runs_the_keyboard_remap_task`)
+- xkeyboard-config already has `fkeys:basic_13-24`, so the stowed `~/.config/xkb` rules and symbols are not needed → fixed (the plan uses `fkeys:basic_13-24`; step 21 first checks `evdev.lst` on SteamOS, because its source could not be fetched)
+- `custom:f13` would not show in KDE's keyboard settings without an `evdev.xml`, against the decision's rationale → fixed (`fkeys:basic_13-24` shows there; the decision line records the replacement for Etienne to confirm)
+- User xkb rules work only on Wayland; a Plasma X11 session ignores them → fixed (a system option works in both sessions)
+- The task's Linux guard also reaches Debian, against the out-of-scope list → fixed (the task runs only when `determine_os` gives `SteamOS`; I10 and `test_the_task_skips_on_macos_and_debian` use `OS_RELEASE_FILE`)
+- `ResetOldOptions` was left to the implementer → fixed (the design sets `ResetOldOptions=true`; I9 and its test cover it)
+- Without `kwriteconfig6` the task silently installs only half the remap, and Caps Lock types `XF86Tools` → fixed (the task warns; `test_without_kwriteconfig6_the_task_warns`)
+- The hwdb file needed a stow only so the task could copy it → fixed (it lives in `install/hwdb/` and is copied from the repository)
+- macOS-only files land on SteamOS through `STOW` → fixed (the `STOW` comment and Risks name them as unused on Linux)
+- The `kxkbrc` tests proved the stubs' call log, not the file → fixed (the stubs read and write a real INI file; the tests assert on its contents)
