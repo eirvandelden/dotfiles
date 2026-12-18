@@ -31,6 +31,7 @@
 - **Import link** — `claude/.claude/PLAYBOOK.md` or `codex/.codex/PLAYBOOK.md`: the tracked symlink to the playbook that a tool imports from its home directory.
 - **Issues pane** — the gh-dash that `f13 i` opens as a right split, or `f13 shift-i` as a tab, through `herdr-app-issues`. It starts on the issues view, with the open issues of the **Origin repo** first. Avoid: issues panel, because herdr-app's side panel (`f13 f`) owns "panel".
 - **Late refusal** — a reason the worktree stays that shows up only after `retire` detached.
+- **Keyboard remap** — the setup that makes Caps Lock send F13 on every keyboard except the Model 100: on macOS the `keyboard-remap` stow package (`hidutil` and a LaunchAgent), on SteamOS a udev hwdb file and the xkb option `fkeys:basic_13-24`, installed by `install/tasks/52_configure_keyboard_remap.sh`.
 - **Layout entry** — one item of `HERDR_APP_LAYOUTS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]`; the install task links `layouts/<name>.json` and every `mods/*` folder of that repository's clone.
 - **Leader** — the key that starts every herdr-app shortcut sequence: F13, as in `f13 t`. A leader category takes a third key, such as `f13 a c`. Zed keeps `;` as its own leader, and neovim's leader is `;`.
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `f13 a` is the agent category, `f13 w` the worktree category.
