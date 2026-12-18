@@ -52,6 +52,7 @@
 - **Pin** — the optional `@X.Y.Z` after the repository in a mod entry or layout entry: the tag its clone stays on, detached; the install task never pulls a pinned clone. Avoid: lock, version (alone).
 - **Playbook** — `agents/.agents/PLAYBOOK.md`, the one rules file that all agents read in every repository.
 - **PR head** — the `headRefOid` that `gh pr view <branch> --json state,headRefOid` reports for the branch's pull request.
+- **PR template** — the repository's own pull request template file that `deliver` finds: `.github/PULL_REQUEST_TEMPLATE.md`, `.github/pull_request_template.md`, `PULL_REQUEST_TEMPLATE.md` or `docs/pull_request_template.md`. `fill-pr-template` fills its headings from `plan.md`. Avoid: template (alone), which other terms here already avoid.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
 - **Repo agents file** — the root `agents.md`, which describes only this repository; `CLAUDE.md` is a symlink to it.
 - **Repo config** — the first of `lefthook.yml`, `.lefthook.yml` or `.config/lefthook.yml` at the git toplevel.
