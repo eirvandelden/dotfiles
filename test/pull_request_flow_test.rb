@@ -172,7 +172,8 @@ class PullRequestFlowTest < Minitest::Test
   def test_the_work_adr_step_reads_the_local_plan
     section = File.read(FINISH)[/^## 3\. Work.*?(?=^## 4\.)/m]
 
-    assert_match(%r{\.worktrees/<slug>/docs/changes/<slug>/plan\.md}, section)
+    assert_match(%r{\.worktrees/<branch>`.*/change-folder`}m, section)
+    assert_match(/inside the change's worktree/i, section)
     assert_match(/Design diagrams/, section)
     assert_match(/falls? back to the PR body.*no diagrams/i, section)
   end
