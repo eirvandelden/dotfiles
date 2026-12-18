@@ -3,6 +3,7 @@ require "minitest/autorun"
 require "fileutils"
 require "open3"
 require "tmpdir"
+require_relative "isolated_git"
 
 # On SteamOS, Caps Lock sends F13 on every keyboard except the Model 100: a udev hwdb file maps the
 # scan code, and the xkb option `fkeys:basic_13-24` makes the keysym `F13` instead of `XF86Tools`.
