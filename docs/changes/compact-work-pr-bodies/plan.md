@@ -133,11 +133,12 @@ def fill_template(template, fill)
 # The body for the change scope. On work the first walk uses
 # fill.merge(summary: section_body(plan, "Proposed outcome") || "") and is kept only when a Why
 # heading was filled; otherwise the second walk uses the plain fill (Problem + Proposed outcome).
-#: (String template, String plan, work: bool) -> String
-def filled_body(template, plan, work:)
+# A handover's Verification section, when given, fills the test heading.
+#: (String template, String plan, work: bool, ?verification: String?) -> String
+def filled_body(template, plan, work:, verification: nil)
 ```
 
-Main: `puts(joined(filled_body(template, plan, work: ChangeScope.work?), *handover_sections_or_empty))`, with the handover read as today.
+Main: `puts(joined(filled_body(template, plan, work: ChangeScope.work?, verification: verification), *handover_sections_or_empty))`, with the handover read as today.
 
 Not checked: the dotfiles repository has no Steep setup.
 
