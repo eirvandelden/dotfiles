@@ -13,7 +13,9 @@ class YaziMarkdownTest < Minitest::Test
   GLOW_STUB = <<~SH.freeze
     #!/bin/sh
     printf '%s\\n' "$@" > "$STUB_LOG/glow-args"
-    cat "${2:--}" > "$STUB_LOG/glow-input"
+    printf '%s' "$PAGER" > "$STUB_LOG/glow-pager"
+    for last; do :; done
+    cat "$last" > "$STUB_LOG/glow-input"
   SH
 
   #: () -> void
@@ -35,7 +37,7 @@ class YaziMarkdownTest < Minitest::Test
   def test_read_pipes_the_rendered_markdown_into_glow
     read_with(mermaid_show: "#!/bin/sh\nsed 's/mermaid/text/'\n")
 
-    assert_equal("-p\n-\n", log("glow-args"))
+    assert_equal("-p\n-w\n0\n-\n", log("glow-args"))
     assert_equal("# Note\n\n```text\nflowchart LR\n  A --> B\n```\n", log("glow-input"))
   end
 
@@ -43,7 +45,7 @@ class YaziMarkdownTest < Minitest::Test
   def test_read_shows_the_file_itself_when_mermaid_show_fails
     read_with(mermaid_show: "#!/bin/sh\necho 'mermaid-show needs beautiful-mermaid' >&2\nexit 1\n")
 
-    assert_equal("-p\n#{@file}\n", log("glow-args"))
+    assert_equal("-p\n-w\n0\n#{@file}\n", log("glow-args"))
     assert_equal(File.read(@file), log("glow-input"))
   end
 
@@ -51,7 +53,21 @@ class YaziMarkdownTest < Minitest::Test
   def test_read_shows_the_file_itself_when_mermaid_show_is_missing
     read_with(mermaid_show: nil)
 
-    assert_equal("-p\n#{@file}\n", log("glow-args"))
+    assert_equal("-p\n-w\n0\n#{@file}\n", log("glow-args"))
+  end
+
+  #: () -> void
+  def test_read_lets_less_wrap_to_the_pane_at_word_boundaries
+    read_with(mermaid_show: "#!/bin/sh\ncat\n")
+
+    assert_equal("less -R --wordwrap -+S", log("glow-pager"))
+  end
+
+  #: () -> void
+  def test_the_fallback_also_lets_less_wrap_to_the_pane
+    read_with(mermaid_show: nil)
+
+    assert_equal("less -R --wordwrap -+S", log("glow-pager"))
   end
 
   #: () -> void
