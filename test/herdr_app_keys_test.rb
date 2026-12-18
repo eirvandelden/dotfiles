@@ -263,6 +263,12 @@ class HerdrAppKeysTest < Minitest::Test
     assert_equal("pane.close", terminal_bindings["f13 x"])
   end
 
+  def test_the_freed_leader_keys_stay_unbound
+    freed = [ "f13 shift-b" ]
+
+    assert_empty(terminal_bindings.keys & freed, "a freed leader key binds nothing")
+  end
+
   def test_no_key_is_both_a_binding_and_a_prefix
     [ terminal_bindings, section("global").merge(section("layout:right")) ].each do |effective|
       strokes = effective.keys.map { |key| key.split(" ") }
