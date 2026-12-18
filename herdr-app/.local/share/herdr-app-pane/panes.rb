@@ -35,6 +35,13 @@ module HerdrAppPane
       !folder.nil? && Terminal.real(@answer["cwd"]) == folder
     end
 
+    # When hc started the terminal, from created_ms; nil when hc names none.
+    #: -> Time?
+    def created_at
+      milliseconds = @answer["created_ms"]
+      Time.at(milliseconds / 1000.0) if milliseconds.is_a?(Numeric)
+    end
+
     #: -> bool
     def live?
       @answer["state"] == "live"
@@ -107,6 +114,17 @@ module HerdrAppPane
       !!wait_for(seconds) { addresses.none? { |address| terminal(address).live? } }
     end
 
+    # The terminals listed in the tab of terminal, as space_of rows; the tab is the one its herdr.tab label names.
+    # Refuses as Machine#space does when the space is not listed; [] when no listed tab carries the label.
+    #: (String terminal) -> Array[Hash[String, untyped]]
+    def tab_of(terminal)
+      labels = labels_of(terminal)
+      tabs = labelled_space(labels).fetch("tabs", [])
+      tab = tabs.find { |candidate| @machine.hc_address(candidate["id"]) == labels["herdr.tab"] }
+      rows = tab ? tab.fetch("terminals", []) : []
+      rows.map { |row| row.merge("terminal" => @machine.hc_address(row["terminal"])) }
+    end
+
     # Every terminal listed in every space of the own machine, as space_of rows. One ls.
     #: -> Array[Hash[String, untyped]]
     def own_terminals
@@ -125,6 +143,12 @@ module HerdrAppPane
     def new_tab(space, request)
       opened = act("tab.new", request.merge("space" => space))
       { "pane" => opened["pane"], "terminal" => opened["terminal"]&.then { |address| @machine.hc_address(address) } }
+    end
+
+    # When hc started the terminal at address; nil when hc names none or refuses.
+    #: (String address) -> Time?
+    def started_at(address)
+      terminal(address).created_at
     end
 
     # True when the terminal at address runs in cwd; both sides compare as real paths.
@@ -218,8 +242,19 @@ module HerdrAppPane
 
     #: (String terminal) -> Hash[String, untyped]
     def listed_space(terminal)
-      label = @command_line.json("hc", "get", terminal, "--json").dig("labels", "herdr.space")
-      @machine.space(@command_line.json("herdr-app", "ls").fetch("spaces", []), label)
+      labelled_space(labels_of(terminal))
+    end
+
+    # The listed space that the herdr.space label names; refuses as Machine#space does.
+    #: (Hash[String, untyped] labels) -> Hash[String, untyped]
+    def labelled_space(labels)
+      @machine.space(@command_line.json("herdr-app", "ls").fetch("spaces", []), labels["herdr.space"])
+    end
+
+    # The labels of one `hc get` answer; {} when it carries none.
+    #: (String terminal) -> Hash[String, untyped]
+    def labels_of(terminal)
+      @command_line.json("hc", "get", terminal, "--json")["labels"] || {}
     end
 
     #: (String address) -> Terminal

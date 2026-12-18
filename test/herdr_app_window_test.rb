@@ -60,6 +60,32 @@ class HerdrAppWindowTest < Minitest::Test
     refute(HerdrAppPane::Terminal.new(nil).live?)
   end
 
+  def test_tab_of_answers_the_rows_of_the_own_tab
+    @world["spaces"].first["tabs"] << tab("tb9", agent_row("t90", "p90"))
+
+    assert_equal(%w[t20 t11], window("default").tab_of("t20").map { |row| row["terminal"] })
+    assert_equal(%w[work/p20 work/p11], window("work").tab_of("t20").map { |row| row["pane"] })
+  end
+
+  def test_tab_of_answers_nothing_for_an_unlisted_tab
+    @world["terminals"]["t20"] = [ terminal("t20", cwd: @main, space: "sp2", tab: "tb-gone") ]
+
+    assert_empty(window("default").tab_of("t20"))
+  end
+
+  def test_tab_of_asks_hc_once
+    window("default").tab_of("t20")
+
+    assert_equal(1, @calls.count { |call| call.first(3) == %w[hc get t20] })
+  end
+
+  def test_started_at_reads_created_ms
+    @world["terminals"]["t20"] = [ terminal("t20", cwd: @main, created_ms: 1_700_000_000_000) ]
+
+    assert_equal(Time.at(1_700_000_000), window("default").started_at("t20"))
+    assert_nil(window("default").started_at("t99"))
+  end
+
   def test_space_at_finds_the_own_machines_space_by_spawn_folder
     add_change_space("sp5", "t50", "p50", folder: @change)
 

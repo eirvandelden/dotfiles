@@ -207,6 +207,47 @@ class WorktreeSweepTest < Minitest::Test
     assert_match(/HEAD differs from the PR head/, stderr)
   end
 
+  def test_the_sweep_forgets_the_record_of_a_removed_worktree
+    merged = add_worktree("merged-branch")
+    write_gh_states("merged-branch" => "MERGED")
+    record = write_record(merged, "t7")
+    other = write_record(@repo, "t8")
+
+    _, stderr, status = run_script
+
+    assert(status.success?, stderr)
+    refute(File.directory?(merged))
+    refute_path_exists(record)
+    assert_path_exists(other)
+  end
+
+  def test_the_sweep_removes_the_branch_when_a_record_cannot_be_deleted
+    merged = add_worktree("merged-branch")
+    write_gh_states("merged-branch" => "MERGED")
+    record = write_record(merged, "t7")
+    File.chmod(0o555, File.dirname(record))
+
+    _, stderr, status = run_script
+
+    assert(status.success?, stderr)
+    refute(File.directory?(merged))
+    refute(branch?("merged-branch"))
+  ensure
+    File.chmod(0o755, File.dirname(record))
+  end
+
+  def test_a_kept_worktree_keeps_its_record
+    kept = add_worktree("open-branch")
+    write_gh_states("open-branch" => "OPEN")
+    record = write_record(kept, "t7")
+
+    _, stderr, status = run_script
+
+    assert(status.success?, stderr)
+    assert(File.directory?(kept))
+    assert_path_exists(record)
+  end
+
   def test_sweep_keeps_a_worktree_whose_pane_close_failed
     merged = add_worktree("merged-branch")
     commit(merged, "more work")
@@ -590,6 +631,13 @@ class WorktreeSweepTest < Minitest::Test
     hookless_git(@enclosing, "clone", "--quiet", @origin, other)
     git(other, "merge", "--quiet", "--ff-only", "origin/#{branch}")
     hookless_git(other, "push", "--quiet", "origin", "main")
+  end
+
+  def write_record(worktree, terminal)
+    path = File.join(@repo, ".git", "herdr-app", "worktree-default.#{terminal}")
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, "#{File.realpath(worktree)}\n")
+    path
   end
 
   def origin_and_clone

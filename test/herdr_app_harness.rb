@@ -78,8 +78,8 @@ module HerdrAppHarness
     end
 
     # One `hc get` answer. foreground_cwd defaults to cwd; pass nil for a terminal hc shows no foreground cwd for.
-    def terminal(address, cwd:, foreground_cwd: cwd, status: nil, state: "live", space: SPACE, tab: TAB)
-      { "address" => address, "cwd" => cwd, "state" => state, "exit_code" => nil,
+    def terminal(address, cwd:, foreground_cwd: cwd, status: nil, state: "live", space: SPACE, tab: TAB, created_ms: 0)
+      { "address" => address, "created_ms" => created_ms, "cwd" => cwd, "state" => state, "exit_code" => nil,
         "foreground" => { "cwd" => foreground_cwd, "argv" => [ status ? status["app"] : "zsh" ] },
         "status" => status, "labels" => { "herdr.space" => space, "herdr.tab" => tab } }
     end

@@ -121,6 +121,7 @@
       "args": {
         "direction": "right",
         "argv": [
+          "herdr-app-follow",
           "yazi-column"
         ]
       }
@@ -139,6 +140,7 @@
       "args": {
         "direction": "right",
         "argv": [
+          "herdr-app-follow",
           "lazygit"
         ]
       }

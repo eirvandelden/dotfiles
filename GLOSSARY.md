@@ -84,4 +84,5 @@
 - **Transcript** — the session log at the hook payload's `transcript_path`. Its mtime is the session's last write.
 - **Work repository** — a repository whose change scope is `work`: its origin matches an entry of `~/.claude/consent-guard-allowed-remotes.txt`. Avoid: employer repo.
 - **Worktree prompt** — the pane that `f13 w n` splits below the focused pane: it reads a branch name, runs `worktree-create --no-space`, opens the change space with a focus request, shows any error until a key press, and closes itself. Avoid: dialog (the shipped mod), panel.
+- **Worktree record** — `<git-common-dir>/herdr-app/worktree-<core>.<terminal>`: one line, the real path of the worktree that `worktree-create` last made or reused in that terminal of that core. `<core>` is `HC_SESSION`, or `default` when it is empty or unset. Avoid: agent record (taken), pane record.
 - **Worktree terminal** — the shell terminal that `worktree-pane open` opens for a worktree, through `herdr-app-pane open <path> --worktree`. No row record lists it.
