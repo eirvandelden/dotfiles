@@ -12,7 +12,7 @@ Every change that touches code starts here — a bug, a feature, a refactor, a c
 
 ## Write
 
-One document per change: `docs/changes/<slug>/plan.md`. Its header holds `Status`, `Type`, `Delivery` and `Codex`. Its first sections hold the intent: problem, outcome, scope and acceptance criteria. The design and the proof follow. The plan's signatures, invariants, alternatives, proof and file list stay in `plan.md`; the PR body never holds them. See the `deliver` skill, "PR body".
+One document per change: `docs/changes/<slug>/plan.md`. Its header holds `Status`, `Type`, `Delivery` and `Codex`. Its first sections hold the intent: problem, outcome, scope and acceptance criteria. The design and the proof follow. The plan's signatures, invariants, alternatives, proof and file list stay in `plan.md`; the PR body never holds them. On a work repository the body holds no Design subsection at all. See the `deliver` skill, "PR body".
 
 ### Anti-pattern: "this one is too simple to need a plan"
 

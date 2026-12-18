@@ -1,18 +1,19 @@
 #!/usr/bin/env ruby
-# Fills a PR template from plan.md before deliver opens it, in
-# either scope. A heading is matched by what it asks for, not by its exact
-# wording, so any repository's own template phrasing still gets filled. A
-# heading nothing matches, or whose body is a checkbox list, keeps its own
-# text. A matched heading whose fill is empty keeps its own text too. Summary
-# and Implementation, when no heading took them, are appended at the end under
-# their own heading, with trimmed content. The body holds the plan's Problem
-# and Proposed outcome, plus its `## Design` subsections on
-# DESIGN_SUBSECTIONS_IN_BODY, Mermaid fences included, so GitHub renders the
-# diagrams after finish removes the change folder. Every other plan section
-# (Signatures, Complexity, Invariants, Alternatives, Proof, Files that change)
-# stays in plan.md. A delivery handover, when given, fills the test heading with
-# its Verification section, or appends one, and adds its Delivered behaviour,
-# Review and Limitations sections at the end.
+# Fills a PR template from plan.md before deliver opens it, in either change scope. A heading is
+# matched by what it asks for, not by its exact wording, so any repository's own template phrasing
+# still gets filled. A heading nothing matches, or whose body is a checkbox list, keeps its own
+# text. A matched heading whose fill is empty keeps its own text too. Summary and Implementation,
+# when no heading took them, are appended at the end under their own heading, with trimmed content.
+# The body holds the plan's Problem and Proposed outcome, plus its `## Design` subsections on
+# DESIGN_SUBSECTIONS_IN_BODY, Mermaid fences included, so GitHub renders the diagrams after finish
+# removes the change folder. On a work repository the body holds no Design subsection at all, and
+# the Problem appears once: when a Why heading takes it, the Summary holds only the Proposed
+# outcome. Every other plan section (Signatures, Complexity, Invariants, Alternatives, Proof, Files
+# that change) stays in plan.md. A delivery handover, when given, fills the test heading with its
+# Verification section, or appends one, and adds its Delivered behaviour, Review and Limitations
+# sections at the end.
+require_relative "change_scope"
+
 CATEGORIES = [
   [ :summary, /\bsummary|\bdescription|\A\s*what\s+(does|changed|is\s+this)\b/i ],
   [ :why, /\bwhy|\bmotivation/i ],
@@ -95,12 +96,13 @@ def summary_text(plan)
   joined(section_body(plan, "Problem"), section_body(plan, "Proposed outcome"))
 end
 
-#: (String plan) -> Hash[Symbol, String]
-def filler(plan)
+# On work, implementation is "": no Design subsection reaches the body.
+#: (String plan, ?work: bool) -> Hash[Symbol, String]
+def filler(plan, work: false)
   {
     summary: summary_text(plan),
     why: section_body(plan, "Problem") || "",
-    implementation: design_for_body(plan)
+    implementation: work ? "" : design_for_body(plan)
   }
 end
 
@@ -136,7 +138,7 @@ def category_for_section(section)
   choice_list?(section[:body]) ? nil : category_for(section[:title])
 end
 
-#: (String template, Hash[Symbol, String] fill) -> String
+#: (String template, Hash[Symbol, String] fill) -> [String, Array[Symbol]]
 def fill_template(template, fill)
   preamble, sections = parse_sections(template)
   categories = sections.map { |section| category_for_section(section) }
@@ -174,7 +176,21 @@ def fill_template(template, fill)
   end
 
   body = (preamble + rebuilt.join).strip
-  joined(body, appended_sections(fill, filled_categories))
+  [ joined(body, appended_sections(fill, filled_categories)), filled_categories ]
+end
+
+# The body for the change scope. On work the first walk holds only the Proposed outcome in the
+# Summary and is kept only when a Why heading took the Problem; otherwise the second walk keeps
+# Problem and Proposed outcome together in the Summary.
+# A handover's Verification section, when given, fills the test heading.
+#: (String template, String plan, work: bool, ?verification: String?) -> String
+def filled_body(template, plan, work:, verification: nil)
+  fill = filler(plan, work: work)
+  fill[:test] = verification if verification
+  return fill_template(template, fill).first unless work
+
+  body, filled = fill_template(template, fill.merge(summary: section_body(plan, "Proposed outcome") || ""))
+  filled.include?(:why) ? body : fill_template(template, fill).first
 end
 
 HANDOVER_SECTIONS = [ "Delivered behaviour", "Review", "Limitations" ].freeze
@@ -195,9 +211,9 @@ end
 
 plan = File.read(plan_path)
 handover = handover_path && !handover_path.empty? ? File.read(handover_path) : nil
-fill = filler(plan)
-fill[:test] = section_body(handover, "Verification") || "" if handover
 
 template = template_path && !template_path.empty? && File.exist?(template_path) ? File.read(template_path) : ""
 
-puts(joined(fill_template(template, fill), *(handover ? handover_sections(handover) : [])))
+verification = handover && (section_body(handover, "Verification") || "")
+body = filled_body(template, plan, work: ChangeScope.work?, verification: verification)
+puts(joined(body, *(handover ? handover_sections(handover) : [])))

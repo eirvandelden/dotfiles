@@ -152,6 +152,32 @@ class PullRequestFlowTest < Minitest::Test
     end
   end
 
+  def test_deliver_states_the_short_work_pr_body_rule
+    text = File.read(File.join(DELIVER_DIR, "SKILL.md"))[/^### PR body\n.*?(?=^\#{2,3} )/m].to_s
+
+    assert_match(/work repository.*1.3 sentences per heading/i, text)
+    assert_match(/no diagram/i, text)
+    assert_match(/no domain terms/i, text)
+    assert_match(/no implementation bullets/i, text)
+    assert_match(/no deliberate-choices list/i, text)
+    assert_match(/at most 3 test steps/i, text)
+  end
+
+  def test_finish_work_section_points_to_the_short_body_rule
+    section = File.read(FINISH)[/^## 3\. Work.*?(?=^## 4\.)/m]
+
+    assert_match(/edit.*PR body.*`deliver` skill, "PR body"/i, section)
+  end
+
+  def test_the_work_adr_step_reads_the_local_plan
+    section = File.read(FINISH)[/^## 3\. Work.*?(?=^## 4\.)/m]
+
+    assert_match(%r{\.worktrees/<branch>`.*/change-folder`}m, section)
+    assert_match(/inside the change's worktree/i, section)
+    assert_match(/Design diagrams/, section)
+    assert_match(/falls? back to the PR body.*no diagrams/i, section)
+  end
+
   private
 
   def scanned_files

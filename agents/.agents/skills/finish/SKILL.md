@@ -46,12 +46,13 @@ Then retire the merged change, unless `ship` stopped before the merge (red, pend
 ## 3. Work: ADR, after-push, reviewers
 
 1. Ask: "Does this change affect another application: API contract, published event, shared schema, anything another team consumes?"
-   - Yes: distil the PR title and body (`gh pr view --json title,body`) into an ADR with the sections Context, Decision and Consequences. The change folder is gone or stays local, so the PR body is the source. The body holds no alternatives or invariants (see the `deliver` skill, "PR body"), so the ADR draws on the Problem, outcome and diagrams. Write it at the path pattern `~/.claude/finish/adr-location` names (one line, repo-relative), numbered one past the highest existing ADR. Commit it alone: `Add ADR NNNN: <title>`. Push it. When the file is absent, ask where the ADR belongs. Never guess a path.
+   - Yes: distil the PR title and body (`gh pr view --json title,body`) into an ADR with the sections Context, Decision and Consequences. On a work repository the change folder stays local, so read `plan.md` from the change folder inside the change's worktree. That worktree is `<main>/.worktrees/<branch>`, named after the full branch, when this skill runs from the main checkout; it is the current directory when this skill runs inside it. Inside it, `~/.claude/skills/plan/scripts/change-folder` prints the folder, because the slug can differ from the branch name. Take the Problem, Proposed outcome, Design diagrams, Alternatives and Risks from it. The ADR keeps the plan's diagrams: an ADR is a long-lived reference. When the plan is absent, fall back to the PR body. It holds no diagrams, alternatives or invariants (see the `deliver` skill, "PR body"), so say so in the ADR draft. Write it at the path pattern `~/.claude/finish/adr-location` names (one line, repo-relative), numbered one past the highest existing ADR. Commit it alone: `Add ADR NNNN: <title>`. Push it. When the file is absent, ask where the ADR belongs. Never guess a path.
    - No: continue.
-2. Run `~/.claude/finish/after-push <pr-number> <pr-url>` when it exists and is executable (contract in section 5). Non-zero exit: print its stderr and stop. Do not request reviewers. When it is absent, run `gh pr view --web` and print "no after-push script; mark the PR ready and set the review status by hand."
-3. Confirm the reviewer list before requesting anyone, each time. Offer the list in `~/.claude/finish/reviewers` when that file exists. Offer `~/.claude/finish/last-reviewers` instead when `reviewers` is absent, or when the user picks "last used".
-4. `gh pr edit --add-reviewer <confirmed list>`.
-5. Write the confirmed list to `~/.claude/finish/last-reviewers`, one handle per line, replacing what was there.
+2. An agent that edits the PR body here, for `after-push` or a reviewer request, follows the short work-body rule in the `deliver` skill, "PR body".
+3. Run `~/.claude/finish/after-push <pr-number> <pr-url>` when it exists and is executable (contract in section 5). Non-zero exit: print its stderr and stop. Do not request reviewers. When it is absent, run `gh pr view --web` and print "no after-push script; mark the PR ready and set the review status by hand."
+4. Confirm the reviewer list before requesting anyone, each time. Offer the list in `~/.claude/finish/reviewers` when that file exists. Offer `~/.claude/finish/last-reviewers` instead when `reviewers` is absent, or when the user picks "last used".
+5. `gh pr edit --add-reviewer <confirmed list>`.
+6. Write the confirmed list to `~/.claude/finish/last-reviewers`, one handle per line, replacing what was there.
 
 ## 4. Report
 

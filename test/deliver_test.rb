@@ -90,6 +90,21 @@ class DeliverTest < Minitest::Test
     assert_includes(stdout, PR_URL)
   end
 
+  def test_on_a_work_repository_the_body_holds_no_design_subsection
+    work_change(plan: work_plan_with_design, template: "## Summary\n\n_x_\n\n## Why\n\n_y_\n")
+
+    _, stderr, status = deliver
+    body = captured("gh-pr-create.body")
+
+    assert(status.success?, stderr)
+    assert_includes(gh_calls.grep(/\Apr create /).first, "--draft")
+    refute_includes(body, "```mermaid")
+    refute_includes(body, "Domain terms")
+    refute_includes(body, "An export sends claims out.")
+    assert_equal(1, body.scan("Widgets cannot ship today.").length)
+    assert_match(/## Summary\n\nWidgets ship by themselves\./, body)
+  end
+
   def test_on_a_work_repository_refuses_a_change_folder_that_is_not_excluded
     work_change(exclude: false)
 
@@ -503,14 +518,38 @@ class DeliverTest < Minitest::Test
     MD
   end
 
+  def work_plan_with_design
+    plan_text.sub("## Files that change", <<~MD.chomp)
+      ## Design
+
+      ### Domain terms
+
+      - **Export**: An export sends claims out.
+
+      ### Diagrams
+
+      ```mermaid
+      classDiagram
+        Widget --> Ship
+      ```
+
+      ### Signatures
+
+      `Widget#ship`
+
+      ## Files that change
+    MD
+  end
+
   # A work repository: the artefacts are untracked files and docs/changes is excluded.
-  def work_change(exclude: true, findings: [ "- [ ] Nit: Naming — `lib/widget.rb:1` → fixed (Rename widget)" ])
+  def work_change(exclude: true, plan: plan_text, template: nil, findings: [ "- [ ] Nit: Naming — `lib/widget.rb:1` → fixed (Rename widget)" ])
     build_repo(origin_url: WORK_URL)
     allow_work_remote
     exclude_change_folders if exclude
+    commit_file(".github/PULL_REQUEST_TEMPLATE.md", template, "Add template") if template
     folder = File.join(@repo, "docs/changes", SLUG)
     FileUtils.mkdir_p(folder)
-    File.write(File.join(folder, "plan.md"), plan_text)
+    File.write(File.join(folder, "plan.md"), plan)
     commit_file("lib/widget.rb", "class Widget; end\n", "Add widget")
     round = "## Round 1 — 2026-10-13T10:00:00Z — #{git('rev-parse', '--short', 'HEAD').strip}\n\n#{findings.join("\n")}\n"
     File.write(File.join(folder, "review.md"), "# Review\n\n#{round}")
