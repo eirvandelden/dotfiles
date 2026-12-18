@@ -35,7 +35,7 @@ The script asks no questions. It does these steps, in order:
 
 The body holds the plan's Problem and Proposed outcome, its Design diagrams and domain terms. It never holds signatures, complexity, invariants, alternatives, proof lines or the file list. Those stay in `plan.md`. `fill-pr-template` enforces this with an allowlist of Design subsections, and an agent that writes a body by hand follows the same rule.
 
-On a work repository the body is short, for the coworker who reviews it. `fill-pr-template` leaves out every Design subsection there, and puts the Problem under the Why heading only. An agent that writes or edits a work body by hand keeps 1–3 sentences per heading, no diagrams, no domain terms, no implementation bullets, no deliberate-choices list and at most 3 test steps. The plan keeps all of it. The work ADR step in `finish` reads the plan, not this body.
+On a work repository the body is short, for the coworker who reviews it. `fill-pr-template` leaves out every Design subsection there, and, when the PR template has a Why heading, puts the Problem there only. An agent that writes or edits a work body by hand keeps 1–3 sentences per heading, no diagrams, no domain terms, no implementation bullets, no deliberate-choices list and at most 3 test steps. The plan keeps all of it. The work ADR step in `finish` reads the plan, not this body.
 
 A push that fails leaves the folder removed and the saved files in place. Run `deliver` again: it resumes at the push.
 
