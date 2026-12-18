@@ -15,6 +15,8 @@ class KeyboardRemapLinuxTest < Minitest::Test
   TASK = File.join(REPO_ROOT, "install/tasks/52_configure_keyboard_remap.sh")
   HWDB = File.join(REPO_ROOT, "install/hwdb/70-keyboard-remap.hwdb")
   OPTION = "fkeys:basic_13-24"
+  # The system tools the task runs, linked into a scratch bin so a real KDE tool on the host never matches.
+  SYSTEM_TOOLS = %w[bash basename cmp dirname install mkdir].freeze
 
   def test_the_hwdb_maps_caps_lock_to_f13_on_usb_bluetooth_and_built_in_keyboards
     records = hwdb_records
@@ -113,9 +115,10 @@ class KeyboardRemapLinuxTest < Minitest::Test
 
   def setup
     @tmp = Dir.mktmpdir
-    FileUtils.mkdir_p([ bin_dir, File.join(home, ".config"), hwdb_dir ])
+    FileUtils.mkdir_p([ bin_dir, tools_dir, File.join(home, ".config"), hwdb_dir ])
     File.write(log_path, "")
     write_stubs
+    link_system_tools
   end
 
   def teardown
@@ -127,6 +130,7 @@ class KeyboardRemapLinuxTest < Minitest::Test
   def home = File.join(@tmp, "home")
   def bin_dir = File.join(@tmp, "bin")
   def hwdb_dir = File.join(@tmp, "hwdb.d")
+  def tools_dir = File.join(@tmp, "tools")
   def log_path = File.join(@tmp, "calls.log")
   def kxkbrc_path = File.join(home, ".config/kxkbrc")
   def installed_hwdb = File.join(hwdb_dir, "70-keyboard-remap.hwdb")
@@ -153,9 +157,20 @@ class KeyboardRemapLinuxTest < Minitest::Test
     File.write(release, "ID=#{distro}\nPRETTY_NAME=#{distro}\n")
     File.write(File.join(bin_dir, "uname"), "#!/bin/sh\necho #{kernel}\n")
     FileUtils.chmod(0o755, File.join(bin_dir, "uname"))
-    env = { "HOME" => home, "PATH" => "#{bin_dir}:#{ENV["PATH"]}", "OS_RELEASE_FILE" => release,
+    env = { "HOME" => home, "PATH" => "#{bin_dir}:#{tools_dir}", "OS_RELEASE_FILE" => release,
             "HWDB_DIR" => hwdb_dir }
     Open3.capture3(env, TASK)
+  end
+
+  # Only these tools, plus the stubs, are on the task's PATH. Ruby runs the two KDE stubs.
+  def link_system_tools
+    SYSTEM_TOOLS.each { |name| FileUtils.ln_s(system_tool(name), File.join(tools_dir, name)) }
+    FileUtils.ln_s(RbConfig.ruby, File.join(tools_dir, "ruby"))
+  end
+
+  def system_tool(name)
+    ENV["PATH"].split(File::PATH_SEPARATOR).map { |dir| File.join(dir, name) }.find { |path| File.executable?(path) } ||
+      raise("#{name} not found on PATH")
   end
 
   def write_stubs
