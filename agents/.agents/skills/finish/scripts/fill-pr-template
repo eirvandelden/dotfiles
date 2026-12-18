@@ -1,20 +1,17 @@
 #!/usr/bin/env ruby
-# Fills a PR template from plan.md before deliver opens it, in
-# either change scope. A heading is matched by what it asks for, not by its exact
-# wording, so any repository's own template phrasing still gets filled. A
-# heading nothing matches, or whose body is a checkbox list, keeps its own
-# text. A matched heading whose fill is empty keeps its own text too. Summary
-# and Implementation, when no heading took them, are appended at the end under
-# their own heading, with trimmed content. The body holds the plan's Problem
-# and Proposed outcome, plus its `## Design` subsections on
-# DESIGN_SUBSECTIONS_IN_BODY, Mermaid fences included, so GitHub renders the
-# diagrams after finish removes the change folder. On a work repository the body holds no Design
-# subsection at all, and the Problem appears once: when a Why heading takes it, the Summary holds only
-# the Proposed outcome. Every other plan section
-# (Signatures, Complexity, Invariants, Alternatives, Proof, Files that change)
-# stays in plan.md. A delivery handover, when given, fills the test heading with
-# its Verification section, or appends one, and adds its Delivered behaviour,
-# Review and Limitations sections at the end.
+# Fills a PR template from plan.md before deliver opens it, in either change scope. A heading is
+# matched by what it asks for, not by its exact wording, so any repository's own template phrasing
+# still gets filled. A heading nothing matches, or whose body is a checkbox list, keeps its own
+# text. A matched heading whose fill is empty keeps its own text too. Summary and Implementation,
+# when no heading took them, are appended at the end under their own heading, with trimmed content.
+# The body holds the plan's Problem and Proposed outcome, plus its `## Design` subsections on
+# DESIGN_SUBSECTIONS_IN_BODY, Mermaid fences included, so GitHub renders the diagrams after finish
+# removes the change folder. On a work repository the body holds no Design subsection at all, and
+# the Problem appears once: when a Why heading takes it, the Summary holds only the Proposed
+# outcome. Every other plan section (Signatures, Complexity, Invariants, Alternatives, Proof, Files
+# that change) stays in plan.md. A delivery handover, when given, fills the test heading with its
+# Verification section, or appends one, and adds its Delivered behaviour, Review and Limitations
+# sections at the end.
 require_relative "change_scope"
 
 CATEGORIES = [
