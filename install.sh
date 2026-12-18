@@ -119,6 +119,7 @@ main() {
   run_task "42_install_uv_tools.sh" "$root"
   run_task "50_stow_all.sh" "$root"
   run_task "51_configure_glow_style.sh" "$root"
+  run_task "52_configure_keyboard_remap.sh" "$root"
   run_task "54_prepare_state_dirs.sh" "$root"
   run_task "55_install_herdr_app_mods.sh" "$root"
 
