@@ -241,6 +241,12 @@ class HerdrAppKeysTest < Minitest::Test
     assert_equal(LEADER_MAP, section("global").slice(*LEADER_MAP.keys))
   end
 
+  def test_no_binding_in_any_section_starts_with_the_old_semicolon_leader
+    old = keys.values.grep(Hash).flat_map(&:keys).grep(/\A;(\s|\z)/)
+
+    assert_empty(old, "a `; ` binding would hijack a typed `;` in terminals")
+  end
+
   def test_the_worktree_key_splits_a_prompt_below_the_focused_pane
     binding = section("global")["f13 w n"]
 
