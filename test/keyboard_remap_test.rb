@@ -3,7 +3,6 @@ require "minitest/autorun"
 require "fileutils"
 require "open3"
 require "tmpdir"
-require_relative "isolated_git"
 
 # `keyboard-remap` maps Caps Lock to F13 with hidutil on the built-in keyboard and the Jomaa only.
 # A stub hidutil on PATH logs each argument on its own line, and ends each call with "--end--".

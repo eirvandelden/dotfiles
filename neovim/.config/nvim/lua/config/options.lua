@@ -48,7 +48,7 @@ opt.clipboard = "unnamedplus"
 
 -- set leader to ;: herdr-app's leader is F13, which no terminal program types
 vim.g.mapleader = ";"
-vim.g.maplocalleader = " "
+vim.g.maplocalleader = ";"
 
 -- Ensure visible window separators between splits (including Avante sidebar)
 do
