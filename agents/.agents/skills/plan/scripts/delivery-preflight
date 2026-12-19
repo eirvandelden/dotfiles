@@ -216,8 +216,14 @@ def version_runtime(file, label, command, strip)
   return [ false, "#{label}: #{outcome.reason}" ] unless outcome.ok
 
   actual = outcome.output.strip.sub(strip, "")
-  actual == wanted ? [ true, "#{label} #{wanted}" ] : [ false, "#{label} #{wanted} wanted, #{actual} active" ]
+  return [ true, "#{label} #{actual}" ] if version_matches?(wanted, actual)
+
+  [ false, "#{label} #{wanted} wanted, #{actual} active" ]
 end
+
+# Whether the active version is the wanted one, or a release of it when the wanted version names only its leading parts
+#: (String wanted, String actual) -> bool
+def version_matches?(wanted, actual) = actual == wanted || actual.start_with?("#{wanted}.")
 
 #: -> [bool, String]?
 def ruby_runtime
