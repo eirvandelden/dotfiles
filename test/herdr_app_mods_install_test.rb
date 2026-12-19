@@ -18,6 +18,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   FINDER = "eirvandelden/herdr-space-finder".freeze
   LAYOUT = "eirvandelden/herdr-right-sidebar-layout".freeze
   GOLDEN = "eirvandelden/herdr-golden-ratio".freeze
+  MARKDOWN = "daneb/herdr-markdown".freeze
   UTILS = File.join(REPO_ROOT, "install/utils.sh")
 
   def setup
@@ -41,7 +42,7 @@ class HerdrAppModsInstallTest < Minitest::Test
     assert_path_exists(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders/mod.json"))
     assert_equal(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders"), File.readlink(link))
     assert_equal(File.join(mods_dir, "eirvandelden/herdr-space-finder/mods/space-finder"), File.readlink(finder_link))
-    expected = [ finder_link, link, golden_link, mod_link("tabs-right"), mod_link("pane-right") ].map { |path| "check #{path}" }
+    expected = [ finder_link, link, golden_link, markdown_link, mod_link("tabs-right"), mod_link("pane-right") ].map { |path| "check #{path}" }
     assert_equal(expected.sort, stub_calls.sort)
     assert_match(/restart/, stdout + stderr)
   end
@@ -117,6 +118,10 @@ class HerdrAppModsInstallTest < Minitest::Test
 
   def test_packages_conf_lists_golden_ratio
     assert_includes(bash_array("HERDR_APP_MODS"), "golden-ratio=eirvandelden/herdr-golden-ratio@0.1.0:mods/golden-ratio")
+  end
+
+  def test_packages_conf_lists_files_md
+    assert_includes(bash_array("HERDR_APP_MODS"), "files-md=daneb/herdr-markdown:mods/files-md")
   end
 
   def test_packages_conf_defines_herdr_app_layouts
@@ -320,6 +325,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   def link = mod_link("space-folders")
   def finder_link = mod_link("space-finder")
   def golden_link = mod_link("golden-ratio")
+  def markdown_link = mod_link("files-md")
   def mod_link(name) = File.join(@home, ".config/herdr-app/mods", name)
   def layout_link = File.join(@home, ".config/herdr-app/layouts/right.json")
 
@@ -379,6 +385,7 @@ class HerdrAppModsInstallTest < Minitest::Test
     make_bare("jankeesvw/herdr-space-folders", [ "mods/space-folders/mod.json" ], work: "upstream_work")
     make_bare(FINDER, [ "mods/space-finder/mod.json" ], work: "finder_work", tags: %w[0.1.0 0.2.0])
     make_bare(GOLDEN, [ "mods/golden-ratio/mod.json" ], work: "golden_work")
+    make_bare(MARKDOWN, [ "mods/files-md/mod.json" ], work: "markdown_work")
     make_bare(LAYOUT, %w[layouts/right.json mods/tabs-right/mod.json mods/pane-right/mod.json], work: "layout_work")
   end
 
