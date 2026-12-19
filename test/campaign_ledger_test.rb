@@ -187,6 +187,17 @@ class CampaignLedgerTest < Minitest::Test
     assert_match(/Status: accepted \(\d{4}-\d{2}-\d{2}\)/, File.read(plan_file("a")))
   end
 
+  def test_accept_runs_commit_plan_and_push_in_the_change_worktree
+    ledger = awaiting(%w[a])
+    shell = RecordingShell.new
+    ledger.offer(%w[a])
+
+    ledger.accept(shell: shell)
+
+    worktree = File.join(@code, "a", ".worktrees", SLUG)
+    assert_equal([ worktree ], shell.calls.map(&:first).uniq)
+  end
+
   def test_accept_with_a_name_accepts_only_that_one
     ledger = awaiting(%w[a b])
     ledger.offer(%w[a b])

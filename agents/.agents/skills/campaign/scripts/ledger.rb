@@ -259,7 +259,9 @@ module Campaign
 
     def accepted_digest(text) = Digest::SHA256.hexdigest(with_status(text, "accepted"))
 
-    def plan_path(entry) = File.join(entry["path"], ".worktrees", @slug, "docs/changes", @slug, "plan.md")
+    def worktree_path(entry) = File.join(entry["path"], ".worktrees", @slug)
+
+    def plan_path(entry) = File.join(worktree_path(entry), "docs/changes", @slug, "plan.md")
 
     def accepted_targets(data, names)
       offer = data["offer"] or raise Refusal, "nothing was offered to Etienne"
@@ -286,7 +288,7 @@ module Campaign
 
     def accept_entry(entry, shell, committed)
       file = plan_path(entry)
-      worktree = File.dirname(File.dirname(File.dirname(file)))
+      worktree = worktree_path(entry)
       commit_accepted(entry, shell, file, worktree) unless committed && shell.call(worktree, "git", "diff", "--quiet", "HEAD", "--", file).last
       run(entry, shell, worktree, *%w[git push -u origin HEAD])
     end
