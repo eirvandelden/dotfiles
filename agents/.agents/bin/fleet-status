@@ -1,0 +1,40 @@
+#!/usr/bin/env ruby
+# One table line per personal repository under ~/Developer: main CI state, open PRs, worktrees,
+# change folders and live agent sessions. `--campaign <slug>` keeps only that campaign's
+# repositories and adds the ledger status, the reason and a WAITING mark. `--root <dir>` reads
+# another code root. A failed gh call prints "?" and one warning on stderr, never an abort.
+require "optparse"
+require_relative "../skills/campaign/scripts/fleet_repository"
+require_relative "../skills/campaign/scripts/ledger"
+require_relative "../../../herdr-app/.local/share/herdr-app-agents/agent_record"
+require_relative "../../../herdr-app/.local/share/herdr-app-agents/process_table"
+
+options = { root: File.join(Dir.home, "Developer") }
+OptionParser.new do |parser|
+  parser.on("--campaign SLUG") { |value| options[:campaign] = value }
+  parser.on("--root DIR") { |value| options[:root] = value }
+end.parse!(ARGV)
+
+ledger = options[:campaign] && Campaign::Ledger.open(options[:campaign])
+entries = ledger ? ledger.entries.index_by { |entry| File.realpath(entry.path) } : {}
+asking = ledger ? ledger.questions.select { |question| question.answer.nil? }.flat_map(&:repos) : []
+repositories = Fleet::Repository.all(root: options[:root])
+repositories = repositories.select { |repository| entries.key?(repository.path) } if ledger
+
+processes = HerdrAppAgents::ProcessTable.snapshot
+agents = begin
+  Fleet::Repository.running(HerdrAppAgents::RecordStore.new.records, processes)
+rescue StandardError
+  []
+end
+
+warnings = []
+header = Fleet::Repository::COLUMNS + (ledger ? Fleet::Repository::CAMPAIGN_COLUMNS : [])
+rows = repositories.map do |repository|
+  entry = entries[repository.path]
+  repository.cells(agents: agents, warnings: warnings, entry: entry, asking: asking.include?(entry&.name))
+end
+table = [ header ] + rows
+widths = header.each_index.map { |index| table.map { |row| row[index].to_s.size }.max }
+table.each { |row| puts(row.each_with_index.map { |cell, index| cell.to_s.ljust(widths[index]) }.join("  ").rstrip) }
+warnings.each { |warning| warn(warning) }
