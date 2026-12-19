@@ -37,6 +37,8 @@
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `f13 a` is the agent category, `f13 w` the worktree category.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
+- **Markdown pane** — the `files-md` mod pane that `markdown-pane`, yazi's first markdown opener, opens beside yazi for one markdown file inside herdr-app. Avoid: viewer, panel, preview.
+- **Markdown pane address file** — `${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app/markdown-pane/<core>.<terminal>`, one line: the herdr-app address of the Markdown pane that this terminal of this core opened last. `<core>` is `HC_SESSION`, `default` when empty. Avoid: pane record.
 - **Mod entry** — one item of `HERDR_APP_MODS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]:<path>`; the install task links `<path>` of that repository's clone.
 - **Native lefthook** — the Go executable: `libexec/lefthook-<os>-<arch>/lefthook` inside a gem, or a stand-alone executable such as CI's `/usr/local/bin/lefthook`. Avoid: binary.
 - **Origin repo** — the `owner/name` that the `origin` remote names, only when its URL is on github.com. Avoid: upstream, current repo.
