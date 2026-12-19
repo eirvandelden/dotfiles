@@ -114,7 +114,15 @@ class YaziColumnTest < Minitest::Test
   end
 
   #: () -> void
-  def test_the_shared_config_reads_markdown_through_markdown_read
+  def test_the_shared_config_lists_the_markdown_openers_in_order
+    descs = shared_text.split(/^\[\[opener\.markdown\]\]\n/).drop(1).map { |block| block[/^desc = "(.*)"$/, 1] }
+
+    assert_equal([ "Read in a Markdown pane", "Read with glow", "Open in browser" ], descs)
+    assert_match(%r{^run = '"\$HOME/\.config/yazi/bin/markdown-pane" %s1'\nblock = true$}, shared_text)
+  end
+
+  #: () -> void
+  def test_the_shared_config_offers_glow_through_markdown_read
     assert_match(%r{^\[\[opener\.markdown\]\]\nrun = '"\$HOME/\.config/yazi/bin/markdown-read" %s1'\nblock = true$},
                  shared_text)
     assert_match(/^\[\[open\.prepend_rules\]\]\nurl = "\*\.md"\nuse = "markdown"$/, shared_text)

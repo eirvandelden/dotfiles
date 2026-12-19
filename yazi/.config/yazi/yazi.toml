@@ -5,6 +5,11 @@ show_hidden = true
 wrap = "yes"
 
 [[opener.markdown]]
+run = '"$HOME/.config/yazi/bin/markdown-pane" %s1'
+block = true
+desc = "Read in a Markdown pane"
+
+[[opener.markdown]]
 run = '"$HOME/.config/yazi/bin/markdown-read" %s1'
 block = true
 desc = "Read with glow"
