@@ -123,6 +123,13 @@ class MergeApprovalTest < Minitest::Test
     assert_nil(MergeApproval.reason(Shellwords.split(command), path, directory: @home))
   end
 
+  def test_leaves_a_ship_path_that_only_names_the_file_alone
+    [ "cat /x/finish/scripts/ship", "git diff -- /x/finish/scripts/ship", "rubocop /x/finish/scripts/ship" ].each do |command|
+      assert_nil(reason(command, nil), command)
+    end
+    assert_match(/campaign/, reason("ruby -W0 /x/finish/scripts/ship", nil))
+  end
+
   def test_refuses_a_missing_transcript
     assert_match(/no transcript/, reason("ship --approved-head #{HEAD}", nil))
     assert_match(/no transcript/, reason("ship --approved-head #{HEAD}", File.join(@home, "absent.jsonl")))

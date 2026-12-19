@@ -41,14 +41,19 @@ module MergeApproval
     targets.reject(&:empty?).reduce(directory) { |current, target| File.expand_path(target, current) }
   end
 
-  # A word that ends in /ship, whatever precedes it, or a bare `ship` in command position or
-  # after an interpreter such as `ruby` or `bash`.
+  # `ship` or a path that ends in /ship, in command position or as the script of an interpreter
+  # such as `ruby` or `bash`. A path that cat, git diff or rubocop only names is no call.
   #: (Array[String] words, Integer index) -> bool
   def ship_call?(words, index)
     word = words[index]
-    return true if word.end_with?("/ship")
+    (word == "ship" || word.end_with?("/ship")) && (command_position?(words, index) || interpreter_script?(words, index))
+  end
 
-    word == "ship" && (command_position?(words, index) || INTERPRETERS.include?(File.basename(words[index - 1])))
+  # The word before, past any flags such as `-W0`, is an interpreter.
+  #: (Array[String] words, Integer index) -> bool
+  def interpreter_script?(words, index)
+    previous = words.take(index).reverse.drop_while { |word| word.start_with?("-") }.first
+    !!previous && INTERPRETERS.include?(File.basename(previous))
   end
 
   #: (Array[String] words, Integer index) -> bool
