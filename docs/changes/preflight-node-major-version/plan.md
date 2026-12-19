@@ -152,3 +152,5 @@ Domain skills applied: ruby-style, software-design.
 - Edge cases unmentioned: empty file, more than one line, `node-v26` → fixed (Out of scope names each, with today's behaviour)
 - "The dotfiles install one folder per major version" was inaccurate; the folder follows `node/.node-version` → fixed (Problem reworded)
 - The plan ran one test file with `ruby test/...` instead of `bin/test` → fixed (Order step 4 uses `bin/test`)
+
+Reproduction: committed
