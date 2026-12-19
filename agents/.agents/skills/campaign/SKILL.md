@@ -14,6 +14,7 @@ Tools, all in this skill or next to it: `~/.agents/bin/fleet-status`, `~/.claude
 
 - Start from a dotfiles checkout and run the coordinator in its own herdr-app space.
 - With a code root (this checkout instead of the stowed copies): write `<campaign folder>/settings.json` as a full copy of `claude/.claude/settings.json` with every `$HOME/.claude/hooks/` path replaced by `<code root>/claude/.claude/hooks/`. Start the coordinator as `HERDR_APP_CODE_ROOT=<code root> claude --setting-sources project,local --settings <file>`. Export `HERDR_APP_CAMPAIGN_SETTINGS=<file>` for `hand-off-plan`. Run `/hooks` once: only the code root's hooks may be active, each once.
+- With a code root, every tool path in this skill comes from the code root, never from the stowed copies. Read every `~/.claude/skills/<name>/...` path as `$HERDR_APP_CODE_ROOT/agents/.agents/skills/<name>/...`, and every `~/.agents/bin/<name>` as `$HERDR_APP_CODE_ROOT/agents/.agents/bin/<name>`. This covers `ship`, `campaign-ledger`, `fleet-status` and `hand-off-plan`. Export `HERDR_APP_SCRIPTS_DIR=$HERDR_APP_CODE_ROOT/herdr-app/.config/herdr-app/scripts`, so that `hand-off-plan` runs the code root's `hand-off-plan.sh`. Read skills from the code root too. Workers inherit both variables.
 - Without a code root, use the stowed copies and plain `claude`.
 - A Codex coordinator never merges. It lists the ready worktrees and tells Etienne to run `$finish` in each.
 
