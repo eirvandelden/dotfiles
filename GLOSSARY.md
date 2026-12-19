@@ -9,7 +9,7 @@
 - **Busy agent** — a terminal in a change space, other than the caller, whose `app` is `claude-code` or `codex` and whose `status` is `working`.
 - **Caller** — the terminal that runs `retire`, its `HC_TERMINAL_ID`. Its change space may close with it.
 - **Campaign** — one change delivered across several personal repositories, from one reference plan or from one plan per repository (own-plans mode). Its slug names it and is the branch name in every repository.
-- **Campaign folder** — `~/.agents/campaigns/<slug>/`, holding `ledger.json`, `questions.jsonl`, `reference-plan.md` (reference mode only) and, for a run on other code, `settings.json`.
+- **Campaign folder** — `~/.agents/campaigns/<slug>/`, holding `ledger.json` (entries and questions), `reference-plan.md` (reference mode only) and, for a run on other code, `settings.json`.
 - **Chained test** — one test that runs the steps of several former tests in one repository and keeps every former assertion.
 - **Change space** — the one space on the own machine whose first terminal was spawned in a change's worktree; herdr-app nests it under the app space. Avoid: worktree space.
 - **Change artefact** — `plan.md` or `review.md` in a change folder. Avoid: change document. The old spelling "artifacts" stays only inside the existing removal subject `Remove change artifacts for <slug>`, which `restore` matches.
