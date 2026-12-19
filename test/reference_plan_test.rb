@@ -3,6 +3,7 @@ require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
 require "digest"
+require_relative "isolated_git"
 require_relative "../agents/.agents/skills/plan/scripts/reference_plan"
 
 # ReferencePlan.problems proves a repository plan rests on an accepted reference plan whose digest

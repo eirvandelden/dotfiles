@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
 require "yaml"
+require_relative "isolated_git"
 
 # The campaign wording that the playbook, the mirrored core values, the skills and the index must
 # agree on: one "accepted" per reference plan, and merges only on Etienne's ticked selection.
