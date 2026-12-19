@@ -27,6 +27,11 @@ sections:
     - "Ask before adding or removing a dependency."
     - "In autonomous delivery, agents never merge a pull request; Etienne's /finish is the merge approval."
   questions:
+    - >-
+      When Etienne must do a manual step, ask a question that names the step and any command in backticks.
+      In Claude Code, ask it in `AskUserQuestion`, never in the closing reply.
+      herdr then shows the agent as `blocked`.
+      A stage pane in auto mode reports a `Decision needed:` line instead.
     - "Name the actor, Claude or Etienne. Never write \"I\" or \"you\" in a question or an option label."
     - "Write each option label as an order to Claude."
     - "Give each option description three lines: \"Claude does:\", \"You do:\" and \"Result:\"."

@@ -201,6 +201,7 @@ Claude Code: a subset of the workflow, verification, and consent rules below is 
 26. Markdown prose:
     - One line per paragraph, list item, and block quote in markdown prose — the renderer wraps it. Applies even in a file whose existing content is hardwrapped.
 27. Agent questions, in `AskUserQuestion` and in Codex's numbered plain-text options:
+    - When Etienne must do a manual step, ask a question that names the step and any command in backticks. In Claude Code, ask it in `AskUserQuestion`, never in the closing reply. herdr then shows the agent as `blocked`. A stage pane in auto mode reports a `Decision needed:` line instead.
     - Name the actor, Claude or Etienne. Never write "I" or "you" in a question or an option label.
     - Write each option label as an order to Claude.
     - Give each option description three lines: "Claude does:", "You do:" and "Result:".
@@ -220,7 +221,12 @@ Applies only when `origin` is a repository of the `eirvandelden` GitHub user or 
 - Independent review: the Claude `reviewer` agent always reviews the diff; the Codex CLI reviews it too only when the Codex field is yes. No open finding may remain before the pull request.
 - Checks stay strict: never add a skipped test, a linter disable comment or a linter config edit to pass. Fix the production code. Run tests, linters, Brakeman and Bundler Audit where the repository has them.
 - Verify behaviour as a human would (rule 22) and record the evidence with the `delivery-evidence` script, against the content it verified. A code change, committed or not, makes that evidence stale; `deliver` refuses on missing, failed or stale evidence.
-- Stop and ask Etienne one concrete question when: a choice changes the agreed behaviour; a step needs permission under rules 8, 9, 11, 12 or 13; the coordinator makes three failed attempts at one problem; a review finding stays disputed after two rounds.
+- Stop and ask Etienne one concrete question when:
+    - a choice changes the agreed behaviour;
+    - a step needs permission under rules 8, 9, 11, 12 or 13;
+    - Etienne must do a manual step (rule 27);
+    - the coordinator makes three failed attempts at one problem;
+    - a review finding stays disputed after two rounds.
 - Delivery is a draft pull request: the coordinator runs `deliver`, marks the PR ready and waits for green CI, and never merges. Etienne's `/finish` is the merge approval.
 - Rules 6, 8, 9, 11, 12 and 13 stay in force. Opening the pull request is allowed; replying on it as Etienne is not.
 - The pull request body is the handover: delivered behaviour, actual check results, review outcomes, browser and migration evidence, and limitations. A plan's promised tests are not results.

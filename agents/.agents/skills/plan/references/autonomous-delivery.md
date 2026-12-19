@@ -21,6 +21,6 @@ Preflight first. Run `~/.claude/skills/plan/scripts/delivery-preflight`, with `-
 
 A stage terminal started by `hand-off-plan plan` is still the coordinator: its starting prompt names another terminal, but every stage gets this session's own terminal address. That other terminal receives only the final message, as the single line `Delivery done: docs/changes/<slug>/deliver.md`, sent once the delivery ends; the account path also goes into the report file the starting prompt names, with the PR URL and the CI result.
 
-Escalation: stop and ask Etienne one concrete question when a choice changes the agreed behaviour, a step needs a permission he has not approved, one problem fails three times, or a finding is still disputed after two rounds. A `Decision needed:` line in a stage report is how a pane raises one of these.
+Escalation: stop and ask Etienne one concrete question when a choice changes the agreed behaviour, a step needs a permission he has not approved, Etienne must do a manual step, one problem fails three times, or a finding is still disputed after two rounds. A `Decision needed:` line in a stage report is how a pane raises one of these.
 
 Outside herdr-app, run the `implement` stage's `here` backend with the `auto` argument in this session instead of a pane.

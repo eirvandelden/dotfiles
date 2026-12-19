@@ -85,6 +85,7 @@ Only valid when `plan.md` has `Delivery: autonomous`. Invoked as the `auto` argu
 - Three failed attempts at one problem: stop and report a `Decision needed:` line that states the problem, what was tried and the choice to make.
 - A new dependency (gem, package, system tool) is never added. Report a `Decision needed:` line that names it and why it is needed.
 - A choice that would change the behaviour agreed in `plan.md` is a `Decision needed:` line, not a guess.
+- A manual step (playbook rule 27) is a `Decision needed:` line that names the step and any command.
 - Fix failing tests in production code. Never skip a test, add a linter disable comment or edit a linter config.
 - Run the final full suite and the linters through `~/.claude/skills/finish/scripts/delivery-evidence run --kind tests|lint --name <name> -- <command>`, and name the recorded entries in the report. A plan line is not a result.
 
