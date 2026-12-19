@@ -183,7 +183,7 @@ module Campaign
     def accept(names = [], shell: Shell.new)
       data = read
       targets = accepted_targets(data, names)
-      targets.each { |entry| accept_entry(entry, data["offer"]["digests"][entry["name"]], shell) }
+      targets.each { |entry| accept_entry(entry, shell) }
       targets.map { |entry| move(entry["name"], to: :delivering) }
     end
 
@@ -261,7 +261,7 @@ module Campaign
       end
     end
 
-    def accept_entry(entry, _digest, shell)
+    def accept_entry(entry, shell)
       file = plan_path(entry)
       write_accepted(file)
       worktree = File.dirname(File.dirname(File.dirname(file)))

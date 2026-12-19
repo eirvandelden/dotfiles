@@ -202,10 +202,10 @@ class CampaignLedgerTest < Minitest::Test
     first = repo("same")
     second = repo("same", owner: "eirvandelden-dev")
     ledger = create([ first, second ])
-    ledger.move(first, to: :planning)
 
     error = assert_raises(Campaign::Refusal) { ledger.move("same", to: :planning) }
     assert_match(%r{ambiguous: eirvandelden/same, eirvandelden-dev/same}, error.message)
+    assert_equal(:planning, ledger.move("eirvandelden-dev/same", to: :planning).status)
   end
 
   def test_accept_refuses_without_an_offer
