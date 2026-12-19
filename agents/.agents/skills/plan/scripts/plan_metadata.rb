@@ -2,14 +2,15 @@
 # agree on what "accepted" and "Delivery: autonomous" mean.
 #
 # The paragraph is the lines straight after the "# Plan: <title>" line. Only Author, Status,
-# Type, Delivery, Codex and Codex review fields at column zero belong to it, so a Markdown example further
+# Type, Delivery, Codex, Codex review, Reference and Deviations fields at column zero belong to it, so a Markdown example further
 # down never grants autonomy. Fields may share a line, separated by ". ". Conflicting Status or
 # Delivery values refuse; conflicting Codex values read as no.
 module PlanMetadata
-  NAMES = "Author|Status|Type|Delivery|Codex review|Codex"
+  NAMES = "Author|Status|Type|Delivery|Codex review|Codex|Reference|Deviations"
   FIELD = /\A(#{NAMES}): (.*)\z/
   SEPARATOR = /\. (?=(?:#{NAMES}): )/
   HEADER_LINE = /\A(?:#{NAMES}): /
+  REFERENCE = /\A(~\/\S+) @ (\h{12})\z/
   ACCEPTED = /\Aaccepted(?: \(\d{4}-\d{2}-\d{2}\))?\z/
 
   module_function
@@ -31,6 +32,21 @@ module PlanMetadata
   def codex?(text)
     fields = fields(header(text))
     (values(fields, "Codex") + values(fields, "Codex review")).uniq == [ "yes" ]
+  end
+
+  # [path, digest] from "Reference: ~/.agents/campaigns/<slug>/reference-plan.md @ <sha256-12>", or nil.
+  #: (String text) -> [String, String]?
+  def reference(text)
+    links = values(fields(header(text)), "Reference")
+    match = links.first.match(REFERENCE) if links.one?
+    [ match[1], match[2] ] if match
+  end
+
+  # True only with a Reference and "Deviations: none"; missing or other values fail closed.
+  #: (String text) -> bool
+  def inherits?(text)
+    fields = fields(header(text))
+    reference(text) ? values(fields, "Deviations") == [ "none" ] : false
   end
 
   #: (String text) -> String

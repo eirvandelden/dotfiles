@@ -13,6 +13,7 @@ require "open3"
 require_relative "../../review/scripts/review_file"
 require_relative "../../finish/scripts/change_scope"
 require_relative "../../plan/scripts/plan_metadata"
+require_relative "../../plan/scripts/reference_plan"
 
 SKILLS_DIR = File.expand_path("../..", __dir__)
 TEMPLATES = %w[
@@ -108,10 +109,22 @@ class Preconditions
 
   #: -> Array[String]
   def reasons
-    [ tree_reason, exclusion_reason, review_reasons, freshness_reason, scope_reason, Evidence.new(@folder).reason ].flatten.compact
+    [ tree_reason, exclusion_reason, review_reasons, freshness_reason, scope_reason, reference_reason, Evidence.new(@folder).reason ].flatten.compact
   end
 
   private
+
+  # An inherited plan is checked again here, because implement may edit plan.md after its commit.
+  def reference_reason
+    path = File.join(@folder, "plan.md")
+    return unless File.file?(path)
+
+    text = File.read(path)
+    return unless PlanMetadata.inherits?(text)
+
+    problem = ReferencePlan.problems(text).first
+    "The plan's reference does not hold: #{problem}." if problem
+  end
 
   def tree_reason
     "The working tree has uncommitted changes; commit or remove them." unless capture(*status_command).empty?

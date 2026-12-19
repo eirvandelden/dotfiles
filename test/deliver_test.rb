@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require "digest"
 require_relative "delivery_harness"
 require_relative "herdr_app_harness"
 require_relative "isolated_git"
@@ -151,6 +152,19 @@ class DeliverTest < Minitest::Test
     commit_file("lib/widget.rb", "class Widget; def late; end; end\n", "Change widget after review")
 
     assert_refused_and_untouched(/review/i)
+  end
+
+  def test_refuses_an_inherited_plan_with_a_changed_reference
+    reference = File.join(@home, ".agents/campaigns/c/reference-plan.md")
+    FileUtils.mkdir_p(File.dirname(reference))
+    File.write(reference, "# Plan: c\n\nStatus: accepted. Delivery: autonomous.\n\n## Critique\n\n### Round 1 (claude)\n\nNo findings.\n")
+    digest = Digest::SHA256.hexdigest(File.read(reference))[0, 12]
+    header = "Status: accepted. Delivery: autonomous. Reference: ~/.agents/campaigns/c/reference-plan.md @ #{digest}. Deviations: none."
+    plan = "# Plan: c\n\n#{header}\n\n## Repository facts\n\nRuby.\n\n## Critique\n\n### Round 1 (claude)\n\nNo findings.\n"
+    commit_change_work(plan: plan)
+    File.write(reference, File.read(reference) + "\nEdited later.\n")
+
+    assert_refused_and_untouched(/reference does not hold.*changed after the link/)
   end
 
   def test_refuses_a_missing_review_md

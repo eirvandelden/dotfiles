@@ -113,6 +113,28 @@ class PlanMetadataTest < Minitest::Test
     assert(PlanMetadata.accepted?(text))
   end
 
+  def test_reference_parses_a_home_relative_path_and_digest
+    text = plan("Status: accepted. Reference: ~/.agents/campaigns/c/reference-plan.md @ 0123456789ab. Deviations: none.")
+
+    assert_equal([ "~/.agents/campaigns/c/reference-plan.md", "0123456789ab" ], PlanMetadata.reference(text))
+  end
+
+  def test_reference_is_nil_for_an_absolute_path_a_short_digest_or_two_links
+    refute(PlanMetadata.reference(plan("Status: accepted. Reference: /etc/plan.md @ 0123456789ab.")))
+    refute(PlanMetadata.reference(plan("Status: accepted. Reference: ~/a.md @ 0123.")))
+    refute(PlanMetadata.reference(plan("Reference: ~/a.md @ 0123456789ab\nReference: ~/b.md @ 0123456789ab")))
+    refute(PlanMetadata.reference(plan("Status: accepted.")))
+  end
+
+  def test_inherits_is_false_without_deviations_none
+    link = "Reference: ~/.agents/campaigns/c/reference-plan.md @ 0123456789ab."
+
+    assert(PlanMetadata.inherits?(plan("Status: accepted. #{link} Deviations: none.")))
+    refute(PlanMetadata.inherits?(plan("Status: accepted. #{link}")))
+    refute(PlanMetadata.inherits?(plan("Status: accepted. #{link} Deviations: other workflow.")))
+    refute(PlanMetadata.inherits?(plan("Status: accepted. Deviations: none.")))
+  end
+
   private
 
   def plan(header)

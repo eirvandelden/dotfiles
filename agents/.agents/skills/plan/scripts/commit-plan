@@ -1,13 +1,15 @@
 #!/usr/bin/env ruby
 # Commits docs/changes/<slug>/plan.md once it says "Status: accepted". It stages that one path and
 # commits only it, so work staged elsewhere stays out. An accepted plan that records
-# "Delivery: autonomous" also needs a closed critique (PlanCritique). The subject is
+# "Delivery: autonomous" also needs a closed critique (PlanCritique). A plan with a Reference and
+# "Deviations: none" also needs a holding reference link (ReferencePlan). The subject is
 # "docs: plan for <slug>". It never pushes; the caller pushes after it. On a work repository it
 # commits nothing: the file stays local, and it warns when git does not ignore the change folder.
 require "open3"
 require_relative "../../finish/scripts/change_scope"
 require_relative "plan_critique"
 require_relative "plan_metadata"
+require_relative "reference_plan"
 
 CHANGE_FOLDER = File.expand_path("change-folder", __dir__)
 
@@ -32,6 +34,13 @@ def critique_problem(text)
   PlanCritique.problems(text).first
 end
 
+#: (String text) -> String?
+def reference_problem(text)
+  return nil unless PlanMetadata.inherits?(text)
+
+  ReferencePlan.problems(text).first
+end
+
 folder = run(CHANGE_FOLDER).strip
 plan = File.join(folder, "plan.md")
 refuse("#{plan} does not exist: write the plan first.") unless File.file?(plan)
@@ -40,6 +49,9 @@ text = File.read(plan)
 refuse("#{plan} is not accepted: accept the plan first.") unless PlanMetadata.accepted?(text)
 problem = critique_problem(text)
 refuse("#{plan} is autonomous but its critique is not closed: #{problem}.") if problem
+
+problem = reference_problem(text)
+refuse("#{plan} links a reference plan that does not hold: #{problem}.") if problem
 
 slug = File.basename(folder)
 if ChangeScope.work?
