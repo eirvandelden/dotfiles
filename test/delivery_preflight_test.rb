@@ -274,6 +274,41 @@ class DeliveryPreflightTest < Minitest::Test
     assert_match(/^pass     runtime: .*node 26\.15\.0/, stdout)
   end
 
+  def test_a_major_and_minor_node_version_matches_its_release
+    File.write(File.join(@repo, ".node-version"), "26.15\n")
+    install_stub("node", "echo v26.15.0")
+
+    stdout, = run_script
+
+    assert_match(/^pass     runtime: .*node 26\.15\.0/, stdout)
+  end
+
+  def test_a_node_major_that_only_shares_a_digit_is_missing
+    File.write(File.join(@repo, ".node-version"), "2\n")
+    install_stub("node", "echo v26.15.0")
+
+    stdout, = run_script
+
+    assert_match(/^missing  runtime: .*2 wanted, 26\.15\.0 active/, stdout)
+  end
+
+  def test_a_node_minor_that_only_shares_a_digit_is_missing
+    File.write(File.join(@repo, ".node-version"), "26.1\n")
+    install_stub("node", "echo v26.15.0")
+
+    stdout, = run_script
+
+    assert_match(/^missing  runtime: .*26\.1 wanted, 26\.15\.0 active/, stdout)
+  end
+
+  def test_a_major_and_minor_ruby_version_matches_its_release
+    File.write(File.join(@repo, ".ruby-version"), "#{RUBY_VERSION.split('.').first(2).join('.')}\n")
+
+    stdout, = run_script
+
+    assert_match(/^pass     runtime: .*ruby #{Regexp.escape(RUBY_VERSION)}/, stdout)
+  end
+
   def test_declared_node_dependency_missing_from_node_modules_is_missing
     write_package(dependencies: { "left-pad" => "^1.0.0" })
 
