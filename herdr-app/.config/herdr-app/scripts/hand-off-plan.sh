@@ -344,9 +344,10 @@ $worker_cwd, already created. Do not invoke worktree-first, and do not create an
 
 # The skill's Accept step owns the chain, so the prompt only names the coordinator: the chained
 # stage must report to it, not to this pane, which closes itself right after starting that stage.
-# implement has no accepted status line to flip, so it is the one stage that chains nowhere.
+# implement has no accepted status line to flip, and a deliver worker stops after ship --no-merge,
+# so neither chains anywhere.
 chain_instruction=""
-if [ "$stage" != "implement" ] && [ "$auto" = 0 ]; then
+if [ "$stage" = "plan" ] && [ "$auto" = 0 ]; then
   chain_instruction=" Your coordinator's herdr-app terminal is $coordinator; the skill's Accept step \
 starts the next stage with COORDINATOR=$coordinator. If starting the next stage fails, do not retry: \
 include one line in your own report file, named next, saying so and why."

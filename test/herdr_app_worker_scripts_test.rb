@@ -428,6 +428,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_includes(prompt, "ship --no-merge")
     assert_includes(prompt, "Head: <sha40>")
     assert_includes(prompt, "Never merge")
+    refute_includes(prompt, "Accept step")
   end
 
   def test_reports_keep_word_and_report_path
