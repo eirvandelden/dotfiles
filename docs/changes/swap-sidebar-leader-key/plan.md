@@ -1,14 +1,14 @@
-# Plan: Move the herdr-app sidebar toggle to `; b`
+# Plan: Move the herdr-app sidebar toggle to `f13 b`
 
 Author: Etienne van Delden de la Haije. Status: accepted (2026-12-16). Type: chore. Delivery: step-by-step.
 
 ## Problem
 
-In herdr-app, `; shift-b` toggles the sidebar and `; b` is free: PR #330 removed the agents-blocked list that `; b` opened. Etienne wants the sidebar toggle on the shorter chord.
+In herdr-app, `f13 shift-b` toggles the sidebar and `f13 b` is free: PR #330 removed the agents-blocked list that the leader `b` opened, and `216faa1f` moved the leader from `;` to F13. Etienne wants the sidebar toggle on the shorter chord.
 
 ## Proposed outcome
 
-`; b` toggles the sidebar. `; shift-b` is unbound.
+`f13 b` toggles the sidebar. `f13 shift-b` is unbound.
 
 ## Affected users and systems
 
@@ -20,7 +20,7 @@ A configuration change. `test/herdr_app_keys_test.rb` pins the key map, so the c
 
 ## In scope
 
-The `global` entry for `layout.toggle:sidebar`: its key moves from `; shift-b` to `; b`.
+The `global` entry for `layout.toggle:sidebar`: its key moves from `f13 shift-b` to `f13 b`.
 
 ## Out of scope
 
@@ -28,8 +28,8 @@ The `global` entry for `layout.toggle:sidebar`: its key moves from `; shift-b` t
 
 ## Acceptance criteria
 
-- Pressing `;` then `b` collapses the sidebar, and a second press expands it.
-- Pressing `;` then `shift-b` does nothing.
+- Pressing F13 then `b` collapses the sidebar, and a second press expands it.
+- Pressing F13 then `shift-b` does nothing.
 
 ## Flagged concerns
 
@@ -38,7 +38,8 @@ None.
 ## Decisions
 
 - Swap the two bindings, so agents-blocked keeps a leader chord (Etienne: "switch both usages").
-- 2026-12-18, on rebase: PR #330 removed the agent lists, so `; b` takes the sidebar toggle and `; shift-b` is left free (Etienne: "Free `; shift-b`, sidebar on `; b`"). This replaces the swap.
+- 2026-12-18, on rebase: PR #330 removed the agent lists, so the leader `b` takes the sidebar toggle and the leader `shift-b` is left free (Etienne: "Free `; shift-b`, sidebar on `; b`"). This replaces the swap.
+- 2026-12-19, on rebase: `origin/main` moved the leader from `;` to F13, so the change keeps its intent on the new leader: `f13 b` toggles the sidebar and `f13 shift-b` is free (Etienne: "fix both", on review round 3).
 
 ## Open questions
 
@@ -46,25 +47,25 @@ None.
 
 ## Design
 
-One key rename in `keys.json`: `; shift-b` becomes `; b`. No new commands.
+One key rename in `keys.json`: `f13 shift-b` becomes `f13 b`. No new commands.
 
 ## Files that change
 
 - `herdr-app/.config/herdr-app/keys.json`
-- `test/herdr_app_keys_test.rb`: its leader map pins `; b`, and a freed-keys test keeps `; shift-b` unbound.
+- `test/herdr_app_keys_test.rb`: its leader map pins `f13 b`, and a freed-keys test keeps `f13 shift-b` unbound.
 
 ## Order of work
 
-1. Rename the `; shift-b` key to `; b`.
+1. Rename the `f13 shift-b` key to `f13 b`.
 2. Validate the JSON with `ruby -rjson -e 'JSON.parse(File.read(ARGV[0]))'`.
-3. Check `; b` and `; shift-b` live in herdr-app after the merge restows the link.
+3. Check `f13 b` and `f13 shift-b` live in herdr-app after the merge restows the link.
 
 ## Risks
 
-Muscle memory for `; shift-b` as the sidebar toggle.
+Muscle memory for `f13 shift-b` as the sidebar toggle.
 
 ## Proof
 
 - JSON parses.
-- `; b` maps to `layout.toggle:sidebar` and `; shift-b` has no binding.
+- `f13 b` maps to `layout.toggle:sidebar` and `f13 shift-b` has no binding.
 - Manual check in herdr-app for both chords.
