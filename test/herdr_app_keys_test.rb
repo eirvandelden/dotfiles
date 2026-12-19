@@ -32,7 +32,7 @@ class HerdrAppKeysTest < Minitest::Test
     "f13 x" => "pane.close",
     "f13 shift-x" => "tab.close",
     "f13 z" => "pane.zoom",
-    "f13 shift-b" => "layout.toggle:sidebar",
+    "f13 b" => "layout.toggle:sidebar",
     "f13 space" => "mod.open:space-finder",
     "f13 shift-n" => "space.new",
     "f13 shift-w" => "space.rename",
@@ -261,6 +261,12 @@ class HerdrAppKeysTest < Minitest::Test
 
     assert_empty(terminal_bindings.keys & retired, "a leader category binds nothing itself")
     assert_equal("pane.close", terminal_bindings["f13 x"])
+  end
+
+  def test_the_freed_leader_keys_stay_unbound
+    freed = [ "f13 shift-b" ]
+
+    assert_empty(terminal_bindings.keys & freed, "a freed leader key binds nothing")
   end
 
   def test_no_key_is_both_a_binding_and_a_prefix
