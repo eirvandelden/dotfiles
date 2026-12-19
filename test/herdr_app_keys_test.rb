@@ -32,7 +32,7 @@ class HerdrAppKeysTest < Minitest::Test
     "f13 x" => "pane.close",
     "f13 shift-x" => "tab.close",
     "f13 z" => "pane.zoom",
-    "f13 shift-b" => "layout.toggle:sidebar",
+    "f13 b" => "layout.toggle:sidebar",
     "f13 space" => "mod.open:space-finder",
     "f13 shift-n" => "space.new",
     "f13 shift-w" => "space.rename",
