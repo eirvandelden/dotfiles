@@ -166,13 +166,15 @@ module Campaign
       question_from(question)
     end
 
-    # Records the plans shown to Etienne in one batch, each with the sha256 of its plan.md.
+    # Records the plans shown to Etienne in one batch, each with the sha256 of its plan.md and of
+    # that plan.md with an accepted status, which a retry after a failed push recognises.
     #: (Array[String] repos) -> Offer
     def offer(repos)
       offer = nil
       transaction do |data|
-        digests = repos.to_h { |repo| offered_digest(locate(data, repo)) }
-        data["offer"] = { "repos" => digests.keys, "digests" => digests }
+        texts = repos.to_h { |repo| offered_text(locate(data, repo)) }
+        digests = texts.transform_values { |text| Digest::SHA256.hexdigest(text) }
+        data["offer"] = { "repos" => digests.keys, "digests" => digests, "accepted_digests" => texts.transform_values { |text| accepted_digest(text) } }
         offer = Offer.new(repos: digests.keys, digests: digests)
         data
       end
@@ -184,11 +186,12 @@ module Campaign
     # an ambiguous name is refused with its candidates. Refuses an entry outside the last offer or whose
     # plan digest changed. For each in turn: writes "Status: accepted (<date>)", runs commit-plan in its
     # worktree, pushes, and moves it from awaiting_acceptance to delivering. A refused commit-plan
-    # restores the plan, so a retry finds the offered digest.
+    # restores the plan, so a retry finds the offered digest. A plan that already holds the offered
+    # text with an accepted status was committed by an earlier accept: a retry only pushes and moves it.
     #: (?Array[String] names, ?shell: untyped) -> Array[Entry]
     def accept(names = [], shell: Shell.new)
-      accepted_targets(read, names).map do |entry|
-        accept_entry(entry, shell)
+      accepted_targets(read, names).map do |entry, committed|
+        accept_entry(entry, shell, committed)
         move(entry["name"], to: :delivering)
       end
     end
@@ -244,35 +247,47 @@ module Campaign
       entry.update(fields)
     end
 
-    def offered_digest(entry)
+    def offered_text(entry)
       raise Refusal, "#{entry['name']} is not awaiting acceptance" unless entry["status"] == "awaiting_acceptance"
 
       text = File.read(plan_path(entry))
       problems = PlanCritique.problems(text)
       raise Refusal, "#{entry['name']}: critique is open: #{problems.first}" unless problems.empty?
 
-      [ entry["name"], Digest::SHA256.hexdigest(text) ]
+      [ entry["name"], text ]
     end
+
+    def accepted_digest(text) = Digest::SHA256.hexdigest(with_status(text, "accepted"))
 
     def plan_path(entry) = File.join(entry["path"], ".worktrees", @slug, "docs/changes", @slug, "plan.md")
 
     def accepted_targets(data, names)
       offer = data["offer"] or raise Refusal, "nothing was offered to Etienne"
       targets = names.empty? ? offered_waiting(data, offer) : names.map { |name| locate(data, name) }
-      targets.each do |entry|
+      targets.map do |entry|
         raise Refusal, "#{entry['name']} is not in the last offer" unless offer["repos"].include?(entry["name"])
-        raise Refusal, "#{entry['name']}: plan.md changed since it was offered" unless Digest::SHA256.hexdigest(File.read(plan_path(entry))) == offer["digests"][entry["name"]]
+
+        [ entry, committed?(entry, offer) ]
       end
+    end
+
+    # False for the offered draft, true for that draft with an accepted status; refuses any other text.
+    def committed?(entry, offer)
+      text = File.read(plan_path(entry))
+      return false if Digest::SHA256.hexdigest(text) == offer["digests"][entry["name"]]
+      return true if PlanMetadata.accepted?(text) && accepted_digest(text) == offer.dig("accepted_digests", entry["name"])
+
+      raise Refusal, "#{entry['name']}: plan.md changed since it was offered"
     end
 
     def offered_waiting(data, offer)
       offer["repos"].map { |name| locate(data, name) }.select { |entry| entry["status"] == "awaiting_acceptance" }
     end
 
-    def accept_entry(entry, shell)
+    def accept_entry(entry, shell, committed)
       file = plan_path(entry)
       worktree = File.dirname(File.dirname(File.dirname(file)))
-      commit_accepted(entry, shell, file, worktree)
+      commit_accepted(entry, shell, file, worktree) unless committed && shell.call(worktree, "git", "diff", "--quiet", "HEAD", "--", file).last
       run(entry, shell, worktree, *%w[git push -u origin HEAD])
     end
 
@@ -290,10 +305,11 @@ module Campaign
       raise Refusal, "#{entry['name']}: #{command.join(' ')} failed: #{(err.empty? ? out : err).strip}" unless ok
     end
 
-    def write_accepted(file)
-      text = File.read(file)
+    def write_accepted(file) = File.write(file, with_status(File.read(file), "accepted (#{Time.now.strftime('%Y-%m-%d')})"))
+
+    def with_status(text, status)
       header = PlanMetadata.header(text)
-      File.write(file, text.sub(header, header.sub(/Status: [^.\n]*/, "Status: accepted (#{Time.now.strftime('%Y-%m-%d')})")))
+      text.sub(header, header.sub(/Status: [^.\n]*/, "Status: #{status}"))
     end
 
     def entry_from(hash)

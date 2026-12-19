@@ -208,6 +208,20 @@ class CampaignLedgerTest < Minitest::Test
     assert_equal(%i[delivering delivering delivering], ledger.entries.map(&:status))
   end
 
+  def test_a_retry_after_a_failed_push_pushes_the_committed_plan_and_takes_the_rest
+    ledger = awaiting(%w[a b c])
+    ledger.offer(%w[a b c])
+
+    assert_raises(Campaign::Refusal) { ledger.accept(shell: FailingShell.new("b", step: "git push")) }
+    assert_equal(%i[delivering awaiting_acceptance awaiting_acceptance], ledger.entries.map(&:status))
+    assert_match(/Status: accepted/, File.read(plan_file("b")))
+
+    shell = RecordingShell.new
+    assert_equal(%w[eirvandelden/b eirvandelden/c], ledger.accept(shell: shell).map(&:name))
+    assert_equal(%i[delivering delivering delivering], ledger.entries.map(&:status))
+    assert_equal(1, shell.calls.count { |_, *command| command.last.end_with?("commit-plan") })
+  end
+
   def test_accept_refuses_a_repo_outside_the_last_offer
     ledger = awaiting(%w[a b])
     ledger.offer([ "a" ])
@@ -267,15 +281,16 @@ class CampaignLedgerTest < Minitest::Test
     end
   end
 
-  # Fails commit-plan in the repository whose worktree path holds the given name.
+  # Fails one step, commit-plan by default, in the repository whose worktree path holds the given name.
   class FailingShell < RecordingShell
-    def initialize(name)
+    def initialize(name, step: "commit-plan")
       super()
       @name = name
+      @step = step
     end
 
     def call(dir, *command)
-      return [ "", "refused", false ] if command.last.end_with?("commit-plan") && dir.include?("/#{@name}/")
+      return [ "", "refused", false ] if command.join(" ").include?(@step) && dir.include?("/#{@name}/")
 
       super
     end
