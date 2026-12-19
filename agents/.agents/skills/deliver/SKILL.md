@@ -48,6 +48,7 @@ A push that fails leaves the folder removed and the saved files in place. Run `d
 - No finding is open. A finding is a line `- [ ] Important: …` or `- [ ] Nit: …`. It is closed only when the text after its last `→` is `fixed (<commit subject>)` or `dismissed: <reason>` with a reason that is not empty. Any other text, or no text, leaves it open.
 - The working tree is clean.
 - `~/.claude/skills/finish/scripts/change-scope` prints `personal` or `work`.
+- A plan with a `Reference:` link and `Deviations: none` still rests on its reference plan: `ReferencePlan.problems` is empty. `implement` may have edited `plan.md` after `commit-plan` checked it, so `deliver` checks again and refuses a changed reference or body.
 
 ## Report
 

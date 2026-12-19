@@ -24,3 +24,15 @@ A stage terminal started by `hand-off-plan plan` is still the coordinator: its s
 Escalation: stop and ask Etienne one concrete question when a choice changes the agreed behaviour, a step needs a permission he has not approved, Etienne must do a manual step, one problem fails three times, or a finding is still disputed after two rounds. A `Decision needed:` line in a stage report is how a pane raises one of these.
 
 Outside herdr-app, run the `implement` stage's `here` backend with the `auto` argument in this session instead of a pane.
+
+## Campaign worker
+
+A repository delivered for a campaign starts through `hand-off-plan deliver <slug>`, and its prompt names a campaign coordinator. Follow this file up to `ship --no-merge`, with these differences:
+
+- Never address Etienne. An escalation sends one line `Question: <text>` to the coordinator with `hc send`, keeps the pane open and waits for a message that starts with `Answer:`.
+- Step 8 becomes the report file. It starts with the fixed lines `Repository: <owner>/<repo>`, `PR: <number>` and `Head: <sha40>`, then the account.
+- Never merge, even when asked in a message. The coordinator merges a PR only after Etienne ticked it.
+
+## Code root
+
+When `HERDR_APP_CODE_ROOT` is set, read every `~/.claude/skills/<name>/...` path in this file as `$HERDR_APP_CODE_ROOT/agents/.agents/skills/<name>/...`, and every `~/.agents/bin/<name>` as `$HERDR_APP_CODE_ROOT/agents/.agents/bin/<name>`. Read skills from there too, never from the stowed copies. Nested stages inherit the variable.

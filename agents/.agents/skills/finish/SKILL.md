@@ -77,6 +77,10 @@ Run by the autonomous-delivery coordinator on a personal repository only (`chang
 - Never merge, and never comment on the PR. Etienne's `/finish` is the merge approval.
 - Never retire: nothing merged in this run, so nothing is removed.
 
+## Campaign branch
+
+A branch that an open campaign holds (`Campaign::Ledger.campaign_branch?`) never merges through the steps above: plain `ship` and `gh pr merge` are refused. The campaign coordinator merges it only with `~/.claude/skills/finish/scripts/ship --approved-head <sha40>` in the PR's worktree, after Etienne ticked that exact head in a `Merge <owner>/<repo>#<n>@<sha12>` option of an `AskUserQuestion`. `ship` stops before marking the PR ready when the head moved, and merges with `--match-head-commit`. Then run `retire` as in step 2.
+
 ## Codex
 
 Same steps, same scripts (`change-scope`, `ship`, `retire`), same contract. Run `retire` outside the Codex sandbox, with an escalation request: the `workspace-write` sandbox denies writes to `.git`, and `retire` refuses there with `cannot write <path>; run retire outside the Codex sandbox` before it removes anything. A Codex command sandbox may also reap the detached `retire`: check the retire log when the worktree stays. Invoked as `$finish`; `--dry-run` prints the same steps. The board mechanism lives in the private `after-push` script, not in this skill.

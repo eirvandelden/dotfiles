@@ -1,0 +1,7 @@
+---
+interface:
+  display_name: "Campaign"
+  short_description: "Coordinate one change across many personal repositories from one place"
+
+policy:
+  allow_implicit_invocation: false
