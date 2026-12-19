@@ -16,7 +16,8 @@ OptionParser.new do |parser|
 end.parse!(ARGV)
 
 ledger = options[:campaign] && Campaign::Ledger.open(options[:campaign])
-entries = ledger ? ledger.entries.each_with_object({}) { |entry, found| found[File.realpath(entry.path)] = entry } : {}
+entries = {}
+ledger&.entries&.each { |entry| entries[File.realpath(entry.path)] = entry }
 asking = ledger ? ledger.questions.select { |question| question.answer.nil? }.flat_map(&:repos) : []
 repositories = Fleet::Repository.all(root: options[:root])
 repositories = repositories.select { |repository| entries.key?(repository.path) } if ledger
