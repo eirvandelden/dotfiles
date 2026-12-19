@@ -123,6 +123,13 @@ class MergeApprovalTest < Minitest::Test
     assert_nil(MergeApproval.reason(Shellwords.split(command), path, directory: @home))
   end
 
+  def test_checks_a_ship_behind_the_consent_guard_prefixes
+    [ "sudo ship", "timeout 60 ruby /x/finish/scripts/ship", "nice -n 5 ship", "sudo -u root /x/ship", "timeout 60 ship" ].each do |ship|
+      assert_match(/no ticked option/, reason("#{ship} --approved-head #{HEAD}", transcript(ticked: OTHER_LABEL)), ship)
+    end
+    assert_nil(reason("cat -n /x/ship", nil))
+  end
+
   def test_leaves_a_ship_path_that_only_names_the_file_alone
     [ "cat /x/finish/scripts/ship", "git diff -- /x/finish/scripts/ship", "rubocop /x/finish/scripts/ship" ].each do |command|
       assert_nil(reason(command, nil), command)

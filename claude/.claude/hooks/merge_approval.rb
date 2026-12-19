@@ -11,7 +11,9 @@ require_relative "../skills/campaign/scripts/ledger"
 module MergeApproval
   SHA = /\A\h{40}\z/
   OPERATOR_END = /(?:;|&&|\|\||\||&)\z/
-  COMMAND_PREFIX = %w[env time exec command nohup].freeze
+  # Words that run the next word as a command; the consent guard uses the same list.
+  COMMAND_PREFIXES = %w[env exec nice nohup sudo time timeout].freeze
+  DURATION = /\A\d+(?:\.\d+)?[smhd]?\z/
   INTERPRETERS = %w[ruby bash sh zsh].freeze
   CD = /\A\(?(?:cd|pushd)\z/
 
@@ -57,12 +59,19 @@ module MergeApproval
   end
   private_class_method :directory_at, :ship_call?, :interpreter_script?
 
+  # Every word of the command before index is a prefix such as `sudo -u root` or `timeout 60`.
   #: (Array[String] words, Integer index) -> bool
   def command_position?(words, index)
-    return true if index.zero?
+    before = words.take(index).reverse.take_while { |word| !word.match?(OPERATOR_END) }.reverse
+    before.each_with_index.all? { |word, position| prefix_word?(word, position.zero? ? nil : before[position - 1]) }
+  end
 
-    previous = words[index - 1]
-    previous.match?(OPERATOR_END) || previous.include?("=") || COMMAND_PREFIX.include?(previous)
+  # A prefix command, an assignment, a flag, a duration, or the value after a flag.
+  #: (String word, String? previous) -> bool
+  def prefix_word?(word, previous)
+    return true if COMMAND_PREFIXES.include?(word) || word == "command" || word.include?("=")
+
+    !previous.nil? && (word.start_with?("-") || word.match?(DURATION) || previous.start_with?("-"))
   end
 
   #: (Array[String] window, String? transcript_path, String directory) -> String?

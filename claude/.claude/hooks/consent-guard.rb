@@ -136,13 +136,13 @@ BUNDLER_INFO_FLAGS = %w[-v --version -h --help].freeze
 BUNDLER_COMMANDS = %w[add audit binstubs c check clean config console doctor e env ex exe exec fund gem help
                       info init inject issue licenses list lock ls open outdated platform plugin
                       pristine remove show tree update version viz].freeze
-COMMAND_PREFIXES = %w[env exec nice nohup sudo time timeout].freeze
+COMMAND_PREFIXES = MergeApproval::COMMAND_PREFIXES
 RV_RUN = %w[run r].freeze
 SHELL_KEYWORDS = %w[! { do elif else if then until while].freeze
 SEPARATORS = %w[; & | ( ) `].freeze
 LOOKUP_FLAG = /\A-[a-zA-Z]*[vV]/
 ENV_ASSIGNMENT = /\A\w+=/
-DURATION = /\A\d+(?:\.\d+)?[smhd]?\z/
+DURATION = MergeApproval::DURATION
 # A heredoc operator, the rest of its line, then the body up to the delimiter line.
 HEREDOC = /((?<!<)<<-?[ \t]*(['"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$/m
 # Quoted text and escapes stay whole. A line continuation, a comment (a # that starts a
