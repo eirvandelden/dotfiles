@@ -141,7 +141,7 @@ RV_RUN = %w[run r].freeze
 SHELL_KEYWORDS = MergeApproval::SHELL_KEYWORDS
 SEPARATORS = MergeApproval::SEPARATORS
 LOOKUP_FLAG = /\A-[a-zA-Z]*[vV]/
-ENV_ASSIGNMENT = /\A\w+=/
+ENV_ASSIGNMENT = MergeApproval::ENV_ASSIGNMENT
 DURATION = MergeApproval::DURATION
 # A heredoc operator, the rest of its line, then the body up to the delimiter line.
 HEREDOC = /((?<!<)<<-?[ \t]*(['"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$/m
@@ -317,7 +317,7 @@ def change_slug(branch)
   branch.sub(%r{\A[^/]+/}, "")
 end
 
-# The words, plus the words inside the script of any `sh -c`, `bash -c` or `zsh -c`.
+# The words, plus the words inside the script of any `sh -c`, `bash -c` or other MergeApproval::SHELLS shell.
 #: (Array[String] words) -> Array[String]
 def pull_request_words(words)
   words + words.each_with_index.flat_map { |word, index| nested_shell_words(word, words.drop(index + 1)) }
@@ -325,9 +325,9 @@ end
 
 #: (String word, Array[String] rest) -> Array[String]
 def nested_shell_words(word, rest)
-  return [] unless word.match?(%r{(?:\A|/)(?:ba|z)?sh\z})
+  return [] unless MergeApproval::SHELLS.include?(File.basename(word))
 
-  flag = rest.index { |argument| argument.match?(/\A-[A-Za-z]*c[A-Za-z]*\z/) }
+  flag = rest.index { |argument| argument.match?(MergeApproval::SCRIPT_FLAG) }
   script = rest[flag + 1] if flag
   script ? words(script) : []
 end

@@ -23,10 +23,12 @@ module MergeApproval
   SUBSTITUTION = /([()`])/
   EDGE = /\A([;&|{}]*)(.*?)([;&|{}]*)\z/m
   # Shells whose -c script the gate opens; the consent guard uses the same list.
-  SHELLS = %w[sh bash zsh].freeze
+  SHELLS = %w[sh bash zsh dash ksh].freeze
+  ENV_ASSIGNMENT = /\A\w+=/
   SCRIPT_FLAG = /\A-[A-Za-z]*c[A-Za-z]*\z/
   # Commands that only read a file they name. git stays out: an alias can run a shell.
-  READ_ONLY = %w[cat less head tail grep rg wc ls file stat diff rubocop shellcheck echo printf].freeze
+  # less is out too: LESSOPEN='|cmd' less x runs a command.
+  READ_ONLY = %w[cat head tail grep rg wc ls file stat diff rubocop shellcheck echo printf].freeze
   CD = /\A(?:cd|pushd)\z/
 
   module_function
@@ -62,7 +64,8 @@ module MergeApproval
     (word == "ship" || word.end_with?("/ship")) && !word.match?(/\s/)
   end
 
-  # The words, then the words of each `sh -c` script, each script as a command of its own.
+  # The words, then the words of each `sh -c` script and of each assignment's value, such as
+  # LESSOPEN='|cmd', which the command may run: each as a command of its own.
   #: (Array[String] words) -> Array[String]
   def opened(words)
     words + words.each_with_index.flat_map { |word, index| nested_script(word, words.drop(index + 1)) }
@@ -70,11 +73,17 @@ module MergeApproval
 
   #: (String word, Array[String] rest) -> Array[String]
   def nested_script(word, rest)
-    return [] unless SHELLS.include?(File.basename(word))
+    script = word.sub(ENV_ASSIGNMENT, "") if word.match?(ENV_ASSIGNMENT)
+    script ||= shell_script(word, rest)
+    script ? [ ";", *opened(script_words(script)) ] : []
+  end
+
+  #: (String word, Array[String] rest) -> String?
+  def shell_script(word, rest)
+    return unless SHELLS.include?(File.basename(word))
 
     flag = rest.index { |argument| argument.match?(SCRIPT_FLAG) }
-    script = rest[flag + 1] if flag
-    script ? [ ";", *opened(script_words(script)) ] : []
+    rest[flag + 1] if flag
   end
 
   # A script's words with every operator a word of its own, quoted or not: inside a nested script
@@ -253,7 +262,7 @@ module MergeApproval
     nil
   end
 
-  private_class_method :windows, :ship_word?, :opened, :nested_script, :script_words, :split_word, :tokens, :commands, :command_word, :prefix_word?, :directory_at, :ship_reason, :plain_ship_reason,
+  private_class_method :windows, :ship_word?, :opened, :nested_script, :shell_script, :script_words, :split_word, :tokens, :commands, :command_word, :prefix_word?, :directory_at, :ship_reason, :plain_ship_reason,
                        :merge_reason, :named_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
                        :ticked_labels, :entry_labels, :parse, :ask_use?, :answered, :ticked, :git
 end

@@ -146,7 +146,8 @@ class MergeApprovalTest < Minitest::Test
   def test_checks_a_ship_inside_a_nested_shell_script
     [ "sh -c 'ship --approved-head #{HEAD}'", "bash -c \"/x/finish/scripts/ship --approved-head #{HEAD}\"",
       "bash -c 'ship --approved-head #{HEAD}' | cat", "sh -c \"bash -c 'ship --approved-head #{HEAD}'\"",
-      "sh -c 'true&&ship --approved-head #{HEAD}'" ].each do |command|
+      "sh -c 'true&&ship --approved-head #{HEAD}'", "dash -c 'ship --approved-head #{HEAD}'",
+      "ksh -c '/x/ship --approved-head #{HEAD}'", "LESSOPEN='|/x/ship --approved-head #{HEAD} %s' less x" ].each do |command|
       assert_match(/no ticked option/, reason(command, transcript(ticked: OTHER_LABEL)), command)
     end
   end
