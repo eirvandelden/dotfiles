@@ -12,6 +12,7 @@ module MergeApproval
   SHA = /\A\h{40}\z/
   OPERATOR_END = /(?:;|&&|\|\||\||&)\z/
   COMMAND_PREFIX = %w[env time exec command nohup].freeze
+  INTERPRETERS = %w[ruby bash sh zsh].freeze
 
   module_function
 
@@ -21,14 +22,24 @@ module MergeApproval
       merge_reason(words, directory)
   end
 
-  # Each `ship` in command position, as the words after it up to the next shell operator.
+  # Each ship call, as the words after it up to the next shell operator.
   #: (Array[String] words) -> Array[Array[String]]
   def ship_windows(words)
     words.each_index.filter_map do |index|
-      next unless words[index].match?(%r{(?:\A|/)ship\z}) && command_position?(words, index)
+      next unless ship_call?(words, index)
 
       words.drop(index + 1).slice_after { |word| word.match?(OPERATOR_END) }.first.to_a.map { |word| word.sub(OPERATOR_END, "") }.reject(&:empty?)
     end
+  end
+
+  # A word that ends in /ship, whatever precedes it, or a bare `ship` in command position or
+  # after an interpreter such as `ruby` or `bash`.
+  #: (Array[String] words, Integer index) -> bool
+  def ship_call?(words, index)
+    word = words[index]
+    return true if word.end_with?("/ship")
+
+    word == "ship" && (command_position?(words, index) || INTERPRETERS.include?(File.basename(words[index - 1])))
   end
 
   #: (Array[String] words, Integer index) -> bool

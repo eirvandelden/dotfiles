@@ -104,6 +104,13 @@ class MergeApprovalTest < Minitest::Test
     assert_match(/no ticked option/, reason(command, transcript(ticked: LABEL)))
   end
 
+  def test_checks_a_ship_run_through_an_interpreter
+    [ "ruby /x/finish/scripts/ship", "bash ship", "sh ./ship", "zsh ship", "env FOO=1 ruby /x/ship" ].each do |ship|
+      assert_match(/no ticked option/, reason("#{ship} --approved-head #{HEAD}", transcript(ticked: OTHER_LABEL)), ship)
+      assert_match(/campaign/, reason(ship, nil), ship)
+    end
+  end
+
   def test_refuses_a_missing_transcript
     assert_match(/no transcript/, reason("ship --approved-head #{HEAD}", nil))
     assert_match(/no transcript/, reason("ship --approved-head #{HEAD}", File.join(@home, "absent.jsonl")))
