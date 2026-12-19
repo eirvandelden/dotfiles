@@ -1,0 +1,32 @@
+#!/bin/sh
+# Open a markdown file in the herdr-app Markdown pane (the files-md mod) beside yazi.
+# Usage: markdown-pane <file>
+# Closes the pane this terminal opened before, so one Markdown pane stays.
+# Without herdr-app, jq or a usable split, the file goes to markdown-read (glow).
+file=$1
+here=$(dirname "$0")
+state="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app/markdown-pane"
+address_file="$state/${HC_SESSION:-default}.${HC_TERMINAL_ID}"
+
+glow() { exec "$here/markdown-read" "$file"; }
+
+[ -n "$HC_TERMINAL_ID" ] && command -v herdr-app >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || glow
+
+own=$(herdr-app ls 2>/dev/null | jq -r --arg t "$HC_TERMINAL_ID" \
+  '[.. | objects | select((.terminal? // "" | tostring | split("/") | last) == $t) | .pane][0] // empty')
+[ -n "$own" ] || glow
+
+direction=right
+[ "$(herdr-app status 2>/dev/null | jq -r '.layout // empty' 2>/dev/null)" = portrait ] && direction=down
+
+old=$(cat "$address_file" 2>/dev/null)
+if printf '%s\n' "$old" | grep -Eq '^([A-Za-z0-9._-]+/)?p[0-9a-f]+$'; then
+  herdr-app do pane.close "$(jq -cn --arg p "$old" '{pane:$p}')" >/dev/null 2>&1
+fi
+
+reply=$(herdr-app do pane.split "$(jq -cn --arg p "$own" --arg d "$direction" --arg f "$file" \
+  '{pane:$p, direction:$d, mod:"files-md", props:{file:$f}}')" 2>/dev/null) || glow
+new=$(printf '%s\n' "$reply" | jq -r '.pane // empty' 2>/dev/null)
+[ -n "$new" ] || glow
+
+mkdir -p "$state" && printf '%s\n' "$new" > "$address_file"
