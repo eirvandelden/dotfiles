@@ -138,8 +138,8 @@ BUNDLER_COMMANDS = %w[add audit binstubs c check clean config console doctor e e
                       pristine remove show tree update version viz].freeze
 COMMAND_PREFIXES = MergeApproval::COMMAND_PREFIXES
 RV_RUN = %w[run r].freeze
-SHELL_KEYWORDS = %w[! { do elif else if then until while].freeze
-SEPARATORS = %w[; & | ( ) `].freeze
+SHELL_KEYWORDS = MergeApproval::SHELL_KEYWORDS
+SEPARATORS = MergeApproval::SEPARATORS
 LOOKUP_FLAG = /\A-[a-zA-Z]*[vV]/
 ENV_ASSIGNMENT = /\A\w+=/
 DURATION = MergeApproval::DURATION

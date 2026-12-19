@@ -131,10 +131,24 @@ class MergeApprovalTest < Minitest::Test
   end
 
   def test_leaves_a_ship_path_that_only_names_the_file_alone
-    [ "cat /x/finish/scripts/ship", "git diff -- /x/finish/scripts/ship", "rubocop /x/finish/scripts/ship" ].each do |command|
+    [ "cat /x/finish/scripts/ship", "cat -n /x/ship", "grep ship file", "echo ship", "rubocop /x/finish/scripts/ship" ].each do |command|
       assert_nil(reason(command, nil), command)
     end
     assert_match(/campaign/, reason("ruby -W0 /x/finish/scripts/ship", nil))
+  end
+
+  # Fail closed: git is no read-only command, since a git alias can run a shell.
+  def test_refuses_git_naming_a_ship_path_on_a_campaign_branch
+    assert_match(/campaign/, reason("git diff -- /x/finish/scripts/ship", nil))
+  end
+
+  def test_checks_a_ship_inside_a_subshell_group_condition_or_negation
+    [ "( /x/finish/scripts/ship --approved-head #{HEAD} )", "{ ship --approved-head #{HEAD}; }",
+      "if ship --approved-head #{HEAD}; then :; fi", "! ship --approved-head #{HEAD}",
+      "ruby -I lib /x/ship --approved-head #{HEAD}", "(ship --approved-head #{HEAD})",
+      "cat x; ship --approved-head #{HEAD}" ].each do |command|
+      assert_match(/no ticked option/, reason(command, transcript(ticked: OTHER_LABEL)), command)
+    end
   end
 
   def test_refuses_a_missing_transcript

@@ -10,60 +10,60 @@ require_relative "../skills/campaign/scripts/ledger"
 
 module MergeApproval
   SHA = /\A\h{40}\z/
-  OPERATOR_END = /(?:;|&&|\|\||\||&)\z/
   # Words that run the next word as a command; the consent guard uses the same list.
   COMMAND_PREFIXES = %w[env exec nice nohup sudo time timeout].freeze
   DURATION = /\A\d+(?:\.\d+)?[smhd]?\z/
-  INTERPRETERS = %w[ruby bash sh zsh].freeze
-  CD = /\A\(?(?:cd|pushd)\z/
+  # Words that start a new command; the consent guard uses the same two lists.
+  SHELL_KEYWORDS = %w[! { do elif else if then until while].freeze
+  SEPARATORS = %w[; & | ( ) `].freeze
+  COMMAND_ENDS = (SEPARATORS + SHELL_KEYWORDS + %w[} fi done for case esac]).freeze
+  # Split out of a word without whitespace, so `(ship` or `x;` still ends a command.
+  BOUNDARY = /([;&|(){}`!])/
+  # Commands that only read a file they name. git stays out: an alias can run a shell.
+  READ_ONLY = %w[cat less head tail grep rg wc ls file stat diff rubocop shellcheck echo printf].freeze
+  CD = /\A(?:cd|pushd)\z/
 
   module_function
 
   # directory is where the command starts; each ship runs in the directory of the `cd` before it.
   #: (Array[String] words, String? transcript_path, ?directory: String) -> String?
   def reason(words, transcript_path, directory: Dir.pwd)
+    words = tokens(words)
     ship_windows(words).filter_map { |index, window| ship_reason(window, transcript_path, directory_at(words, index, directory)) }.first ||
       merge_reason(words, directory_at(words, words.size, directory))
   end
 
-  # Each ship call, as its index and the words after it up to the next shell operator.
+  # Each ship call, as its index in the words split at every command boundary and the rest of its
+  # command. Fails closed: every `ship` or path that ends in /ship counts, unless its command is
+  # read-only, such as `cat` or `grep`.
   #: (Array[String] words) -> Array[[Integer, Array[String]]]
   def ship_windows(words)
-    words.each_index.filter_map do |index|
-      next unless ship_call?(words, index)
+    commands(tokens(words)).flat_map do |command|
+      next [] if READ_ONLY.include?(command_word(command.map(&:first)))
 
-      [ index, words.drop(index + 1).slice_after { |word| word.match?(OPERATOR_END) }.first.to_a.map { |word| word.sub(OPERATOR_END, "") }.reject(&:empty?) ]
+      command.each_with_index.filter_map do |(word, index), position|
+        [ index, command.drop(position + 1).map(&:first) ] if word == "ship" || word.end_with?("/ship")
+      end
     end
   end
 
-  # The directory after every `cd` or `pushd` target before the word at index.
-  #: (Array[String] words, Integer index, String directory) -> String
-  def directory_at(words, index, directory)
-    targets = words.take(index).each_cons(2).filter_map { |word, target| target.sub(OPERATOR_END, "") if word.match?(CD) }
-    targets.reject(&:empty?).reduce(directory) { |current, target| File.expand_path(target, current) }
+  #: (Array[String] words) -> Array[String]
+  def tokens(words)
+    words.flat_map { |word| word.match?(/\s/) ? [ word ] : word.split(BOUNDARY).reject(&:empty?) }
   end
 
-  # `ship` or a path that ends in /ship, in command position or as the script of an interpreter
-  # such as `ruby` or `bash`. A path that cat, git diff or rubocop only names is no call.
-  #: (Array[String] words, Integer index) -> bool
-  def ship_call?(words, index)
-    word = words[index]
-    (word == "ship" || word.end_with?("/ship")) && (command_position?(words, index) || interpreter_script?(words, index))
+  # The commands, each as its words with their index, without the words that end or start one.
+  #: (Array[String] words) -> Array[Array[[String, Integer]]]
+  def commands(words)
+    words.each_with_index.chunk { |word, _index| COMMAND_ENDS.include?(word) ? :_separator : true }.map(&:last)
   end
 
-  # The word before, past any flags such as `-W0`, is an interpreter.
-  #: (Array[String] words, Integer index) -> bool
-  def interpreter_script?(words, index)
-    previous = words.take(index).reverse.drop_while { |word| word.start_with?("-") }.first
-    !!previous && INTERPRETERS.include?(File.basename(previous))
-  end
-  private_class_method :directory_at, :ship_call?, :interpreter_script?
-
-  # Every word of the command before index is a prefix such as `sudo -u root` or `timeout 60`.
-  #: (Array[String] words, Integer index) -> bool
-  def command_position?(words, index)
-    before = words.take(index).reverse.take_while { |word| !word.match?(OPERATOR_END) }.reverse
-    before.each_with_index.all? { |word, position| prefix_word?(word, position.zero? ? nil : before[position - 1]) }
+  # The first word after leading assignments and prefixes such as `sudo -u root` or `timeout 60`.
+  #: (Array[String] command) -> String?
+  def command_word(command)
+    index = 0
+    index += 1 while index < command.size && prefix_word?(command[index], index.zero? ? nil : command[index - 1])
+    command[index]
   end
 
   # A prefix command, an assignment, a flag, a duration, or the value after a flag.
@@ -72,6 +72,13 @@ module MergeApproval
     return true if COMMAND_PREFIXES.include?(word) || word == "command" || word.include?("=")
 
     !previous.nil? && (word.start_with?("-") || word.match?(DURATION) || previous.start_with?("-"))
+  end
+
+  # The directory after every `cd` or `pushd` target before the word at index.
+  #: (Array[String] words, Integer index, String directory) -> String
+  def directory_at(words, index, directory)
+    targets = words.take(index).each_cons(2).filter_map { |word, target| target if word.match?(CD) && !COMMAND_ENDS.include?(target) }
+    targets.reduce(directory) { |current, target| File.expand_path(target, current) }
   end
 
   #: (Array[String] window, String? transcript_path, String directory) -> String?
@@ -197,4 +204,8 @@ module MergeApproval
   rescue SystemCallError
     nil
   end
+
+  private_class_method :tokens, :commands, :command_word, :prefix_word?, :directory_at, :ship_reason, :plain_ship_reason,
+                       :merge_reason, :named_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
+                       :ticked_labels, :entry_labels, :parse, :ask_use?, :answered, :ticked, :git
 end
