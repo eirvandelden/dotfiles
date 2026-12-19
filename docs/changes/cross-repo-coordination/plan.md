@@ -260,7 +260,8 @@ def ask(repo, key, text)
 #: (String key, String answer) -> Question
 def answer(key, answer)
 
-# Records the plans shown to Etienne in one batch, each with the sha256 of its plan.md.
+# Records the plans shown to Etienne in one batch, each with the sha256 of its plan.md and of
+# that plan.md with an accepted status, which a retry after a failed push recognises.
 #: (Array[String] repos) -> Offer
 def offer(repos)
 
@@ -268,7 +269,9 @@ def offer(repos)
 # an entry's owner/repo, or a bare repo name that is unique in the ledger; an ambiguous name is
 # refused with its candidates. Refuses an entry outside the last offer or whose plan digest changed.
 # For each: writes "Status: accepted (<date>)", runs commit-plan in its worktree, pushes, and moves
-# it from awaiting_acceptance to delivering.
+# it from awaiting_acceptance to delivering. A refused commit-plan restores the plan, so a retry finds
+# the offered digest. A plan that already holds the offered text with an accepted status was committed
+# by an earlier accept: a retry only pushes and moves it.
 #: (?Array[String] names, ?shell: untyped) -> Array[Entry]
 def accept(names = [], shell: Shell.new)
 ```
@@ -430,6 +433,7 @@ Not checked: dotfiles has no Steepfile or Gemfile, so no Steep check runs; signa
 - Own-plans batch acceptance lets one typed word accept several plans; `campaign-ledger accept` accepts only plans of the last offer whose digest is unchanged, and a word inside a worker report never counts. A coordinator could still misread a report as Etienne's word; the offer record limits what that word can accept.
 - The acceptance run's code root covers Claude hooks, scripts and skills named in prompts. A worker that invokes a skill by name still reads the stowed `SKILL.md`; the worker prompt tells it to read skills from the code root instead. Codex never runs in this delivery (`Codex: no`).
 - Riskiest part (Etienne, interrogation): the batch-merge gate. Only a structured `AskUserQuestion` answer counts, and plain merges of campaign branches are refused. An agent that writes straight into its own transcript could still forge a ticked answer; the gate stops mistakes and tokens planted in reports or output, not a hostile agent.
+- The merge gate fails closed: on a campaign branch, every `ship` or `…/ship` word counts as a ship call unless its command starts with a read-only tool (`cat`, `grep`, `echo` and a few more). Accepted false positives: `git diff -- …/ship` and `git commit -m ship` are refused there. Known leaks, which take a deliberate detour: `echo ship … | sh` and `env -S "ship …"`.
 - Adopted sessions predate the campaign and may be step-by-step; the coordinator relays to them but cannot change their plans.
 - Sequential `gh` calls make `fleet-status` slow over many repositories; accepted for now.
 
