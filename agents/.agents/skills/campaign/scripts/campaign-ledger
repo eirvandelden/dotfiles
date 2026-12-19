@@ -1,0 +1,60 @@
+#!/usr/bin/env ruby
+# The campaign ledger from the command line; every answer is JSON on stdout, every refusal a line
+# on stderr with exit 1.
+#
+#   campaign-ledger create <slug> --mode reference|own_plans [--fixes-ci] [--limit N] [--adopt PATH=TERMINAL]... <repo>...
+#   campaign-ledger entries <slug>
+#   campaign-ledger move <slug> <repo> <status> [--terminal T] [--head SHA] [--reason TEXT]
+#   campaign-ledger ask <slug> <repo> <key> <text>
+#   campaign-ledger answer <slug> <key> <text>
+#   campaign-ledger offer <slug> <repo>...
+#   campaign-ledger accept <slug> [<repo>...]
+require "json"
+require "optparse"
+require_relative "ledger"
+
+#: (Array[String] argv) -> Hash[Symbol, untyped]
+def options(argv)
+  found = { adopted: {} }
+  OptionParser.new do |parser|
+    parser.on("--mode MODE") { |value| found[:mode] = value.to_sym }
+    parser.on("--fixes-ci") { found[:fixes_ci] = true }
+    parser.on("--limit N", Integer) { |value| found[:limit] = value }
+    parser.on("--adopt PATH=TERMINAL") { |value| found[:adopted].store(*value.split("=", 2)) }
+    parser.on("--terminal T") { |value| found[:terminal] = value }
+    parser.on("--head SHA") { |value| found[:head] = value }
+    parser.on("--reason TEXT") { |value| found[:reason] = value }
+  end.parse!(argv)
+  found
+end
+
+#: (Array[String] argv) -> untyped
+def run(argv)
+  command, slug, *rest = argv
+  given = options(rest)
+  case command
+  when "create" then create(slug, rest, given)
+  when "entries" then Campaign::Ledger.open(slug).entries
+  when "move" then Campaign::Ledger.open(slug).move(rest[0], to: rest[1], **given.slice(:terminal, :head, :reason))
+  when "ask" then Campaign::Ledger.open(slug).ask(rest[0], rest[1], rest[2])
+  when "answer" then Campaign::Ledger.open(slug).answer(rest[0], rest[1])
+  when "offer" then Campaign::Ledger.open(slug).offer(rest)
+  when "accept" then Campaign::Ledger.open(slug).accept(rest)
+  else raise Campaign::Refusal, "usage: campaign-ledger create|entries|move|ask|answer|offer|accept <slug> ..."
+  end
+end
+
+#: (String slug, Array[String] repos, Hash[Symbol, untyped] given) -> Campaign::Ledger::Entry
+def create(slug, repos, given)
+  raise Campaign::Refusal, "--mode is required" unless given[:mode]
+
+  Campaign::Ledger.create(slug, repos: repos, mode: given[:mode], fixes_ci: given.fetch(:fixes_ci, false),
+                                adopted: given[:adopted], limit: given.fetch(:limit, 10)).entries
+end
+
+begin
+  puts(JSON.pretty_generate(run(ARGV).then { |result| result.respond_to?(:to_h) && !result.is_a?(Array) ? result.to_h : (result.is_a?(Array) ? result.map(&:to_h) : result) }))
+rescue Campaign::Refusal => error
+  warn(error.message)
+  exit(1)
+end
