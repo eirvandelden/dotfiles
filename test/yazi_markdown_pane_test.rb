@@ -4,6 +4,7 @@ require "fileutils"
 require "json"
 require "open3"
 require "tmpdir"
+require_relative "isolated_git"
 
 # `markdown-pane` opens a markdown file in the herdr-app `files-md` mod pane beside yazi, and falls back to
 # `markdown-read` (glow) when it cannot. herdr-app and glow are PATH stubs; jq is the real one, linked alone.

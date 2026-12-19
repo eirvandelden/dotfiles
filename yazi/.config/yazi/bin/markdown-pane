@@ -10,7 +10,9 @@ address_file="$state/${HC_SESSION:-default}.${HC_TERMINAL_ID}"
 
 glow() { exec "$here/markdown-read" "$file"; }
 
-[ -n "$HC_TERMINAL_ID" ] && command -v herdr-app >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || glow
+[ -n "$HC_TERMINAL_ID" ] || glow
+command -v herdr-app >/dev/null 2>&1 || glow
+command -v jq >/dev/null 2>&1 || glow
 
 own=$(herdr-app ls 2>/dev/null | jq -r --arg t "$HC_TERMINAL_ID" \
   '[.. | objects | select((.terminal? // "" | tostring | split("/") | last) == $t) | .pane][0] // empty')
@@ -21,10 +23,10 @@ direction=right
 
 old=$(cat "$address_file" 2>/dev/null)
 if printf '%s\n' "$old" | grep -Eq '^([A-Za-z0-9._-]+/)?p[0-9a-f]+$'; then
-  herdr-app do pane.close "$(jq -cn --arg p "$old" '{pane:$p}')" >/dev/null 2>&1
+  herdr-app "do" pane.close "$(jq -cn --arg p "$old" '{pane:$p}')" >/dev/null 2>&1
 fi
 
-reply=$(herdr-app do pane.split "$(jq -cn --arg p "$own" --arg d "$direction" --arg f "$file" \
+reply=$(herdr-app "do" pane.split "$(jq -cn --arg p "$own" --arg d "$direction" --arg f "$file" \
   '{pane:$p, direction:$d, mod:"files-md", props:{file:$f}}')" 2>/dev/null) || glow
 new=$(printf '%s\n' "$reply" | jq -r '.pane // empty' 2>/dev/null)
 [ -n "$new" ] || glow
