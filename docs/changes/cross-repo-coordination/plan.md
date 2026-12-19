@@ -235,22 +235,22 @@ HOLDING = %i[adopted planning awaiting_acceptance delivering fixing_ci].freeze #
 # fixes_ci: true marks a campaign whose own change fixes CI: its entries never enter fixing_ci.
 # Adopted entries may exceed the limit; new dispatches then wait.
 #: (String slug, repos: Array[String], mode: Symbol, ?fixes_ci: bool, ?adopted: Hash[String, String], ?limit: Integer, ?root: String) -> Ledger
-def self.create(slug, repos:, mode:, fixes_ci: false, adopted: {}, limit: 10, root: ROOT)
+def self.create(slug, repos:, mode:, fixes_ci: false, adopted: {}, limit: 10, root: default_root)
 
 #: (String slug, ?root: String) -> Ledger
-def self.open(slug, root: ROOT)
+def self.open(slug, root: default_root)
 
 # True when an open campaign holds an entry for this origin and branch.
 #: (String origin, String branch, ?root: String) -> bool
-def self.campaign_branch?(origin, branch, root: ROOT)
+def self.campaign_branch?(origin, branch, root: default_root)
 
 #: -> Array[Entry]
 def entries
 
 # Refuses a transition outside the table, a new holder beyond the limit, ready without a 40-hex
 # head, fixing_ci returning anywhere but its paused status, dropped or blocked_ci without a reason.
-#: (String repo, to: Symbol, ?terminal: String?, ?head: String?, ?reason: String?) -> Entry
-def move(repo, to:, terminal: nil, head: nil, reason: nil)
+#: (String repo, to: Symbol, ?terminal: String?, ?head: String?, ?reason: String?, ?pr: Integer?) -> Entry
+def move(repo, to:, terminal: nil, head: nil, reason: nil, pr: nil)
 
 # Adds the repository to the open question with this key, or opens a new one.
 #: (String repo, String key, String text) -> Question
@@ -269,8 +269,8 @@ def offer(repos)
 # refused with its candidates. Refuses an entry outside the last offer or whose plan digest changed.
 # For each: writes "Status: accepted (<date>)", runs commit-plan in its worktree, pushes, and moves
 # it from awaiting_acceptance to delivering.
-#: (?Array[String] names) -> Array[Entry]
-def accept(names = [])
+#: (?Array[String] names, ?shell: untyped) -> Array[Entry]
+def accept(names = [], shell: Shell.new)
 ```
 
 `Entry` and `Question` are `Data.define` values. `campaign-ledger` (new, `agents/.agents/skills/campaign/scripts/campaign-ledger`) is a thin CLI: `create | entries | move | ask | answer | offer | accept`, JSON out.
@@ -289,8 +289,12 @@ def accept(names = [])
 #   hc send reports, ! output and summaries never count.
 # - No transcript_path (Codex) or an unreadable transcript: refused.
 # I_HAVE_USER_CONSENT=1 does not lift it.
-#: (Array[String] words, String? transcript_path) -> String?
-def self.reason(words, transcript_path)
+#: (Array[String] words, String? transcript_path, ?directory: String) -> String?
+def self.reason(words, transcript_path, directory: Dir.pwd)
+
+# [index, window] for each ship call in the command; the guard checks each window.
+#: (Array[String] words) -> Array[[Integer, Array[String]]]
+def self.ship_windows(words)
 ```
 
 `ship` (`agents/.agents/skills/finish/scripts/ship`):
