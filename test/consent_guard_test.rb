@@ -1254,6 +1254,15 @@ end
     assert_match(/campaign/, stderr)
   end
 
+  def test_gates_a_ship_after_a_relative_cd
+    campaign_branch
+
+    _, stderr, status = run_guard("cd #{File.basename(@repo)} && ship", cwd: File.dirname(@repo))
+
+    assert_equal(2, status.exitstatus)
+    assert_match(/campaign/, stderr)
+  end
+
   def test_refuses_codex_ship_approved_head
     campaign_branch
 

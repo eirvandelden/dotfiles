@@ -26,7 +26,7 @@ class MergeApprovalTest < Minitest::Test
     Open3.capture2e("git", "init", "-q", "-b", SLUG, @repo)
     Open3.capture2e("git", "-C", @repo, "remote", "add", "origin", "git@github.com:eirvandelden/app.git")
     Open3.capture2e("git", "-C", @repo, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "init")
-    File.write(File.join(@bin, "gh"), "#!/bin/sh\necho '[{\"number\":7}]'\n")
+    File.write(File.join(@bin, "gh"), "#!/bin/sh\ncase \"$PWD\" in */other) echo '[{\"number\":2}]' ;; *) echo '[{\"number\":7}]' ;; esac\n")
     FileUtils.chmod(0o755, File.join(@bin, "gh"))
     @old = ENV.to_h.slice("HOME", "PATH")
     ENV["HOME"] = @home
@@ -109,6 +109,18 @@ class MergeApprovalTest < Minitest::Test
       assert_match(/no ticked option/, reason("#{ship} --approved-head #{HEAD}", transcript(ticked: OTHER_LABEL)), ship)
       assert_match(/campaign/, reason(ship, nil), ship)
     end
+  end
+
+  def test_checks_each_ship_in_the_directory_of_its_own_cd
+    other = File.join(@home, "other")
+    FileUtils.mkdir_p(other)
+    Open3.capture2e("git", "init", "-q", "-b", SLUG, other)
+    Open3.capture2e("git", "-C", other, "remote", "add", "origin", "git@github.com:eirvandelden/other.git")
+    Open3.capture2e("git", "-C", other, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "init")
+    command = "cd app && ship --approved-head #{HEAD}; cd ../other && ship --approved-head #{'b' * 40}"
+    path = transcript(ticked: "#{LABEL}, #{OTHER_LABEL}", options: [ LABEL, OTHER_LABEL ])
+
+    assert_nil(MergeApproval.reason(Shellwords.split(command), path, directory: @home))
   end
 
   def test_refuses_a_missing_transcript

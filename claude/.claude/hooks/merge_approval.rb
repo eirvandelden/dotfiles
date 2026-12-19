@@ -13,23 +13,32 @@ module MergeApproval
   OPERATOR_END = /(?:;|&&|\|\||\||&)\z/
   COMMAND_PREFIX = %w[env time exec command nohup].freeze
   INTERPRETERS = %w[ruby bash sh zsh].freeze
+  CD = /\A\(?(?:cd|pushd)\z/
 
   module_function
 
+  # directory is where the command starts; each ship runs in the directory of the `cd` before it.
   #: (Array[String] words, String? transcript_path, ?directory: String) -> String?
   def reason(words, transcript_path, directory: Dir.pwd)
-    ship_windows(words).filter_map { |window| ship_reason(window, transcript_path, directory) }.first ||
-      merge_reason(words, directory)
+    ship_windows(words).filter_map { |index, window| ship_reason(window, transcript_path, directory_at(words, index, directory)) }.first ||
+      merge_reason(words, directory_at(words, words.size, directory))
   end
 
-  # Each ship call, as the words after it up to the next shell operator.
-  #: (Array[String] words) -> Array[Array[String]]
+  # Each ship call, as its index and the words after it up to the next shell operator.
+  #: (Array[String] words) -> Array[[Integer, Array[String]]]
   def ship_windows(words)
     words.each_index.filter_map do |index|
       next unless ship_call?(words, index)
 
-      words.drop(index + 1).slice_after { |word| word.match?(OPERATOR_END) }.first.to_a.map { |word| word.sub(OPERATOR_END, "") }.reject(&:empty?)
+      [ index, words.drop(index + 1).slice_after { |word| word.match?(OPERATOR_END) }.first.to_a.map { |word| word.sub(OPERATOR_END, "") }.reject(&:empty?) ]
     end
+  end
+
+  # The directory after every `cd` or `pushd` target before the word at index.
+  #: (Array[String] words, Integer index, String directory) -> String
+  def directory_at(words, index, directory)
+    targets = words.take(index).each_cons(2).filter_map { |word, target| target.sub(OPERATOR_END, "") if word.match?(CD) }
+    targets.reject(&:empty?).reduce(directory) { |current, target| File.expand_path(target, current) }
   end
 
   # A word that ends in /ship, whatever precedes it, or a bare `ship` in command position or

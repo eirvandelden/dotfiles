@@ -241,7 +241,7 @@ def never_allowed_reason(command, words, working_directory, transcript_path = ni
     if words.include?("--force") && !words.include?("--force-with-lease")
 
   nested = pull_request_words(words)
-  MergeApproval.reason(nested, transcript_path, directory: command_directories(words, working_directory).last) ||
+  MergeApproval.reason(nested, transcript_path, directory: working_directory) ||
     pull_request_reason(nested, working_directory)
 end
 
