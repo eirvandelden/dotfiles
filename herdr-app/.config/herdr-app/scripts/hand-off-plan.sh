@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>]
+# hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>] [--reference <path>]
 #
-# Hands a stage (plan or implement) of docs/changes/<change-slug> to a fresh Claude worker in
+# Hands a stage (plan, implement or deliver) of docs/changes/<change-slug> to a fresh Claude worker in
 # herdr-app. Every stage opens in the change space of the worktree (herdr-app-pane open --row): the plan stage
 # makes the space, with the plan agent as its first terminal; implement opens as the next column of the
 # change's row, right of its last pane. When herdr-app makes no space, the pane opens beside the coordinator.
@@ -18,6 +18,16 @@
 # --auto (plan, implement; autonomous delivery on a personal repository): the worker runs the
 # skill in its auto mode, never accepts the plan, never starts the next stage
 # (the coordinator does), and puts open decisions in its report as "Decision needed:" lines.
+# plan <slug> --reference <path> (campaign worker): implies --auto and refuses --codex and --brainstorm. It is the
+# one exception to "never accepts the plan": the worker copies the campaign's accepted reference plan, adds
+# "## Repository facts", writes Status: accepted with Reference and "Deviations: none", commits it with
+# commit-plan and pushes. A deviating plan stays Status: draft with its own critique. It reports "Plan committed:".
+# deliver <slug> (campaign worker): needs a committed, accepted, autonomous plan.md on the branch. The worker runs
+# autonomous-delivery.md up to "ship --no-merge", never merges, sends "Question: ..." to the coordinator instead of
+# asking Etienne, and reports "Ready:" with a report file that holds "Repository:", "PR:" and "Head:" lines.
+# HERDR_APP_CODE_ROOT (a dotfiles checkout) makes the worker start as
+# "env HERDR_APP_CODE_ROOT=<root> claude --setting-sources project,local --settings $HERDR_APP_CAMPAIGN_SETTINGS",
+# so only that checkout's hooks load, and every script and skill path in the prompt points under the root.
 
 set -euo pipefail
 
@@ -37,7 +47,8 @@ auto=0
 brainstorm=""
 brainstorm_given=0
 codex=""
-usage="Usage: hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>]. The only options are --auto, --codex and --brainstorm."
+reference=""
+usage="Usage: hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>] [--reference <path>]. The only options are --auto, --codex, --brainstorm and --reference."
 shift $(( $# < 2 ? $# : 2 ))
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -59,6 +70,14 @@ while [ $# -gt 0 ]; do
       brainstorm_given=1
       shift
       ;;
+    --reference)
+      if [ $# -lt 2 ]; then
+        echo "$usage" >&2
+        exit 1
+      fi
+      reference="$2"
+      shift
+      ;;
     *)
       echo "$usage" >&2
       exit 1
@@ -66,6 +85,23 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+# A campaign worker for a repository plan: --reference implies --auto, and the reference plan fixes the Codex field.
+if [ -n "$reference" ]; then
+  if [ "$stage" != "plan" ]; then
+    echo "--reference belongs to the plan stage only." >&2
+    exit 1
+  fi
+  if [ -n "$codex" ]; then
+    echo "--reference cannot combine with --codex: the reference plan fixes the Codex field." >&2
+    exit 1
+  fi
+  if [ "$brainstorm_given" = 1 ]; then
+    echo "--reference cannot combine with --brainstorm: the reference plan holds the decisions." >&2
+    exit 1
+  fi
+  auto=1
+fi
 
 accepted_then_push="Once the plan is accepted — Etienne approves ExitPlanMode, or says the literal word \"accepted\" \
 or \"agreed\" — the skill writes plan.md with Status: accepted and commits it with commit-plan. Then push \
@@ -97,9 +133,20 @@ the branch for the review pane and the delivery step to send onward."
     report_instruction="Then write what you did, and anything you could not finish, as Markdown \
 to"
     ;;
+  deliver)
+    model="opus"
+    ready_word="Ready:"
+    role_instruction="Follow the plan skill's references/autonomous-delivery.md for docs/changes/$slug, \
+as the coordinator of this one repository. The plan is committed and accepted. Run its steps up to and \
+including ship --no-merge: implement, review, fixes, deliver, mark the PR ready and wait for green CI. \
+Never merge."
+    acceptance_instruction="Push only what those steps push, and never use --no-verify."
+    report_instruction="Then write what was delivered, the check results and the review outcome, as \
+Markdown to"
+    ;;
   *)
     echo "Usage: hand-off-plan.sh <stage> <change-slug>. <stage> must be one of \
-plan, implement." >&2
+plan, implement, deliver." >&2
     exit 1
     ;;
 esac
@@ -133,6 +180,18 @@ himself. Do not commit plan.md, do not push and do not start the next stage."
   fi
 fi
 
+# Campaign workers. A repository plan copies the accepted reference plan; a deliver worker answers to the
+# campaign coordinator and never to Etienne.
+campaign_instruction=""
+if [ "$stage" = "deliver" ]; then
+  campaign_instruction=" You work for a campaign coordinator, terminal $coordinator, and never address \
+Etienne. When a step of autonomous-delivery.md says to stop and ask Etienne, run hc send $coordinator with one \
+line that starts with \"Question: \" and holds the question, keep your pane open and wait for a message that \
+starts with \"Answer:\". The final account of step 8 becomes the report below: stop after ship --no-merge and \
+never merge. The report file starts with the fixed lines \"Repository: <owner>/<repo>\", \"PR: <number>\" and \
+\"Head: <sha40>\", the head from the PR's headRefOid."
+fi
+
 if [ -z "$slug" ]; then
   echo "Usage: hand-off-plan.sh <stage> <change-slug>. The change slug names both the change \
 folder and the worktree." >&2
@@ -150,9 +209,43 @@ if [ -n "$codex" ] && { [ "$auto" = 0 ] || [ "$stage" != "plan" ]; }; then
   echo "--codex is valid only with plan --auto." >&2
   exit 1
 fi
-if [ "$auto" = 1 ] && [ "$stage" = "plan" ] && [ -z "$codex" ]; then
+if [ "$auto" = 1 ] && [ "$stage" = "plan" ] && [ -z "$codex" ] && [ -z "$reference" ]; then
   echo "plan --auto requires --codex yes|no: Etienne's answer on Codex for this autonomous delivery." >&2
   exit 1
+fi
+
+# The reference plan is checked before any worktree exists. The repository plan links it by its home-relative
+# path and the first 12 hex digits of its SHA-256, so a plan committed into a public repository never holds
+# an absolute home path.
+if [ -n "$reference" ]; then
+  reference_file=$(realpath "$reference" 2>/dev/null || true)
+  campaigns_dir=$(realpath "$HOME/.agents/campaigns" 2>/dev/null || true)
+  case "$reference_file" in
+    "$campaigns_dir"/*/reference-plan.md) ;;
+    *)
+      echo "The reference plan \"$reference\" must be ~/.agents/campaigns/<slug>/reference-plan.md." >&2
+      exit 1
+      ;;
+  esac
+  if [ ! -s "$reference_file" ]; then
+    echo "The reference plan \"$reference\" is missing or empty." >&2
+    exit 1
+  fi
+  reference_digest=$(shasum -a 256 "$reference_file" | cut -c1-12)
+  home_mark='~'
+  reference_link="$home_mark/.agents/campaigns/${reference_file#"$campaigns_dir"/}"
+  role_instruction="Invoke the plan skill, here backend, with the auto argument for docs/changes/$slug, in \
+its --reference exception. The campaign's accepted reference plan is $reference_link, in your home folder. Copy its body and its \
+Codex value into docs/changes/$slug/plan.md, and insert a \"## Repository facts\" section just before the \
+copied \"## Critique\": the Ruby version, the test and lint commands and the CI workflows of this repository, \
+never an absolute home path. Write the header with Status: accepted (today's date), \
+Reference: $reference_link @ $reference_digest and Deviations: none."
+  acceptance_instruction="Commit plan.md with commit-plan, then push the branch (git push -u origin HEAD). \
+If this repository needs a different plan body, leave Status: draft instead, write Deviations: <reason>, \
+run your own critique, close every finding, and commit and push nothing."
+  report_instruction="Then write what plan.md decided, with the fixed line \"Repository: <owner>/<repo>\" \
+first, as Markdown to"
+  ready_word="Plan committed:"
 fi
 
 # The brainstorm file is checked before any worktree exists, and named by its real path.
@@ -195,6 +288,17 @@ if [ "$(git -C "$main_checkout" rev-parse --is-inside-work-tree 2>/dev/null)" !=
   fi
 fi
 
+# A deliver worker starts only on a plan that is committed on the branch, accepted and autonomous. The check
+# reads the branch, so a refused hand-off creates no worktree.
+if [ "$stage" = "deliver" ]; then
+  committed_plan=$(git -C "$main_checkout" show "refs/heads/$slug:docs/changes/$slug/plan.md" 2>/dev/null || true)
+  plan_scripts="${HERDR_APP_CODE_ROOT:-$(cd "$scripts_dir/../../../.." && pwd -P)}/agents/.agents/skills/plan/scripts"
+  if ! printf '%s' "$committed_plan" | ruby -e "require ARGV[0]; text = \$stdin.read; exit(PlanMetadata.accepted?(text) && PlanMetadata.autonomous?(text) ? 0 : 1)" "$plan_scripts/plan_metadata"; then
+    echo "deliver needs an accepted, autonomous docs/changes/$slug/plan.md committed on branch $slug." >&2
+    exit 1
+  fi
+fi
+
 # Claude runs on the terminal's alternate screen, so the report cannot be read back out of the
 # pane. A file in the shared git directory can be: it never shows up in the tree, and it outlives
 # the caller's worktree, which the next task's worktree sweep may remove.
@@ -207,7 +311,12 @@ fi
 
 # --no-space: this script makes the change space with the worker as its first terminal, so worktree-create
 # must make neither a pane nor a change space, or the space would start with a login shell.
-worktree_tools="${WORKTREE_TOOLS_DIR:-$HOME/.config/git/worktree-tools}"
+code_root="${HERDR_APP_CODE_ROOT:-}"
+if [ -n "$code_root" ]; then
+  worktree_tools="${WORKTREE_TOOLS_DIR:-$code_root/git/.config/git/worktree-tools}"
+else
+  worktree_tools="${WORKTREE_TOOLS_DIR:-$HOME/.config/git/worktree-tools}"
+fi
 worker_cwd=$(cd "$main_checkout" && "$worktree_tools/worktree-create" "$slug" --no-space)
 
 # A new, unique, empty file before the worker starts: a coordinator must never read a stale report.
@@ -218,6 +327,11 @@ report="$report.md"
 
 placement=()
 position="in the next column of its row, in the change space"
+# A deliver worker opens beside its row; without a row record or change space it starts a row of its own.
+if [ "$stage" = "deliver" ] && [ ! -s "$report_directory/stage-panes-$slug" ]; then
+  placement=(--new-row)
+  position="as the first pane of a new row"
+fi
 if [ "$stage" = "plan" ]; then
   placement=(--new-row)
   position="as the first pane of the change space"
@@ -252,8 +366,22 @@ followed by the account file path with hc send $coordinator, then close your own
 Unless plan.md records Delivery: autonomous, do the following."
 fi
 
-prompt="$intro $role_instruction$brainstorm_instruction Read the applicable agents.md and \
-CLAUDE.md first. $acceptance_instruction$chain_instruction$auto_instruction$plan_branch $report_instruction $report. Then \
+claude_command=(claude --model "$model")
+root_instruction=""
+if [ -n "$code_root" ]; then
+  settings_file="${HERDR_APP_CAMPAIGN_SETTINGS:-}"
+  if [ -z "$settings_file" ] || [ ! -f "$settings_file" ]; then
+    echo "HERDR_APP_CODE_ROOT needs HERDR_APP_CAMPAIGN_SETTINGS: the campaign's settings.json." >&2
+    exit 1
+  fi
+  claude_command=(env "HERDR_APP_CODE_ROOT=$code_root" claude --setting-sources "project,local" --settings "$settings_file" --model "$model")
+  root_instruction=" Use the code root $code_root: read skills from $code_root/agents/.agents/skills/<name>/SKILL.md \
+and run scripts from $code_root/agents/.agents/skills/<name>/scripts and $code_root/agents/.agents/bin, never the \
+stowed copies under your home folder. Nested stages inherit HERDR_APP_CODE_ROOT."
+fi
+
+prompt="$intro $role_instruction$brainstorm_instruction$root_instruction Read the applicable agents.md and \
+CLAUDE.md first. $acceptance_instruction$chain_instruction$auto_instruction$campaign_instruction$plan_branch $report_instruction $report. Then \
 report back to the agent that handed this over, in herdr-app terminal $coordinator: run hc send $coordinator with \
 the single line $ready_word followed by that file path, as one quoted argument. Quote the path yourself. \
 That call can fail while the coordinator is busy, so if it fails, wait a few seconds and send it \
@@ -263,7 +391,7 @@ close your own pane; the report is on disk regardless, so nothing is lost."
 
 # herdr-app-pane places the pane, lists it in the row record (deliver closes the row's idle stage panes
 # once the PR exists), and waits until hc shows claude; a claude that never starts closes its pane again.
-terminal=$("$pane_cli" open "$worker_cwd" --row "$slug" ${placement[@]+"${placement[@]}"} -- claude --model "$model" $permission_args "$prompt")
+terminal=$("$pane_cli" open "$worker_cwd" --row "$slug" ${placement[@]+"${placement[@]}"} -- "${claude_command[@]}" $permission_args "$prompt")
 
 echo "Handed the $stage stage of docs/changes/$slug to terminal $terminal $position. Its \
 report will land in $report."

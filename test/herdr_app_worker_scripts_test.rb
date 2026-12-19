@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require "digest"
 require "fileutils"
 require "json"
 require "open3"
@@ -50,13 +51,14 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
   def setup
     @copy = WITH_ORIGIN.copy
     @repo = File.realpath(File.join(@copy, "repo"))
+    @user_home = File.realpath(Dir.mktmpdir("user-home"))
     herdr_app_setup(default_world(cwd: @repo))
     herdr_app_install("gh", "#!/bin/sh\nexit 1\n")
   end
 
   def teardown
     herdr_app_teardown
-    FileUtils.rm_rf(@copy)
+    FileUtils.rm_rf([ @copy, @user_home ])
   end
 
   def test_an_auto_plan_worker_takes_its_critic_from_the_codex_field
@@ -329,7 +331,162 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_empty(herdr_app_calls)
   end
 
+  def test_plan_reference_implies_auto_without_codex
+    reference = campaign_reference("camp")
+
+    _, stderr, status = hand_off("plan", SLUG, "--reference", reference, env: { "HOME" => @user_home })
+
+    assert(status.success?, stderr)
+    opening = herdr_app_only_opening
+    prompt = prompt_of(opening)
+    refute_includes(opening["argv"].join(" "), "--permission-mode")
+    assert_includes(prompt, "with the auto argument")
+    assert_includes(prompt, "Plan committed:")
+    assert_includes(prompt, "Reference: ~/.agents/campaigns/camp/reference-plan.md @ #{Digest::SHA256.hexdigest(File.read(reference))[0, 12]}")
+    refute_includes(prompt, @user_home)
+  end
+
+  def test_plan_reference_refuses_codex_and_brainstorm
+    reference = campaign_reference("camp")
+
+    _, stderr, status = hand_off("plan", SLUG, "--reference", reference, "--codex", "no", env: { "HOME" => @user_home })
+    assert_equal(1, status.exitstatus)
+    assert_match(/--reference cannot combine with --codex/, stderr)
+
+    _, stderr, status = hand_off("plan", SLUG, "--reference", reference, "--brainstorm", reference, env: { "HOME" => @user_home })
+    assert_equal(1, status.exitstatus)
+    assert_match(/--reference cannot combine with --brainstorm/, stderr)
+    assert_empty(herdr_app_calls)
+  end
+
+  def test_plan_reference_refuses_a_file_outside_the_campaigns_folder
+    elsewhere = File.join(@user_home, "plan.md")
+    File.write(elsewhere, "# Plan: x\n")
+
+    _, stderr, status = hand_off("plan", SLUG, "--reference", elsewhere, env: { "HOME" => @user_home })
+
+    assert_equal(1, status.exitstatus)
+    assert_match(%r{~/.agents/campaigns/<slug>/reference-plan.md}, stderr)
+    assert_empty(herdr_app_calls)
+  end
+
+  def test_plan_reference_replaces_the_acceptance_instruction
+    reference = campaign_reference("camp")
+
+    hand_off("plan", SLUG, "--reference", reference, env: { "HOME" => @user_home })
+    prompt = prompt_of(herdr_app_only_opening)
+
+    assert_includes(prompt, "Status: accepted")
+    assert_includes(prompt, "Deviations: none")
+    assert_includes(prompt, "Commit plan.md with commit-plan")
+    refute_includes(prompt, "Etienne reads the closed critique and accepts the plan himself")
+  end
+
+  def test_deliver_refuses_an_uncommitted_or_unaccepted_plan
+    _, stderr, status = hand_off("deliver", SLUG)
+    assert_equal(1, status.exitstatus)
+    assert_match(/deliver needs an accepted, autonomous/, stderr)
+
+    commit_plan_on_branch(SLUG, "Status: draft. Delivery: autonomous.")
+    _, stderr, status = hand_off("deliver", SLUG)
+    assert_equal(1, status.exitstatus)
+    assert_match(/deliver needs an accepted, autonomous/, stderr)
+    assert_empty(herdr_app_calls)
+  end
+
+  def test_deliver_opens_a_new_row_without_a_change_space
+    commit_plan_on_branch(SLUG, "Status: accepted. Delivery: autonomous.")
+
+    _, stderr, status = hand_off("deliver", SLUG)
+
+    assert(status.success?, stderr)
+    opening = herdr_app_only_opening
+    assert_equal("new space", opening["direction"])
+    assert_equal("opus", model_of(opening))
+  end
+
+  def test_deliver_joins_the_row_when_the_change_has_one
+    commit_plan_on_branch(SLUG, "Status: accepted. Delivery: autonomous.")
+    record_row(SLUG, "t61")
+    add_change_space("t61", "p61", cwd: worktree_path_after_plan(SLUG))
+
+    _, stderr, status = hand_off("deliver", SLUG)
+
+    assert(status.success?, stderr)
+    assert_equal("right", herdr_app_only_opening["direction"])
+  end
+
+  def test_deliver_prompt_holds_the_campaign_worker_protocol
+    commit_plan_on_branch(SLUG, "Status: accepted. Delivery: autonomous.")
+
+    hand_off("deliver", SLUG)
+    prompt = prompt_of(herdr_app_only_opening)
+
+    assert_includes(prompt, "never address Etienne")
+    assert_includes(prompt, 'hc send t10 with one line that starts with "Question: "')
+    assert_includes(prompt, 'starts with "Answer:"')
+    assert_includes(prompt, "ship --no-merge")
+    assert_includes(prompt, "Head: <sha40>")
+    assert_includes(prompt, "Never merge")
+  end
+
+  def test_reports_keep_word_and_report_path
+    commit_plan_on_branch(SLUG, "Status: accepted. Delivery: autonomous.")
+    hand_off("deliver", SLUG)
+    prompt = prompt_of(herdr_app_only_opening)
+
+    report = report_in(prompt, "deliver")
+    assert_match(/the single line Ready: followed by that file path/, prompt)
+    assert_includes(prompt, report)
+  end
+
+  def test_code_root_passes_env_setting_sources_and_settings
+    commit_plan_on_branch(SLUG, "Status: accepted. Delivery: autonomous.")
+    settings = File.join(@user_home, "settings.json")
+    File.write(settings, "{}")
+
+    _, stderr, status = hand_off("deliver", SLUG, env: { "HERDR_APP_CODE_ROOT" => REPO_ROOT, "HERDR_APP_CAMPAIGN_SETTINGS" => settings })
+
+    assert(status.success?, stderr)
+    argv = herdr_app_only_opening["argv"]
+    start = argv.index("env")
+    assert_equal([ "env", "HERDR_APP_CODE_ROOT=#{REPO_ROOT}", "claude", "--setting-sources", "project,local", "--settings", settings ], argv[start, 7])
+    assert_includes(argv.last, "Use the code root #{REPO_ROOT}")
+  end
+
+  def test_code_root_without_campaign_settings_is_refused
+    commit_plan_on_branch(SLUG, "Status: accepted. Delivery: autonomous.")
+
+    _, stderr, status = hand_off("deliver", SLUG, env: { "HERDR_APP_CODE_ROOT" => REPO_ROOT })
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/HERDR_APP_CAMPAIGN_SETTINGS/, stderr)
+  end
+
   private
+
+  def campaign_reference(campaign)
+    home = @user_home
+    path = File.join(home, ".agents/campaigns", campaign, "reference-plan.md")
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, "# Plan: #{campaign}\n\nStatus: accepted. Delivery: autonomous. Codex: no.\n\n## Problem\n\nRed.\n")
+    File.realpath(path)
+  end
+
+  # The plan stage leaves its worktree behind, with the plan committed on the change's branch.
+  def commit_plan_on_branch(slug, header)
+    worktree = File.join(@repo, ".worktrees", slug)
+    self.class.run_git(@repo, "worktree", "add", "--quiet", "-b", slug, worktree)
+    folder = File.join(worktree, "docs/changes", slug)
+    FileUtils.mkdir_p(folder)
+    File.write(File.join(folder, "plan.md"), "# Plan: x\n\nAuthor: E. #{header}\n\n## Problem\n\nRed.\n")
+    self.class.run_git(worktree, "add", ".")
+    self.class.run_git(worktree, "commit", "--quiet", "-m", "plan")
+  end
+
+  def worktree_path_after_plan(slug)
+    File.realpath(File.join(@repo, ".worktrees", slug))
+  end
 
   def environment(env)
     herdr_app_env(pane_cli: PANE_CLI).merge(
