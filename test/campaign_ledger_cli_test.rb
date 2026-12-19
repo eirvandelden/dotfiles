@@ -32,6 +32,17 @@ class CampaignLedgerCliTest < Minitest::Test
     assert_equal([ "planning", "t9" ], JSON.parse(stdout).values_at("status", "terminal"))
   end
 
+  def test_move_to_ready_records_the_pr_number
+    cli("create", "c", "--mode", "own_plans", @repo)
+    cli("move", "c", "app", "planning")
+    cli("move", "c", "app", "delivering")
+
+    stdout, stderr, status = cli("move", "c", "app", "ready", "--head", "a" * 40, "--pr", "12")
+
+    assert(status.success?, stderr)
+    assert_equal([ "ready", 12 ], JSON.parse(stdout).values_at("status", "pr"))
+  end
+
   def test_a_refusal_exits_one_with_the_reason
     cli("create", "c", "--mode", "own_plans", @repo)
 

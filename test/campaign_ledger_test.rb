@@ -75,6 +75,13 @@ class CampaignLedgerTest < Minitest::Test
     assert_equal(HEAD, ledger.move("a", to: :ready, head: HEAD).head)
   end
 
+  def test_ready_records_the_pr_number
+    ledger = delivering("a")
+
+    assert_equal([ HEAD, 7 ], ledger.move("a", to: :ready, head: HEAD, pr: 7).then { |entry| [ entry.head, entry.pr ] })
+    assert_equal(7, ledger.entries.first.pr)
+  end
+
   def test_drop_needs_a_reason
     ledger = create([ repo("a") ])
 

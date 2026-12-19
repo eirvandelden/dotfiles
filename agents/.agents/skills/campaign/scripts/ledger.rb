@@ -126,13 +126,14 @@ module Campaign
 
     # Refuses a transition outside the table, a new holder beyond the limit, ready without a 40-hex
     # head, fixing_ci returning anywhere but its paused status, dropped or blocked_ci without a reason.
-    #: (String repo, to: Symbol, ?terminal: String?, ?head: String?, ?reason: String?) -> Entry
-    def move(repo, to:, terminal: nil, head: nil, reason: nil)
+    # pr records the pull request number, as on the move to ready.
+    #: (String repo, to: Symbol, ?terminal: String?, ?head: String?, ?reason: String?, ?pr: Integer?) -> Entry
+    def move(repo, to:, terminal: nil, head: nil, reason: nil, pr: nil)
       to = to.to_sym
       transaction do |data|
         entry = locate(data, repo)
         check_move(data, entry, to, head, reason)
-        apply(entry, to, terminal, head, reason)
+        apply(entry, to, { "terminal" => terminal, "head" => head, "reason" => reason, "pr" => pr }.compact)
         data
       end
       entry_from(locate(read, repo))
@@ -237,12 +238,10 @@ module Campaign
 
     def holders(data) = data["entries"].count { |entry| HOLDING.include?(entry["status"].to_sym) }
 
-    def apply(entry, to, terminal, head, reason)
+    def apply(entry, to, fields)
       entry["paused"] = entry["status"] if to == :fixing_ci
       entry["status"] = to.to_s
-      entry["terminal"] = terminal if terminal
-      entry["head"] = head if head
-      entry["reason"] = reason if reason
+      entry.update(fields)
     end
 
     def offered_digest(entry)

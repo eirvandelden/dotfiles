@@ -35,7 +35,7 @@ Tools, all in this skill or next to it: `~/.agents/bin/fleet-status`, `~/.claude
 ## Deliver
 
 - Dispatch within the limit (default 10 entries that hold a worker; adopted sessions count): `campaign-ledger move <slug> <repo> planning --terminal <t>`. The other entries stay `queued` and start as slots free.
-- After the plan commit, run `hand-off-plan deliver <slug>` in the repository. The worker stops after `ship --no-merge` and reports `Ready: <path>`. Read `Repository:`, `PR:` and `Head:` from that report, and run `campaign-ledger move <slug> <repo> ready --head <sha40>`.
+- After the plan commit, run `hand-off-plan deliver <slug>` in the repository. The worker stops after `ship --no-merge` and reports `Ready: <path>`. Read `Repository:`, `PR:` and `Head:` from that report, and run `campaign-ledger move <slug> <repo> ready --head <sha40> --pr <n>`.
 - Questions: a worker sends `Question: <text>`. Give it a short key, record it with `campaign-ledger ask`, and ask Etienne once per key, naming every repository that asked. Relay the answer to every asking worker as `Answer: <text>` with `hc send`, and record it with `campaign-ledger answer`. Put the whole comparison inside the question text.
 
 ## Merge

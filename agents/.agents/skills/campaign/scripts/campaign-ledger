@@ -4,7 +4,7 @@
 #
 #   campaign-ledger create <slug> --mode reference|own_plans [--fixes-ci] [--limit N] [--adopt PATH=TERMINAL]... <repo>...
 #   campaign-ledger entries <slug>
-#   campaign-ledger move <slug> <repo> <status> [--terminal T] [--head SHA] [--reason TEXT]
+#   campaign-ledger move <slug> <repo> <status> [--terminal T] [--head SHA] [--pr N] [--reason TEXT]
 #   campaign-ledger ask <slug> <repo> <key> <text>
 #   campaign-ledger answer <slug> <key> <text>
 #   campaign-ledger offer <slug> <repo>...
@@ -23,6 +23,7 @@ def options(argv)
     parser.on("--adopt PATH=TERMINAL") { |value| found[:adopted].store(*value.split("=", 2)) }
     parser.on("--terminal T") { |value| found[:terminal] = value }
     parser.on("--head SHA") { |value| found[:head] = value }
+    parser.on("--pr N", Integer) { |value| found[:pr] = value }
     parser.on("--reason TEXT") { |value| found[:reason] = value }
   end.parse!(argv)
   found
@@ -35,7 +36,7 @@ def run(argv)
   case command
   when "create" then create(slug, rest, given)
   when "entries" then Campaign::Ledger.open(slug).entries
-  when "move" then Campaign::Ledger.open(slug).move(rest[0], to: rest[1], **given.slice(:terminal, :head, :reason))
+  when "move" then Campaign::Ledger.open(slug).move(rest[0], to: rest[1], **given.slice(:terminal, :head, :reason, :pr))
   when "ask" then Campaign::Ledger.open(slug).ask(rest[0], rest[1], rest[2])
   when "answer" then Campaign::Ledger.open(slug).answer(rest[0], rest[1])
   when "offer" then Campaign::Ledger.open(slug).offer(rest)
