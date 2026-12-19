@@ -6,6 +6,7 @@
 # reports, `!` output, summaries, question text and "Other" text never count.
 require "json"
 require "open3"
+require "shellwords"
 require_relative "../skills/campaign/scripts/ledger"
 
 module MergeApproval
@@ -17,8 +18,13 @@ module MergeApproval
   SHELL_KEYWORDS = %w[! { do elif else if then until while].freeze
   SEPARATORS = %w[; & | ( ) `].freeze
   COMMAND_ENDS = (SEPARATORS + SHELL_KEYWORDS + %w[} fi done for case esac]).freeze
-  # Split out of a word without whitespace, so `(ship` or `x;` still ends a command.
-  BOUNDARY = /([;&|(){}`!])/
+  # Split out of a word without whitespace: ( ) ` anywhere, so `$(ship` ends a command, and
+  # ; & | { } only at its edges, so `x;` does but quoted `a|ship` does not.
+  SUBSTITUTION = /([()`])/
+  EDGE = /\A([;&|{}]*)(.*?)([;&|{}]*)\z/m
+  # Shells whose -c script the gate opens; the consent guard uses the same list.
+  SHELLS = %w[sh bash zsh].freeze
+  SCRIPT_FLAG = /\A-[A-Za-z]*c[A-Za-z]*\z/
   # Commands that only read a file they name. git stays out: an alias can run a shell.
   READ_ONLY = %w[cat less head tail grep rg wc ls file stat diff rubocop shellcheck echo printf].freeze
   CD = /\A(?:cd|pushd)\z/
@@ -28,28 +34,70 @@ module MergeApproval
   # directory is where the command starts; each ship runs in the directory of the `cd` before it.
   #: (Array[String] words, String? transcript_path, ?directory: String) -> String?
   def reason(words, transcript_path, directory: Dir.pwd)
-    words = tokens(words)
-    ship_windows(words).filter_map { |index, window| ship_reason(window, transcript_path, directory_at(words, index, directory)) }.first ||
+    words = tokens(opened(words))
+    windows(words).filter_map { |index, window| ship_reason(window, transcript_path, directory_at(words, index, directory)) }.first ||
       merge_reason(words, directory_at(words, words.size, directory))
   end
 
-  # Each ship call, as its index in the words split at every command boundary and the rest of its
-  # command. Fails closed: every `ship` or path that ends in /ship counts, unless its command is
-  # read-only, such as `cat` or `grep`.
+  # Each ship call, as its index in the words, with every nested shell script opened and split at
+  # every command boundary, and the rest of its command. Fails closed: every `ship` or path that
+  # ends in /ship counts, unless its command is read-only, such as `cat` or `grep`. A quoted word
+  # with whitespace never runs as a command, so it never counts.
   #: (Array[String] words) -> Array[[Integer, Array[String]]]
-  def ship_windows(words)
-    commands(tokens(words)).flat_map do |command|
+  def ship_windows(words) = windows(tokens(opened(words)))
+
+  #: (Array[String] words) -> Array[[Integer, Array[String]]]
+  def windows(words)
+    commands(words).flat_map do |command|
       next [] if READ_ONLY.include?(command_word(command.map(&:first)))
 
       command.each_with_index.filter_map do |(word, index), position|
-        [ index, command.drop(position + 1).map(&:first) ] if word == "ship" || word.end_with?("/ship")
+        [ index, command.drop(position + 1).map(&:first) ] if ship_word?(word)
       end
     end
   end
 
+  #: (String word) -> bool
+  def ship_word?(word)
+    (word == "ship" || word.end_with?("/ship")) && !word.match?(/\s/)
+  end
+
+  # The words, then the words of each `sh -c` script, each script as a command of its own.
+  #: (Array[String] words) -> Array[String]
+  def opened(words)
+    words + words.each_with_index.flat_map { |word, index| nested_script(word, words.drop(index + 1)) }
+  end
+
+  #: (String word, Array[String] rest) -> Array[String]
+  def nested_script(word, rest)
+    return [] unless SHELLS.include?(File.basename(word))
+
+    flag = rest.index { |argument| argument.match?(SCRIPT_FLAG) }
+    script = rest[flag + 1] if flag
+    script ? [ ";", *opened(script_words(script)) ] : []
+  end
+
+  # A script's words with every operator a word of its own, quoted or not: inside a nested script
+  # the gate fails closed.
+  #: (String script) -> Array[String]
+  def script_words(script)
+    spaced = script.gsub(/(&&|\|\||[;&|\n])/) { " #{Regexp.last_match(1).tr("\n", ";")} " }
+    Shellwords.split(spaced)
+  rescue ArgumentError
+    spaced.split
+  end
+
   #: (Array[String] words) -> Array[String]
   def tokens(words)
-    words.flat_map { |word| word.match?(/\s/) ? [ word ] : word.split(BOUNDARY).reject(&:empty?) }
+    words.flat_map { |word| word.match?(/\s/) ? [ word ] : split_word(word) }
+  end
+
+  #: (String word) -> Array[String]
+  def split_word(word)
+    word.split(SUBSTITUTION).reject(&:empty?).flat_map do |piece|
+      leading, middle, trailing = piece.match(EDGE).captures
+      [ *leading.chars, middle, *trailing.chars ].reject(&:empty?)
+    end
   end
 
   # The commands, each as its words with their index, without the words that end or start one.
@@ -205,7 +253,7 @@ module MergeApproval
     nil
   end
 
-  private_class_method :tokens, :commands, :command_word, :prefix_word?, :directory_at, :ship_reason, :plain_ship_reason,
+  private_class_method :windows, :ship_word?, :opened, :nested_script, :script_words, :split_word, :tokens, :commands, :command_word, :prefix_word?, :directory_at, :ship_reason, :plain_ship_reason,
                        :merge_reason, :named_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
                        :ticked_labels, :entry_labels, :parse, :ask_use?, :answered, :ticked, :git
 end

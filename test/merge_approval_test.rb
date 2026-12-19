@@ -137,6 +137,20 @@ class MergeApprovalTest < Minitest::Test
     assert_match(/campaign/, reason("ruby -W0 /x/finish/scripts/ship", nil))
   end
 
+  def test_leaves_quoted_text_that_names_ship_alone
+    [ "git commit -m 'use the new /x/ship'", "grep 'a|ship' x" ].each do |command|
+      assert_nil(reason(command, nil), command)
+    end
+  end
+
+  def test_checks_a_ship_inside_a_nested_shell_script
+    [ "sh -c 'ship --approved-head #{HEAD}'", "bash -c \"/x/finish/scripts/ship --approved-head #{HEAD}\"",
+      "bash -c 'ship --approved-head #{HEAD}' | cat", "sh -c \"bash -c 'ship --approved-head #{HEAD}'\"",
+      "sh -c 'true&&ship --approved-head #{HEAD}'" ].each do |command|
+      assert_match(/no ticked option/, reason(command, transcript(ticked: OTHER_LABEL)), command)
+    end
+  end
+
   # Fail closed: git is no read-only command, since a git alias can run a shell.
   def test_refuses_git_naming_a_ship_path_on_a_campaign_branch
     assert_match(/campaign/, reason("git diff -- /x/finish/scripts/ship", nil))

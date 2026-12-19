@@ -1263,6 +1263,15 @@ end
     assert_match(/campaign/, stderr)
   end
 
+  def test_gates_a_ship_glued_to_an_operator
+    campaign_branch
+
+    _, stderr, status = run_guard("cat x&&ship --approved-head #{'a' * 40}")
+
+    assert_equal(2, status.exitstatus)
+    assert_match(/no transcript|no ticked option/, stderr)
+  end
+
   def test_refuses_codex_ship_approved_head
     campaign_branch
 
