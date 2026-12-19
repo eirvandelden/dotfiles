@@ -174,17 +174,18 @@ module Campaign
       offer
     end
 
-    # Accepts the named entries, or every entry of the last offer when names is empty. A name matches
-    # an entry's owner/repo, or a bare repo name that is unique in the ledger; an ambiguous name is
-    # refused with its candidates. Refuses an entry outside the last offer or whose plan digest changed.
-    # For each: writes "Status: accepted (<date>)", runs commit-plan in its worktree, pushes, and moves
-    # it from awaiting_acceptance to delivering.
+    # Accepts the named entries, or every entry of the last offer still awaiting acceptance when names
+    # is empty. A name matches an entry's owner/repo, or a bare repo name that is unique in the ledger;
+    # an ambiguous name is refused with its candidates. Refuses an entry outside the last offer or whose
+    # plan digest changed. For each in turn: writes "Status: accepted (<date>)", runs commit-plan in its
+    # worktree, pushes, and moves it from awaiting_acceptance to delivering. A refused commit-plan
+    # restores the plan, so a retry finds the offered digest.
     #: (?Array[String] names, ?shell: untyped) -> Array[Entry]
     def accept(names = [], shell: Shell.new)
-      data = read
-      targets = accepted_targets(data, names)
-      targets.each { |entry| accept_entry(entry, shell) }
-      targets.map { |entry| move(entry["name"], to: :delivering) }
+      accepted_targets(read, names).map do |entry|
+        accept_entry(entry, shell)
+        move(entry["name"], to: :delivering)
+      end
     end
 
     # Runs commands in a directory; replaced in tests.
@@ -254,22 +255,36 @@ module Campaign
 
     def accepted_targets(data, names)
       offer = data["offer"] or raise Refusal, "nothing was offered to Etienne"
-      targets = names.empty? ? offer["repos"].map { |name| locate(data, name) } : names.map { |name| locate(data, name) }
+      targets = names.empty? ? offered_waiting(data, offer) : names.map { |name| locate(data, name) }
       targets.each do |entry|
         raise Refusal, "#{entry['name']} is not in the last offer" unless offer["repos"].include?(entry["name"])
         raise Refusal, "#{entry['name']}: plan.md changed since it was offered" unless Digest::SHA256.hexdigest(File.read(plan_path(entry))) == offer["digests"][entry["name"]]
       end
     end
 
+    def offered_waiting(data, offer)
+      offer["repos"].map { |name| locate(data, name) }.select { |entry| entry["status"] == "awaiting_acceptance" }
+    end
+
     def accept_entry(entry, shell)
       file = plan_path(entry)
-      write_accepted(file)
       worktree = File.dirname(File.dirname(File.dirname(file)))
-      commit = File.expand_path("../../plan/scripts/commit-plan", __dir__)
-      [ [ commit ], %w[git push -u origin HEAD] ].each do |command|
-        out, err, ok = shell.call(worktree, *command)
-        raise Refusal, "#{entry['name']}: #{command.join(' ')} failed: #{(err.empty? ? out : err).strip}" unless ok
-      end
+      commit_accepted(entry, shell, file, worktree)
+      run(entry, shell, worktree, *%w[git push -u origin HEAD])
+    end
+
+    def commit_accepted(entry, shell, file, worktree)
+      draft = File.read(file)
+      write_accepted(file)
+      run(entry, shell, worktree, File.expand_path("../../plan/scripts/commit-plan", __dir__))
+    rescue Refusal
+      File.write(file, draft)
+      raise
+    end
+
+    def run(entry, shell, worktree, *command)
+      out, err, ok = shell.call(worktree, *command)
+      raise Refusal, "#{entry['name']}: #{command.join(' ')} failed: #{(err.empty? ? out : err).strip}" unless ok
     end
 
     def write_accepted(file)

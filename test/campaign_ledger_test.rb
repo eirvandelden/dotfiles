@@ -181,6 +181,18 @@ class CampaignLedgerTest < Minitest::Test
     assert_equal(%i[delivering awaiting_acceptance], ledger.entries.map(&:status))
   end
 
+  def test_accept_moves_each_entry_after_its_own_push_and_a_retry_takes_the_rest
+    ledger = awaiting(%w[a b c])
+    ledger.offer(%w[a b c])
+
+    assert_raises(Campaign::Refusal) { ledger.accept(shell: FailingShell.new("b")) }
+    assert_equal(%i[delivering awaiting_acceptance awaiting_acceptance], ledger.entries.map(&:status))
+    assert_match(/Status: draft/, File.read(plan_file("b")))
+
+    assert_equal(%w[eirvandelden/b eirvandelden/c], ledger.accept(shell: RecordingShell.new).map(&:name))
+    assert_equal(%i[delivering delivering delivering], ledger.entries.map(&:status))
+  end
+
   def test_accept_refuses_a_repo_outside_the_last_offer
     ledger = awaiting(%w[a b])
     ledger.offer([ "a" ])
@@ -237,6 +249,20 @@ class CampaignLedgerTest < Minitest::Test
     def call(dir, *command)
       @calls << [ dir, *command ]
       [ "", "", true ]
+    end
+  end
+
+  # Fails commit-plan in the repository whose worktree path holds the given name.
+  class FailingShell < RecordingShell
+    def initialize(name)
+      super()
+      @name = name
+    end
+
+    def call(dir, *command)
+      return [ "", "refused", false ] if command.last.end_with?("commit-plan") && dir.include?("/#{@name}/")
+
+      super
     end
   end
 
