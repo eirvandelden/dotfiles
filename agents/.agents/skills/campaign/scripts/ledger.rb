@@ -75,19 +75,23 @@ module Campaign
       new(slug, root)
     end
 
-    # True when an open campaign holds an entry for this origin and branch.
+    # True when an open campaign holds an entry for this origin and branch, and when a ledger for the
+    # branch exists but cannot be read: the merge gate fails closed.
     #: (String origin, String branch, ?root: String) -> bool
     def self.campaign_branch?(origin, branch, root: default_root)
       match = origin.match(ORIGIN)
       return false unless match
 
-      name = match.captures.join("/")
-      Dir.glob(File.join(root, branch, "ledger.json")).any? do |file|
-        JSON.parse(File.read(file))["entries"].any? { |entry| entry["name"] == name && !CLOSED.include?(entry["status"].to_sym) }
-      end
-    rescue JSON::ParserError, SystemCallError
-      false
+      Dir.glob(File.join(root, branch, "ledger.json")).any? { |file| open_entry?(file, match.captures.join("/")) }
     end
+
+    #: (String file, String name) -> bool
+    def self.open_entry?(file, name)
+      JSON.parse(File.read(file))["entries"].any? { |entry| entry["name"] == name && !CLOSED.include?(entry["status"].to_sym) }
+    rescue JSON::ParserError, SystemCallError, TypeError, NoMethodError
+      true
+    end
+    private_class_method :open_entry?
 
     # Read at call time, so a changed HOME is honoured.
     #: -> String

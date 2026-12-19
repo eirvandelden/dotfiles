@@ -148,6 +148,14 @@ class CampaignLedgerTest < Minitest::Test
     refute(Campaign::Ledger.campaign_branch?("git@github.com:eirvandelden/a.git", SLUG, root: @root))
   end
 
+  def test_campaign_branch_fails_closed_on_an_unreadable_ledger
+    create([ repo("a") ])
+    File.write(File.join(@root, SLUG, "ledger.json"), "{ half")
+
+    assert(Campaign::Ledger.campaign_branch?("git@github.com:eirvandelden/a.git", SLUG, root: @root))
+    refute(Campaign::Ledger.campaign_branch?("git@github.com:eirvandelden/a.git", "other", root: @root))
+  end
+
   def test_own_plans_entry_waits_in_awaiting_acceptance
     ledger = create([ repo("a") ])
     ledger.move("a", to: :planning)
