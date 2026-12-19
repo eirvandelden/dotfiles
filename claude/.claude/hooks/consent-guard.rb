@@ -31,6 +31,7 @@ require "json"
 require "open3"
 require "shellwords"
 require_relative "hook_bypass"
+require_relative "merge_approval"
 require_relative "remote_matcher"
 
 CONSENT_MARKER = "I_HAVE_USER_CONSENT=1 ".freeze
@@ -233,13 +234,15 @@ def lookup_flag_position(word)
 end
 
 # Rules 11 and 20 say never, so no consent marker unlocks these.
-#: (String command, Array[String] words, String working_directory) -> String?
-def never_allowed_reason(command, words, working_directory)
+#: (String command, Array[String] words, String working_directory, ?String? transcript_path) -> String?
+def never_allowed_reason(command, words, working_directory, transcript_path = nil)
   return GEM_INSTALL_REASON if installs_gems?(shell_words(command))
   return "plain --force overwrites remote history. Use --force-with-lease instead (playbook rule 20)." \
     if words.include?("--force") && !words.include?("--force-with-lease")
 
-  pull_request_reason(pull_request_words(words), working_directory)
+  nested = pull_request_words(words)
+  MergeApproval.reason(nested, transcript_path, directory: command_directories(words, working_directory).last) ||
+    pull_request_reason(nested, working_directory)
 end
 
 #: (Array[String] words, String working_directory) -> String?
@@ -601,7 +604,7 @@ working_directory = call.fetch("cwd", "")
 
 command_words = words(command)
 
-refused = never_allowed_reason(command, command_words, working_directory)
+refused = never_allowed_reason(command, command_words, working_directory, call["transcript_path"])
 if refused
   warn "Blocked: #{refused}"
   exit 2

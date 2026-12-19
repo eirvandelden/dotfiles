@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
 require "digest"
+require "json"
+require "open3"
 require_relative "isolated_git"
 require_relative "delivery_harness"
 
@@ -56,7 +58,41 @@ class CampaignAcceptanceTest < Minitest::Test
     assert(status.success?, stderr)
   end
 
+  def test_ship_with_a_ticked_token_passes_the_guard
+    campaign_ledger
+    head = "a" * 40
+    label = "Merge eirvandelden/dots#7@#{head[0, 12]}"
+
+    assert_equal(0, guard("ship --approved-head #{head}", transcript(label)).last.exitstatus)
+    assert_equal(2, guard("ship --approved-head #{head}", transcript("Merge eirvandelden/dots#8@#{head[0, 12]}")).last.exitstatus)
+    assert_equal(2, guard("ship", transcript(label)).last.exitstatus)
+  end
+
   private
+
+  def campaign_ledger
+    folder = File.join(@home, ".agents/campaigns/#{@branch}")
+    FileUtils.mkdir_p(folder)
+    File.write(File.join(folder, "ledger.json"), JSON.generate("entries" => [ { "name" => "eirvandelden/dots", "status" => "ready" } ]))
+    FileUtils.mkdir_p(File.join(@home, "bin"))
+    File.write(File.join(@home, "bin/gh"), "#!/bin/sh\necho '[{\"number\":7}]'\n")
+    FileUtils.chmod(0o755, File.join(@home, "bin/gh"))
+  end
+
+  def transcript(ticked)
+    asked = { "question" => "Which PRs merge?", "multiSelect" => true, "options" => [ { "label" => ticked } ] }
+    use = { "message" => { "content" => [ { "type" => "tool_use", "id" => "t1", "name" => "AskUserQuestion", "input" => { "questions" => [ asked ] } } ] } }
+    result = { "message" => { "content" => [ { "type" => "tool_result", "tool_use_id" => "t1" } ] }, "toolUseResult" => { "answers" => { "Which PRs merge?" => ticked } } }
+    path = File.join(@home, "transcript.jsonl")
+    File.write(path, [ use, result ].map { |line| JSON.generate(line) }.join("\n"))
+    path
+  end
+
+  def guard(command, transcript_path)
+    payload = JSON.generate(tool_name: "Bash", tool_input: { command: command }, cwd: @repo, transcript_path: transcript_path)
+    env = script_environment.merge("PATH" => "#{@home}/bin:#{ENV.fetch('PATH')}")
+    Open3.capture3(env, File.join(DeliveryHarness::REPO_ROOT, "claude/.claude/hooks/consent-guard.rb"), stdin_data: payload)
+  end
 
   def write_plan(body:, deviations: "none")
     digest = Digest::SHA256.hexdigest(File.read(@reference))[0, 12]

@@ -15,7 +15,6 @@ module Campaign
   class Refusal < StandardError; end
 
   class Ledger
-    ROOT = File.join(Dir.home, ".agents/campaigns")
     STATUSES = %i[queued adopted planning awaiting_acceptance delivering ready fixing_ci blocked_ci merged dropped].freeze
     HOLDING = %i[adopted planning awaiting_acceptance delivering fixing_ci].freeze # count toward the limit
     CLOSED = %i[merged dropped].freeze
@@ -60,7 +59,7 @@ module Campaign
     # fixes_ci: true marks a campaign whose own change fixes CI: its entries never enter fixing_ci.
     # Adopted entries may exceed the limit; new dispatches then wait.
     #: (String slug, repos: Array[String], mode: Symbol, ?fixes_ci: bool, ?adopted: Hash[String, String], ?limit: Integer, ?root: String) -> Ledger
-    def self.create(slug, repos:, mode:, fixes_ci: false, adopted: {}, limit: 10, root: ROOT)
+    def self.create(slug, repos:, mode:, fixes_ci: false, adopted: {}, limit: 10, root: default_root)
       raise Refusal, "unknown mode #{mode}" unless %i[reference own_plans].include?(mode)
       raise Refusal, "campaign #{slug} already exists" if File.exist?(path_for(slug, root))
 
@@ -70,7 +69,7 @@ module Campaign
     end
 
     #: (String slug, ?root: String) -> Ledger
-    def self.open(slug, root: ROOT)
+    def self.open(slug, root: default_root)
       raise Refusal, "no campaign #{slug}" unless File.exist?(path_for(slug, root))
 
       new(slug, root)
@@ -78,7 +77,7 @@ module Campaign
 
     # True when an open campaign holds an entry for this origin and branch.
     #: (String origin, String branch, ?root: String) -> bool
-    def self.campaign_branch?(origin, branch, root: ROOT)
+    def self.campaign_branch?(origin, branch, root: default_root)
       match = origin.match(ORIGIN)
       return false unless match
 
@@ -89,6 +88,10 @@ module Campaign
     rescue JSON::ParserError, SystemCallError
       false
     end
+
+    # Read at call time, so a changed HOME is honoured.
+    #: -> String
+    def self.default_root = File.join(Dir.home, ".agents/campaigns")
 
     #: (String slug, String root) -> String
     def self.path_for(slug, root) = File.join(root, slug, "ledger.json")
