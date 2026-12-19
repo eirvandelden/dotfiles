@@ -196,8 +196,10 @@ module DeliveryHarness
     stub_response("gh repo view", { "stdout" => '{"nameWithOwner":"eirvandelden/dots"}', "jq_stdout" => "eirvandelden/dots\n" })
   end
 
-  def existing_pr(draft: true)
-    stub_response("gh pr list", { "stdout" => JSON.generate([ { number: 7, url: PR_URL, isDraft: draft } ]) })
+  def existing_pr(draft: true, head: nil)
+    pr = { number: 7, url: PR_URL, isDraft: draft }
+    pr[:headRefOid] = head if head
+    stub_response("gh pr list", { "stdout" => JSON.generate([ pr ]) })
   end
 
   def git(*arguments)
