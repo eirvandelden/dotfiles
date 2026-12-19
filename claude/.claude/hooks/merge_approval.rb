@@ -55,6 +55,7 @@ module MergeApproval
     previous = words.take(index).reverse.drop_while { |word| word.start_with?("-") }.first
     !!previous && INTERPRETERS.include?(File.basename(previous))
   end
+  private_class_method :directory_at, :ship_call?, :interpreter_script?
 
   #: (Array[String] words, Integer index) -> bool
   def command_position?(words, index)
