@@ -123,7 +123,10 @@ class MergeApprovalTest < Minitest::Test
     commands = [ "gh pr merge -R eirvandelden/clocky 12", "gh pr merge 12 --repo=EirVandelden/Clocky --squash",
                  "curl -X PUT https://api.github.com/repos/eirvandelden/clocky/pulls/12/merge",
                  "gh pr merge 7 -R eirvandelden/clocky; echo ok", "(gh pr merge 7 -R eirvandelden/clocky)",
-                 "gh pr merge 7 --repo eirvandelden/clocky|cat", "gh pr merge 7 -R https://github.com/eirvandelden/clocky;" ]
+                 "gh pr merge 7 --repo eirvandelden/clocky|cat", "gh pr merge 7 -R https://github.com/eirvandelden/clocky;",
+                 "GH_REPO=eirvandelden/clocky gh pr merge 7", "env GH_REPO=eirvandelden/clocky gh pr merge 7 --merge",
+                 "export GH_REPO=eirvandelden/clocky && gh pr merge 7",
+                 "GH_REPO=eirvandelden/clocky gh api -X PUT repos/{owner}/{repo}/pulls/7/merge" ]
     write_ledger(slug: "release", name: "eirvandelden/clocky", status: "ready")
     commands.each { |command| assert_match(%r{eirvandelden/clocky}i, reason(command, nil, directory: "/"), command) }
 

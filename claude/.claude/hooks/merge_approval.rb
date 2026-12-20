@@ -23,8 +23,8 @@ module MergeApproval
   GH_API = /\bgh\s+api\b/
   CD_TARGET = /(?<![A-Za-z0-9_-])(?:cd|pushd)(?:[ \t]+([^\s;&|()]+))?/
   PLAIN_PATH = /\A#{PATH}\z/
-  # The repository a merge names, wherever it runs: gh pr merge -R/--repo, or any merge API path.
-  REPO_FLAG = %r{(?<![A-Za-z0-9_-])(?:-R|--repo)(?:=|\s+)["']?(?:[^\s"'/]+/)??([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?![A-Za-z0-9_.-])}
+  # The repository a merge names, wherever it runs: gh pr merge -R/--repo, GH_REPO=, or any merge API path.
+  REPO_FLAG = %r{(?:(?<![A-Za-z0-9_-])(?:-R|--repo)(?:=|\s+)|(?<![A-Za-z0-9_])GH_REPO=)["']?(?:[^\s"'/]+/)??([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?![A-Za-z0-9_.-])}
   API_MERGE = %r{repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pulls/\d+/merge}
   # A pull request or repository URL, which gh pr merge and -R/--repo also take.
   GITHUB_URL = %r{github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?![A-Za-z0-9_.-])}i
@@ -50,7 +50,7 @@ module MergeApproval
   #: (String command) -> String?
   def named_reason(command)
     named = command.scan(API_MERGE).flatten
-    named += (command.scan(REPO_FLAG) + command.scan(GITHUB_URL)).flatten if command.match?(GH_MERGE)
+    named += (command.scan(REPO_FLAG) + command.scan(GITHUB_URL)).flatten if gh_merge?(command)
     open = named.empty? ? [] : open_campaign_repositories
     name = named.find { |repository| open.nil? || open.include?(repository.downcase.delete_suffix(".git")) }
     "#{name} has an open campaign entry: #{REFUSAL}" if name
@@ -76,7 +76,13 @@ module MergeApproval
 
   #: (String command) -> bool
   def merge_text?(command)
-    command.match?(SHIP_WORD) || command.match?(GH_MERGE) || (command.match?(GH_API) && command.include?("/merge"))
+    command.match?(SHIP_WORD) || gh_merge?(command)
+  end
+
+  # gh pr merge, or a gh api call on a merge path.
+  #: (String command) -> bool
+  def gh_merge?(command)
+    command.match?(GH_MERGE) || (command.match?(GH_API) && command.include?("/merge"))
   end
 
   #: (String command, String directory) -> String?
@@ -206,7 +212,7 @@ module MergeApproval
     nil
   end
 
-  private_class_method :exact_reason, :named_reason, :open_campaign_repositories, :merge_text?, :other_reason, :unresolved_reason, :directories, :expand,
+  private_class_method :exact_reason, :named_reason, :open_campaign_repositories, :merge_text?, :gh_merge?, :other_reason, :unresolved_reason, :directories, :expand,
                        :campaign_exists?, :names_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
                        :ticked_labels, :entry_labels, :parse, :ask_use?, :answered, :ticked, :git
 end
