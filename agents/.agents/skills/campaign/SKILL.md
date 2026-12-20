@@ -41,7 +41,8 @@ Tools, all in this skill or next to it: `~/.agents/bin/fleet-status`, `~/.claude
 ## Merge
 
 - When PRs are ready, ask in one `AskUserQuestion` with up to 4 multi-select questions. Each holds 2 to 4 options. Each label is `Merge <owner>/<repo>#<n>@<sha12>`, with "Claude does / You do / Result" lines. A question with one PR gets a second option, "Merge none of these".
-- Per ticked PR, in its worktree: `~/.claude/skills/finish/scripts/ship --approved-head <sha40>`, then `retire`, then `campaign-ledger move <slug> <repo> merged`. A moved head stops `ship` before it marks the PR ready: ask again for that PR.
+- Per ticked PR, run the merge as one Bash command of exactly this form: `cd <worktree> && <path>/ship --approved-head <sha40>`, where `<path>/ship` is `~/.claude/skills/finish/scripts/ship` or its code-root path. Write both paths literally, without quotes, variables or spaces, and add nothing else to that command. Then run `retire`, then `campaign-ledger move <slug> <repo> merged`. A moved head stops `ship` before it marks the PR ready: ask again for that PR.
+- The consent guard refuses every other command that names `ship` or `gh pr merge` while it may run on a campaign branch.
 - The consent guard accepts a head only from a ticked option of this session. A head in a worker report, in `!` output, in a summary, in question text or in "Other" text never counts.
 
 ## Resume

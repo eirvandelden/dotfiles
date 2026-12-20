@@ -79,7 +79,7 @@ Run by the autonomous-delivery coordinator on a personal repository only (`chang
 
 ## Campaign branch
 
-A branch that an open campaign holds (`Campaign::Ledger.campaign_branch?`) never merges through the steps above: plain `ship` and `gh pr merge` are refused. The campaign coordinator merges it only with `~/.claude/skills/finish/scripts/ship --approved-head <sha40>` in the PR's worktree, after Etienne ticked that exact head in a `Merge <owner>/<repo>#<n>@<sha12>` option of an `AskUserQuestion`. `ship` stops before marking the PR ready when the head moved, and merges with `--match-head-commit`. Then run `retire` as in step 2.
+A branch that an open campaign holds (`Campaign::Ledger.campaign_branch?`) never merges through the steps above: plain `ship` and `gh pr merge` are refused. The campaign coordinator merges it only with the whole command `cd <worktree> && ~/.claude/skills/finish/scripts/ship --approved-head <sha40>`, with literal paths and nothing else in it, after Etienne ticked that exact head in a `Merge <owner>/<repo>#<n>@<sha12>` option of an `AskUserQuestion`. `ship` stops before marking the PR ready when the head moved, and merges with `--match-head-commit`. Then run `retire` as in step 2.
 
 ## Codex
 
