@@ -141,6 +141,21 @@ type = "command"
 command = '"$HOME/.local/bin/herdr-app-agents" record codex || true'
 timeout = 10
 
+# Refreshes the live list of the core and records this session when its record is missing or stale. Silent outside herdr-app.
+[[hooks.UserPromptSubmit]]
+
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = '"$HOME/.local/bin/herdr-app-agents" refresh codex >/dev/null 2>&1 || true'
+timeout = 10
+
+[[hooks.Stop]]
+
+[[hooks.Stop.hooks]]
+type = "command"
+command = '"$HOME/.local/bin/herdr-app-agents" refresh codex >/dev/null 2>&1 || true'
+timeout = 10
+
 [hooks.state]
 
 [hooks.state."/Users/etienne.vandelden/.codex/hooks.json:session_start:0:0"]
