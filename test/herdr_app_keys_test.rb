@@ -444,6 +444,12 @@ class HerdrAppKeysTest < Minitest::Test
   # The names of the third-party mods that packages.conf installs (HERDR_APP_MODS, `<name>=<owner>/<repo>:<path>`).
   #: -> Array[String]
   def installed_mods
+    @installed_mods ||= read_installed_mods
+  end
+
+  # packages.conf, sourced in a fresh bash: once per test, through installed_mods.
+  #: -> Array[String]
+  def read_installed_mods
     stdout, status = Open3.capture2("bash", "-c", %(source "$0"; printf "%s\\n" "${HERDR_APP_MODS[@]}"), PACKAGES)
     assert_predicate(status, :success?, "packages.conf does not source")
     stdout.lines(chomp: true).map { |entry| entry.split("=", 2).first }
