@@ -1242,7 +1242,7 @@ end
     _, stderr, status = run_guard("gh pr merge 7 --merge")
 
     assert_equal(2, status.exitstatus)
-    assert_match(/campaign branch merges only through ship --approved-head/, stderr)
+    assert_match(/campaign branch merges only through the exact command/, stderr)
   end
 
   def test_the_consent_marker_does_not_lift_the_campaign_gate
@@ -1263,19 +1263,25 @@ end
     assert_match(/campaign/, stderr)
   end
 
-  def test_gates_a_ship_glued_to_an_operator
+  # Any command but the exact form that names ship or gh pr merge, round 1 to 5 bypasses included.
+  def test_refuses_every_form_but_the_exact_one_on_a_campaign_branch
     campaign_branch
+    head = "a" * 40
 
-    _, stderr, status = run_guard("cat x&&ship --approved-head #{'a' * 40}")
+    [ "cat x&&ship --approved-head #{head}", "echo \"$(ship --approved-head #{head})\"",
+      "gh pr merge 5 && cd /tmp", "\"/tmp/a b/ship\" --approved-head #{head}",
+      "sh -c 'cd /tmp && /x/ship --approved-head #{head}'" ].each do |command|
+      _, stderr, status = run_guard(command)
 
-    assert_equal(2, status.exitstatus)
-    assert_match(/no transcript|no ticked option/, stderr)
+      assert_equal(2, status.exitstatus, command)
+      assert_match(/campaign branch merges only through the exact command/, stderr, command)
+    end
   end
 
   def test_refuses_codex_ship_approved_head
     campaign_branch
 
-    _, stderr, status = run_codex_guard("ship --approved-head #{'a' * 40}")
+    _, stderr, status = run_codex_guard("/x/finish/scripts/ship --approved-head #{'a' * 40}")
 
     assert_equal(2, status.exitstatus)
     assert_match(/no transcript/, stderr)

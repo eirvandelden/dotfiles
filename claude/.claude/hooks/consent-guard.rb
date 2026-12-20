@@ -136,13 +136,16 @@ BUNDLER_INFO_FLAGS = %w[-v --version -h --help].freeze
 BUNDLER_COMMANDS = %w[add audit binstubs c check clean config console doctor e env ex exe exec fund gem help
                       info init inject issue licenses list lock ls open outdated platform plugin
                       pristine remove show tree update version viz].freeze
-COMMAND_PREFIXES = MergeApproval::COMMAND_PREFIXES
+COMMAND_PREFIXES = %w[env exec nice nohup sudo time timeout].freeze
 RV_RUN = %w[run r].freeze
-SHELL_KEYWORDS = MergeApproval::SHELL_KEYWORDS
-SEPARATORS = MergeApproval::SEPARATORS
+SHELL_KEYWORDS = %w[! { do elif else if then until while].freeze
+SEPARATORS = %w[; & | ( ) `].freeze
 LOOKUP_FLAG = /\A-[a-zA-Z]*[vV]/
-ENV_ASSIGNMENT = MergeApproval::ENV_ASSIGNMENT
-DURATION = MergeApproval::DURATION
+ENV_ASSIGNMENT = /\A\w+=/
+DURATION = /\A\d+(?:\.\d+)?[smhd]?\z/
+# Shells whose -c script the guard opens, and the flag that carries it.
+NESTED_SHELLS = %w[sh bash zsh dash ksh].freeze
+SCRIPT_FLAG = /\A-[A-Za-z]*c[A-Za-z]*\z/
 # A heredoc operator, the rest of its line, then the body up to the delimiter line.
 HEREDOC = /((?<!<)<<-?[ \t]*(['"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$/m
 # Quoted text and escapes stay whole. A line continuation, a comment (a # that starts a
@@ -240,9 +243,8 @@ def never_allowed_reason(command, words, working_directory, transcript_path = ni
   return "plain --force overwrites remote history. Use --force-with-lease instead (playbook rule 20)." \
     if words.include?("--force") && !words.include?("--force-with-lease")
 
-  nested = pull_request_words(words)
-  MergeApproval.reason(nested, transcript_path, directory: working_directory) ||
-    pull_request_reason(nested, working_directory)
+  MergeApproval.reason(command, transcript_path, directory: working_directory) ||
+    pull_request_reason(pull_request_words(words), working_directory)
 end
 
 #: (Array[String] words, String working_directory) -> String?
@@ -317,7 +319,7 @@ def change_slug(branch)
   branch.sub(%r{\A[^/]+/}, "")
 end
 
-# The words, plus the words inside the script of any `sh -c`, `bash -c` or other MergeApproval::SHELLS shell.
+# The words, plus the words inside the script of any `sh -c`, `bash -c` or other NESTED_SHELLS shell.
 #: (Array[String] words) -> Array[String]
 def pull_request_words(words)
   words + words.each_with_index.flat_map { |word, index| nested_shell_words(word, words.drop(index + 1)) }
@@ -325,9 +327,9 @@ end
 
 #: (String word, Array[String] rest) -> Array[String]
 def nested_shell_words(word, rest)
-  return [] unless MergeApproval::SHELLS.include?(File.basename(word))
+  return [] unless NESTED_SHELLS.include?(File.basename(word))
 
-  flag = rest.index { |argument| argument.match?(MergeApproval::SCRIPT_FLAG) }
+  flag = rest.index { |argument| argument.match?(SCRIPT_FLAG) }
   script = rest[flag + 1] if flag
   script ? words(script) : []
 end

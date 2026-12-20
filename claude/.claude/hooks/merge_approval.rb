@@ -1,175 +1,86 @@
-# Gate for merging a campaign pull request. The consent guard calls it for every `ship` and
-# `gh pr merge` in a command. A campaign branch (Campaign::Ledger.campaign_branch?) merges only
-# through `ship --approved-head <sha40>`, and that head must appear in an option Etienne ticked in
-# an AskUserQuestion of this session: a tool_result without is_error, matched to its tool_use by id,
-# whose structured answer holds the exact option label "Merge <owner>/<repo>#<n>@<sha12>". Worker
-# reports, `!` output, summaries, question text and "Other" text never count.
+# Gate for merging a campaign pull request. The consent guard calls it with every raw command. A
+# campaign branch (Campaign::Ledger.campaign_branch?) merges only through one exact command:
+#
+#   [cd <path> && ]<path>/ship --approved-head <sha40>
+#
+# and that head must appear in an option Etienne ticked in an AskUserQuestion of this session: a
+# tool_result without is_error, matched to its tool_use by id, whose structured answer holds the exact
+# option label "Merge <owner>/<repo>#<n>@<sha12>". Worker reports, `!` output, summaries, question
+# text and "Other" text never count. The gate parses no shell: any other command that names ship,
+# gh pr merge or a gh api merge is refused when a directory it may run in is on a campaign branch.
 require "json"
 require "open3"
-require "shellwords"
 require_relative "../skills/campaign/scripts/ledger"
 
 module MergeApproval
-  SHA = /\A\h{40}\z/
-  # Words that run the next word as a command; the consent guard uses the same list.
-  COMMAND_PREFIXES = %w[env exec nice nohup sudo time timeout].freeze
-  DURATION = /\A\d+(?:\.\d+)?[smhd]?\z/
-  # Words that start a new command; the consent guard uses the same two lists.
-  SHELL_KEYWORDS = %w[! { do elif else if then until while].freeze
-  SEPARATORS = %w[; & | ( ) `].freeze
-  COMMAND_ENDS = (SEPARATORS + SHELL_KEYWORDS + %w[} fi done for case esac]).freeze
-  # Split out of a word without whitespace: ( ) ` anywhere, so `$(ship` ends a command, and
-  # ; & | { } only at its edges, so `x;` does but quoted `a|ship` does not.
-  SUBSTITUTION = /([()`])/
-  EDGE = /\A([;&|{}]*)(.*?)([;&|{}]*)\z/m
-  # Shells whose -c script the gate opens; the consent guard uses the same list.
-  SHELLS = %w[sh bash zsh dash ksh].freeze
-  ENV_ASSIGNMENT = /\A\w+=/
-  SCRIPT_FLAG = /\A-[A-Za-z]*c[A-Za-z]*\z/
-  # Commands that only read a file they name. git stays out: an alias can run a shell.
-  # less is out too: LESSOPEN='|cmd' less x runs a command.
-  READ_ONLY = %w[cat head tail grep rg wc ls file stat diff rubocop shellcheck echo printf].freeze
-  CD = /\A(?:cd|pushd)\z/
+  PATH = %r{[A-Za-z0-9_./~-]+}
+  EXACT = %r{\A(?:cd (#{PATH}) && )?#{PATH}/ship --approved-head ([0-9a-f]{40})\z}
+  SHIP_WORD = /(?<![A-Za-z0-9_-])ship(?![A-Za-z0-9_-])/
+  GH_MERGE = /\bgh\s+pr\s+merge\b/
+  GH_API = /\bgh\s+api\b/
+  CD_TARGET = /(?<![A-Za-z0-9_-])(?:cd|pushd)(?:[ \t]+([^\s;&|()]+))?/
+  PLAIN_PATH = /\A#{PATH}\z/
+  REFUSAL = "a campaign branch merges only through the exact command " \
+            "`[cd <path> && ]<path>/ship --approved-head <sha40>`, after Etienne ticked that head.".freeze
 
   module_function
 
-  # directory is where the command starts; each ship runs in the directory of the `cd` before it.
-  #: (Array[String] words, String? transcript_path, ?directory: String) -> String?
-  def reason(words, transcript_path, directory: Dir.pwd)
-    words = tokens(opened(words))
-    windows(words).filter_map { |index, window| ship_reason(window, transcript_path, directory_at(words, index, directory)) }.first ||
-      merge_reason(words, directory_at(words, words.size, directory))
+  # command is the raw command; directory is where it starts.
+  #: (String command, String? transcript_path, ?directory: String) -> String?
+  def reason(command, transcript_path, directory: Dir.pwd)
+    exact = command.strip.match(EXACT)
+    return exact_reason(exact, transcript_path, directory) if exact
+    return unless merge_text?(command)
+
+    other_reason(command, directory)
   end
 
-  # Each ship call, as its index in the words, with every nested shell script opened and split at
-  # every command boundary, and the rest of its command. Fails closed: every `ship` or path that
-  # ends in /ship counts, unless its command is read-only, such as `cat` or `grep`. A quoted word
-  # with whitespace never runs as a command, so it never counts.
-  #: (Array[String] words) -> Array[[Integer, Array[String]]]
-  def ship_windows(words) = windows(tokens(opened(words)))
-
-  #: (Array[String] words) -> Array[[Integer, Array[String]]]
-  def windows(words)
-    commands(words).flat_map do |command|
-      next [] if READ_ONLY.include?(command_word(command.map(&:first)))
-
-      command.each_with_index.filter_map do |(word, index), position|
-        [ index, command.drop(position + 1).map(&:first) ] if ship_word?(word)
-      end
-    end
+  #: (MatchData exact, String? transcript_path, String directory) -> String?
+  def exact_reason(exact, transcript_path, directory)
+    target = exact[1] ? expand(exact[1], directory) : directory
+    ticked_reason(exact[2], transcript_path, target) if campaign?(target)
   end
 
-  #: (String word) -> bool
-  def ship_word?(word)
-    (word == "ship" || word.end_with?("/ship")) && !word.match?(/\s/)
+  #: (String command) -> bool
+  def merge_text?(command)
+    command.match?(SHIP_WORD) || command.match?(GH_MERGE) || (command.match?(GH_API) && command.include?("/merge"))
   end
 
-  # The words, then the words of each `sh -c` script and of each assignment's value, such as
-  # LESSOPEN='|cmd', which the command may run: each as a command of its own.
-  #: (Array[String] words) -> Array[String]
-  def opened(words)
-    words + words.each_with_index.flat_map { |word, index| nested_script(word, words.drop(index + 1)) }
+  #: (String command, String directory) -> String?
+  def other_reason(command, directory)
+    targets = command.scan(CD_TARGET).map { |(target)| target || "~" }
+    unresolved = targets.reject { |target| target.match?(PLAIN_PATH) }
+    return unresolved_reason(unresolved.first) if unresolved.any? && campaign_exists?
+
+    directories(targets, directory).any? { |path| campaign?(path) || names_campaign_branch?(command, path) } ? REFUSAL : nil
   end
 
-  #: (String word, Array[String] rest) -> Array[String]
-  def nested_script(word, rest)
-    script = word.sub(ENV_ASSIGNMENT, "") if word.match?(ENV_ASSIGNMENT)
-    script ||= shell_script(word, rest)
-    script ? [ ";", *opened(script_words(script)) ] : []
+  #: (String target) -> String
+  def unresolved_reason(target)
+    "cannot tell which directory `cd #{target}` names, and a campaign exists: write plain cd paths. #{REFUSAL}"
   end
 
-  #: (String word, Array[String] rest) -> String?
-  def shell_script(word, rest)
-    return unless SHELLS.include?(File.basename(word))
-
-    flag = rest.index { |argument| argument.match?(SCRIPT_FLAG) }
-    rest[flag + 1] if flag
+  # The start directory, then each cd target, both after the targets before it and on its own.
+  #: (Array[String] targets, String directory) -> Array[String]
+  def directories(targets, directory)
+    chained = targets.each_with_object([ directory ]) { |target, found| found << expand(target, found.last) }
+    (chained + targets.map { |target| expand(target, directory) }).uniq
   end
 
-  # A script's words with every operator a word of its own, quoted or not: inside a nested script
-  # the gate fails closed.
-  #: (String script) -> Array[String]
-  def script_words(script)
-    spaced = script.gsub(/(&&|\|\||[;&|\n])/) { " #{Regexp.last_match(1).tr("\n", ";")} " }
-    Shellwords.split(spaced)
-  rescue ArgumentError
-    spaced.split
+  #: (String path, String directory) -> String
+  def expand(path, directory)
+    File.expand_path(path.sub(/\A~(?=\/|\z)/, Dir.home), directory)
   end
 
-  #: (Array[String] words) -> Array[String]
-  def tokens(words)
-    words.flat_map { |word| word.match?(/\s/) ? [ word ] : split_word(word) }
+  #: -> bool
+  def campaign_exists?
+    Dir.glob(File.join(Campaign::Ledger.default_root, "*", "ledger.json")).any?
   end
 
-  #: (String word) -> Array[String]
-  def split_word(word)
-    word.split(SUBSTITUTION).reject(&:empty?).flat_map do |piece|
-      leading, middle, trailing = piece.match(EDGE).captures
-      [ *leading.chars, middle, *trailing.chars ].reject(&:empty?)
-    end
-  end
-
-  # The commands, each as its words with their index, without the words that end or start one.
-  #: (Array[String] words) -> Array[Array[[String, Integer]]]
-  def commands(words)
-    words.each_with_index.chunk { |word, _index| COMMAND_ENDS.include?(word) ? :_separator : true }.map(&:last)
-  end
-
-  # The first word after leading assignments and prefixes such as `sudo -u root` or `timeout 60`.
-  #: (Array[String] command) -> String?
-  def command_word(command)
-    index = 0
-    index += 1 while index < command.size && prefix_word?(command[index], index.zero? ? nil : command[index - 1])
-    command[index]
-  end
-
-  # A prefix command, an assignment, a flag, a duration, or the value after a flag.
-  #: (String word, String? previous) -> bool
-  def prefix_word?(word, previous)
-    return true if COMMAND_PREFIXES.include?(word) || word == "command" || word.include?("=")
-
-    !previous.nil? && (word.start_with?("-") || word.match?(DURATION) || previous.start_with?("-"))
-  end
-
-  # The directory after every `cd` or `pushd` target before the word at index.
-  #: (Array[String] words, Integer index, String directory) -> String
-  def directory_at(words, index, directory)
-    targets = words.take(index).each_cons(2).filter_map { |word, target| target if word.match?(CD) && !COMMAND_ENDS.include?(target) }
-    targets.reduce(directory) { |current, target| File.expand_path(target, current) }
-  end
-
-  #: (Array[String] window, String? transcript_path, String directory) -> String?
-  def ship_reason(window, transcript_path, directory)
-    return "--approved-head=<sha> is refused: write --approved-head <sha40> as two words." if window.any? { |word| word.start_with?("--approved-head=") }
-
-    index = window.index("--approved-head")
-    return plain_ship_reason(directory) unless index
-
-    head = window[index + 1].to_s
-    return "--approved-head needs a whole 40-hex head." unless head.match?(SHA)
-
-    ticked_reason(head, transcript_path, directory)
-  end
-
-  #: (String directory) -> String?
-  def plain_ship_reason(directory)
-    return unless campaign?(directory)
-
-    "this branch belongs to a campaign: it merges only with ship --approved-head <sha40>, after Etienne ticked it."
-  end
-
-  #: (Array[String] words, String directory) -> String?
-  def merge_reason(words, directory)
-    return unless words.each_cons(2).include?([ "pr", "merge" ]) && words.any? { |word| word.match?(%r{(?:\A|/)gh\z}) }
-    return unless campaign?(directory) || named_campaign_branch?(words, directory)
-
-    "a campaign branch merges only through ship --approved-head <sha40>, never gh pr merge."
-  end
-
-  #: (Array[String] words, String directory) -> bool
-  def named_campaign_branch?(words, directory)
+  #: (String command, String directory) -> bool
+  def names_campaign_branch?(command, directory)
     origin = git(directory, "remote", "get-url", "origin")
-    origin ? words.any? { |word| Campaign::Ledger.campaign_branch?(origin, word) } : false
+    origin ? command.split.any? { |word| Campaign::Ledger.campaign_branch?(origin, word) } : false
   end
 
   #: (String directory) -> bool
@@ -262,7 +173,7 @@ module MergeApproval
     nil
   end
 
-  private_class_method :windows, :ship_word?, :opened, :nested_script, :shell_script, :script_words, :split_word, :tokens, :commands, :command_word, :prefix_word?, :directory_at, :ship_reason, :plain_ship_reason,
-                       :merge_reason, :named_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
+  private_class_method :exact_reason, :merge_text?, :other_reason, :unresolved_reason, :directories, :expand,
+                       :campaign_exists?, :names_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
                        :ticked_labels, :entry_labels, :parse, :ask_use?, :answered, :ticked, :git
 end

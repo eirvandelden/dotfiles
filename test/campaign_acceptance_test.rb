@@ -63,8 +63,8 @@ class CampaignAcceptanceTest < Minitest::Test
     head = "a" * 40
     label = "Merge eirvandelden/dots#7@#{head[0, 12]}"
 
-    assert_equal(0, guard("ship --approved-head #{head}", transcript(label)).last.exitstatus)
-    assert_equal(2, guard("ship --approved-head #{head}", transcript("Merge eirvandelden/dots#8@#{head[0, 12]}")).last.exitstatus)
+    assert_equal(0, guard("~/.claude/skills/finish/scripts/ship --approved-head #{head}", transcript(label)).last.exitstatus)
+    assert_equal(2, guard("~/.claude/skills/finish/scripts/ship --approved-head #{head}", transcript("Merge eirvandelden/dots#8@#{head[0, 12]}")).last.exitstatus)
     assert_equal(2, guard("ship", transcript(label)).last.exitstatus)
   end
 
