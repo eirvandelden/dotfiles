@@ -134,7 +134,8 @@ class MergeApprovalTest < Minitest::Test
   def test_refuses_a_merge_that_names_an_open_campaign_repository_by_url
     commands = [ "gh pr merge https://github.com/eirvandelden/dots/pull/7 --merge",
                  "gh pr merge --repo https://github.com/eirvandelden/dots 7 --merge",
-                 "gh pr merge github.com/EirVandelden/Dots.git/pull/7" ]
+                 "gh pr merge github.com/EirVandelden/Dots.git/pull/7", "gh pr merge 7 -R GITHUB.COM/eirvandelden/dots",
+                 "gh pr merge https://GitHub.com/eirvandelden/dots/pull/7" ]
     write_ledger(slug: "release", name: "eirvandelden/dots", status: "ready")
     commands.each { |command| assert_match(%r{eirvandelden/dots}i, reason(command, nil, directory: "/"), command) }
 
