@@ -24,10 +24,10 @@ module MergeApproval
   CD_TARGET = /(?<![A-Za-z0-9_-])(?:cd|pushd)(?:[ \t]+([^\s;&|()]+))?/
   PLAIN_PATH = /\A#{PATH}\z/
   # The repository a merge names, wherever it runs: gh pr merge -R/--repo, or any merge API path.
-  REPO_FLAG = %r{(?<![A-Za-z0-9_-])(?:-R|--repo)(?:=|\s+)["']?(?:[^\s"'/]+/)??([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?=["'\s]|\z)}
+  REPO_FLAG = %r{(?<![A-Za-z0-9_-])(?:-R|--repo)(?:=|\s+)["']?(?:[^\s"'/]+/)??([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?![A-Za-z0-9_.-])}
   API_MERGE = %r{repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pulls/\d+/merge}
   # A pull request or repository URL, which gh pr merge and -R/--repo also take.
-  GITHUB_URL = %r{github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?=[/"'\s]|\z)}
+  GITHUB_URL = %r{github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?![A-Za-z0-9_.-])}
   REFUSAL = "a campaign branch merges only through the exact command " \
             "`[cd <path> && ]<path>/ship --approved-head <sha40>`, after Etienne ticked that head. " \
             "Its deliver step runs only the exact command `[cd <path> && ][<path>/]ship --no-merge`, " \

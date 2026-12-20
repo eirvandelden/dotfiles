@@ -121,7 +121,9 @@ class MergeApprovalTest < Minitest::Test
 
   def test_refuses_a_merge_that_names_an_open_campaign_repository_anywhere
     commands = [ "gh pr merge -R eirvandelden/clocky 12", "gh pr merge 12 --repo=EirVandelden/Clocky --squash",
-                 "curl -X PUT https://api.github.com/repos/eirvandelden/clocky/pulls/12/merge" ]
+                 "curl -X PUT https://api.github.com/repos/eirvandelden/clocky/pulls/12/merge",
+                 "gh pr merge 7 -R eirvandelden/clocky; echo ok", "(gh pr merge 7 -R eirvandelden/clocky)",
+                 "gh pr merge 7 --repo eirvandelden/clocky|cat", "gh pr merge 7 -R https://github.com/eirvandelden/clocky;" ]
     write_ledger(slug: "release", name: "eirvandelden/clocky", status: "ready")
     commands.each { |command| assert_match(%r{eirvandelden/clocky}i, reason(command, nil, directory: "/"), command) }
 
