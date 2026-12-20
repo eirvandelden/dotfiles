@@ -77,7 +77,7 @@ Etienne cannot drive one change across many personal repositories from one place
 - `ship --approved-head <sha>` is refused when the head appears only in a worker's `hc send` report, in `!` command output, in a compaction summary, in the question text or in "Other" text — anywhere but a ticked option.
 - Plain `ship` and `gh pr merge` on a campaign branch are refused; `/finish` outside a campaign works as before.
 - A Codex campaign coordinator never merges; it tells Etienne to run `$finish` in each ready worktree.
-- The fix-CI campaign runs end to end on this worktree's code: discovery filtered on a red `main`, Etienne confirms, plans accepted in batches, PRs ticked and merged; it leaves every confirmed repository green and merged, or `dropped`/`blocked_ci` with a stated reason.
+- The fix-CI campaign runs end to end on this worktree's code: discovery filtered on a red `main`, Etienne confirms, plans accepted in batches, PRs ticked and merged; it leaves every confirmed repository green and merged, or `dropped`/`blocked_ci` with a stated reason. Delivery needs at least one of those merges; the rest may finish after it (see Decisions).
 
 ## Decisions
 
@@ -105,6 +105,7 @@ Etienne cannot drive one change across many personal repositories from one place
 - The acceptance run is a fix-CI campaign over the personal repositories with a red `main`, replacing the release-on-merge run; release-on-merge runs after the merge — no reason given.
 - Campaigns may run without a reference plan ("own plans" mode): each repository worker writes its own autonomous plan with its own critique, and Etienne accepts closed plans in batches ("accepted" for all shown, "accepted <repo>" for one) — no fake reference that every plan deviates from.
 - Replace the merge gate's shell parser with one exact command form; any other command on a campaign branch that names `ship` or a merge is refused (2026-12-20, after five review rounds) — each parser fix opened a new leak.
+- Deliver after the campaign has merged at least one repository through the ticked batch merge; the other repositories are named as in progress (2026-12-20) — the merge gate gets live proof without waiting days for six repositories.
 
 ## Open questions
 
@@ -460,7 +461,7 @@ Not checked: dotfiles has no Steepfile or Gemfile, so no Steep check runs; signa
 - `/finish` outside a campaign is unchanged → `test/ship_test.rb` existing merge tests stay green
 - A Codex coordinator never merges → `test/consent_guard_test.rb` `test_refuses_codex_ship_approved_head`
 - Own-plans acceptance moves only closed plans → `test/campaign_ledger_test.rb` `test_own_plans_entry_waits_in_awaiting_acceptance`, and check: acceptance run, "accepted" and "accepted <repo>" each commit exactly the plans named
-- Fix-CI campaign end to end → check: `fleet-status --campaign <slug>` shows every entry `merged`, `dropped` or `blocked_ci` with a reason, and `fleet-status` shows those repositories' `main` green; recorded with `delivery-evidence record --kind check`
+- Fix-CI campaign end to end → check: at least one repository merged through the ticked batch merge (`ship --approved-head`), its `main` green in `fleet-status`, and every other entry named with its current status; recorded with `delivery-evidence record --kind check`. The rest of the campaign finishes after delivery
 - Invariant: transitions follow the table, enforced by `Ledger#move` → `test/campaign_ledger_test.rb` `test_refuses_a_transition_outside_the_table`
 - Invariant: `ready` needs a 40-hex head; `dropped`/`blocked_ci` need a reason, enforced by `Ledger#move` → `test/campaign_ledger_test.rb` `test_ready_needs_a_full_head`, `test_drop_needs_a_reason`
 - Invariant: only personal repositories, enforced by `Ledger.create` → `test/campaign_ledger_test.rb` `test_refuses_a_work_repository`
