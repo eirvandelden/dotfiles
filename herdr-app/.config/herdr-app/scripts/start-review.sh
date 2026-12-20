@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # start-review.sh
 #
-# Opens a Claude reviewer in herdr-app as the next column of the change's row, right of its last pane, to
+# Opens a Claude reviewer in herdr-app after the last pane of the change's row, in the layout's direction, to
 # look at this branch. Report-only: it reads REVIEW.md, this branch's change folder, and the diff, then
 # appends a round to docs/changes/<slug>/review.md and leaves it uncommitted until the review
 # converges, then commits it through commit-review and pushes the branch — the same contract the
@@ -48,7 +48,7 @@ fi
 
 # deliver closes this change's idle stage panes once the PR exists, and only the panes listed in
 # <git-common-dir>/herdr-app/stage-panes-<slug>; herdr-app-pane open --row lists this one. A branch with no
-# change folder (main, a detached HEAD) opens right of the coordinator and lists nothing.
+# change folder (main, a detached HEAD) opens beside the coordinator and lists nothing.
 skills_dir="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 folder=$("$skills_dir/plan/scripts/change-folder" 2>/dev/null || true)
 
