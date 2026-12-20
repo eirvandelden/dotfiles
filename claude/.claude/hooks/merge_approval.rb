@@ -6,8 +6,9 @@
 # and that head must appear in an option Etienne ticked in an AskUserQuestion of this session: a
 # tool_result without is_error, matched to its tool_use by id, whose structured answer holds the exact
 # option label "Merge <owner>/<repo>#<n>@<sha12>". Worker reports, `!` output, summaries, question
-# text and "Other" text never count. The gate parses no shell: any other command that names ship,
-# gh pr merge or a gh api merge is refused when a directory it may run in is on a campaign branch.
+# text and "Other" text never count. The deliver form `[cd <path> && ][<path>/]ship --no-merge`
+# always passes. The gate parses no shell: any other command that names ship, gh pr merge or a gh
+# api merge is refused when a directory it may run in is on a campaign branch.
 require "json"
 require "open3"
 require_relative "../skills/campaign/scripts/ledger"
@@ -15,6 +16,8 @@ require_relative "../skills/campaign/scripts/ledger"
 module MergeApproval
   PATH = %r{[A-Za-z0-9_./~-]+}
   EXACT = %r{\A(?:cd (#{PATH}) && )?#{PATH}/ship --approved-head ([0-9a-f]{40})\z}
+  # The deliver form: ship refuses --approved-head with --no-merge and never merges with it.
+  NO_MERGE = %r{\A(?:cd #{PATH} && )?(?:#{PATH}/)?ship --no-merge\z}
   SHIP_WORD = /(?<![A-Za-z0-9_-])ship(?![A-Za-z0-9_-])/
   GH_MERGE = /\bgh\s+pr\s+merge\b/
   GH_API = /\bgh\s+api\b/
@@ -28,6 +31,8 @@ module MergeApproval
   # command is the raw command; directory is where it starts.
   #: (String command, String? transcript_path, ?directory: String) -> String?
   def reason(command, transcript_path, directory: Dir.pwd)
+    return if command.strip.match?(NO_MERGE)
+
     exact = command.strip.match(EXACT)
     return exact_reason(exact, transcript_path, directory) if exact
     return unless merge_text?(command)

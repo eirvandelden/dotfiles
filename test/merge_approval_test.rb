@@ -99,6 +99,18 @@ class MergeApprovalTest < Minitest::Test
     assert_match(/no ticked option/, reason("#{SHIP} --approved-head #{'c' * 40}", transcript(ticked: LABEL)))
   end
 
+  def test_passes_the_deliver_form_on_a_campaign_branch
+    assert_nil(reason("ship --no-merge", nil))
+    assert_nil(reason("cd app && ~/bin/ship --no-merge", nil, directory: @home))
+    assert_nil(reason("#{SHIP} --no-merge", nil))
+  end
+
+  def test_refuses_anything_more_than_the_deliver_form
+    [ "ship --no-merge --approved-head #{HEAD}", "ship --no-merge; ship", "ship --no-merge && gh pr merge 7" ].each do |command|
+      assert_match(/campaign/, reason(command, transcript(ticked: LABEL)), command)
+    end
+  end
+
   def test_refuses_a_missing_transcript
     assert_match(/no transcript/, reason(EXACT, nil))
     assert_match(/no transcript/, reason(EXACT, File.join(@home, "absent.jsonl")))
