@@ -2,7 +2,7 @@
 name: rails-upgrade
 description: Use when upgrading a Rails application from one version to another, assessing upgrade readiness, planning a multi-hop upgrade path, or investigating breaking changes, deprecation warnings, gem compatibility issues, or config.load_defaults transitions between any Rails versions from 5.2 through the latest release.
 ---
-<!-- upstream: lucianghinda/superpowers-ruby@7.5.0 skills/rails-upgrade — re-sync: unwrap the upstream copy first (markdownlint -c ~/.config/markdownlint/unwrap.json -r ~/.config/markdownlint/no-hardwrap.cjs --fix), then diff -->
+<!-- upstream: lucianghinda/superpowers-ruby@7.5.0 skills/rails-upgrade — local edits to scripts/fetch-changelogs.sh, keep them on re-sync: the url is declared and assigned on separate lines (dd740712), and the version check feeds grep a here-string instead of a pipe (shellcheck SC2337) — re-sync: unwrap the upstream copy first (markdownlint -c ~/.config/markdownlint/unwrap.json -r ~/.config/markdownlint/no-hardwrap.cjs --fix), then diff -->
 
 # Rails Upgrade
 

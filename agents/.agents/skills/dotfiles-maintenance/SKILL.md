@@ -9,7 +9,7 @@ All configuration is managed through a dotfiles repository at `~/Developer/dotfi
 
 ## Editors and language servers
 
-- Primary editor is Nova on macOS. Secondary editors are Zed and VS Code (mainly for debugging with RDBG).
+- Primary editor is Nova on macOS. Secondary editor is Zed.
 - Use Solargraph as the default Ruby language server. Experiment with Ruby LSP but do not assume it is always available.
 
 ## Ruby, linters, CI
