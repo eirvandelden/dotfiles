@@ -2,6 +2,7 @@
 require "minitest/autorun"
 require "open3"
 require "tmpdir"
+require_relative "isolated_git"
 
 # The changelog script's version check, run with a curl stub so no test reaches the network.
 class RailsUpgradeFetchChangelogsTest < Minitest::Test
