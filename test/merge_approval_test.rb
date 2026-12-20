@@ -111,6 +111,16 @@ class MergeApprovalTest < Minitest::Test
     end
   end
 
+  def test_refuses_a_merge_that_names_an_open_campaign_repository_anywhere
+    commands = [ "gh pr merge -R eirvandelden/clocky 12", "gh pr merge 12 --repo=EirVandelden/Clocky --squash",
+                 "curl -X PUT https://api.github.com/repos/eirvandelden/clocky/pulls/12/merge" ]
+    write_ledger(slug: "release", name: "eirvandelden/clocky", status: "ready")
+    commands.each { |command| assert_match(%r{eirvandelden/clocky}i, reason(command, nil, directory: "/"), command) }
+
+    write_ledger(slug: "release", name: "eirvandelden/clocky", status: "merged")
+    commands.each { |command| assert_nil(reason(command, nil, directory: "/"), command) }
+  end
+
   def test_refuses_a_missing_transcript
     assert_match(/no transcript/, reason(EXACT, nil))
     assert_match(/no transcript/, reason(EXACT, File.join(@home, "absent.jsonl")))
@@ -166,11 +176,11 @@ class MergeApprovalTest < Minitest::Test
     MergeApproval.reason(command, transcript_path, directory: directory)
   end
 
-  def write_ledger
-    folder = File.join(@home, ".agents/campaigns", SLUG)
+  def write_ledger(slug: SLUG, name: "eirvandelden/app", status: "ready")
+    folder = File.join(@home, ".agents/campaigns", slug)
     FileUtils.mkdir_p(folder)
-    entries = [ { "name" => "eirvandelden/app", "status" => "ready" } ]
-    File.write(File.join(folder, "ledger.json"), JSON.generate("slug" => SLUG, "entries" => entries))
+    entries = [ { "name" => name, "status" => status } ]
+    File.write(File.join(folder, "ledger.json"), JSON.generate("slug" => slug, "entries" => entries))
   end
 
   def transcript(ticked:, options: [ LABEL, NONE ])

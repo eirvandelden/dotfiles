@@ -23,6 +23,9 @@ module MergeApproval
   GH_API = /\bgh\s+api\b/
   CD_TARGET = /(?<![A-Za-z0-9_-])(?:cd|pushd)(?:[ \t]+([^\s;&|()]+))?/
   PLAIN_PATH = /\A#{PATH}\z/
+  # The repository a merge names, wherever it runs: gh pr merge -R/--repo, or any merge API path.
+  REPO_FLAG = %r{(?<![A-Za-z0-9_-])(?:-R|--repo)(?:=|\s+)["']?(?:[^\s"'/]+/)??([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?=["'\s]|\z)}
+  API_MERGE = %r{repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pulls/\d+/merge}
   REFUSAL = "a campaign branch merges only through the exact command " \
             "`[cd <path> && ]<path>/ship --approved-head <sha40>`, after Etienne ticked that head.".freeze
 
@@ -35,9 +38,30 @@ module MergeApproval
 
     exact = command.strip.match(EXACT)
     return exact_reason(exact, transcript_path, directory) if exact
-    return unless merge_text?(command)
 
-    other_reason(command, directory)
+    named_reason(command) || (other_reason(command, directory) if merge_text?(command))
+  end
+
+  # A merge that names a repository with an open entry in any campaign ledger, case ignored.
+  #: (String command) -> String?
+  def named_reason(command)
+    named = command.scan(API_MERGE).flatten
+    named += command.scan(REPO_FLAG).flatten if command.match?(GH_MERGE)
+    open = named.empty? ? [] : open_campaign_repositories
+    name = named.find { |repository| open.nil? || open.include?(repository.downcase.delete_suffix(".git")) }
+    "#{name} has an open campaign entry: #{REFUSAL}" if name
+  end
+
+  # Every repository with an entry that is neither merged nor dropped, downcased; nil when a ledger
+  # cannot be read, so the gate fails closed.
+  #: -> Array[String]?
+  def open_campaign_repositories
+    Dir.glob(File.join(Campaign::Ledger.default_root, "*", "ledger.json")).flat_map do |file|
+      JSON.parse(File.read(file))["entries"].reject { |entry| Campaign::Ledger::CLOSED.include?(entry["status"].to_sym) }
+                                            .map { |entry| entry["name"].downcase }
+    end
+  rescue JSON::ParserError, SystemCallError, TypeError, NoMethodError
+    nil
   end
 
   #: (MatchData exact, String? transcript_path, String directory) -> String?
@@ -178,7 +202,7 @@ module MergeApproval
     nil
   end
 
-  private_class_method :exact_reason, :merge_text?, :other_reason, :unresolved_reason, :directories, :expand,
+  private_class_method :exact_reason, :named_reason, :open_campaign_repositories, :merge_text?, :other_reason, :unresolved_reason, :directories, :expand,
                        :campaign_exists?, :names_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
                        :ticked_labels, :entry_labels, :parse, :ask_use?, :answered, :ticked, :git
 end
