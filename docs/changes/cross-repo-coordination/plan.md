@@ -104,6 +104,7 @@ Etienne cannot drive one change across many personal repositories from one place
 - The acceptance run uses real repositories on this worktree's code: a generated settings file and worktree paths for every worker — Etienne chose it over a dry run; no reason given.
 - The acceptance run is a fix-CI campaign over the personal repositories with a red `main`, replacing the release-on-merge run; release-on-merge runs after the merge — no reason given.
 - Campaigns may run without a reference plan ("own plans" mode): each repository worker writes its own autonomous plan with its own critique, and Etienne accepts closed plans in batches ("accepted" for all shown, "accepted <repo>" for one) — no fake reference that every plan deviates from.
+- Replace the merge gate's shell parser with one exact command form; any other command on a campaign branch that names `ship` or a merge is refused (2026-12-20, after five review rounds) — each parser fix opened a new leak.
 
 ## Open questions
 
@@ -150,7 +151,7 @@ classDiagram
   class PlanMetadata { +reference(text) +inherits?(text) }
   class ReferencePlan { +problems(text, home)$ }
   class Ledger { +create(slug, repos, limit)$ +open(slug)$ +entries() +move(repo, to, terminal, head, reason) +ask(repo, key, text) +answer(key, text) +campaign_branch?(origin, branch)$ }
-  class MergeApproval { +reason(words, transcript_path)$ }
+  class MergeApproval { +reason(command, transcript_path, directory)$ }
   class FleetRepository { +all(root)$ +cells(agents, warnings, entry) }
   commit_plan --> ReferencePlan : when inherits?
   deliver --> ReferencePlan : when inherits?
@@ -281,23 +282,24 @@ def accept(names = [], shell: Shell.new)
 `MergeApproval` (new, `claude/.claude/hooks/merge_approval.rb`), called from `never_allowed_reason` in `consent-guard.rb`.
 
 ```ruby
-# Checks every "ship" and "gh pr merge" in the command.
-# - gh pr merge, or ship without --approved-head, on a branch that Ledger.campaign_branch? knows:
-#   refused.
-# - ship --approved-head <sha>: <sha> must be one whole word matching /\A\h{40}\z/ (the "=" form is
-#   refused). Refused unless the transcript holds an AskUserQuestion tool_use whose matching
-#   tool_result (by tool_use_id, not is_error) has a structured answer whose ", "-split values
-#   include an exact option label "Merge <owner>/<repo>#<n>@<sha[0,12]>" of that question, with
-#   owner/repo from origin and n the branch's PR. "Other" text, question text, user messages,
+# Works on the raw command text; it parses no shell.
+# - Exact forms, the only ones that pass on a campaign branch:
+#   "[cd PATH && ]PATH/ship --approved-head <sha40>" and "[cd PATH && ][PATH/]ship --no-merge",
+#   with PATH made of [A-Za-z0-9_./~-] only.
+# - --approved-head <sha40>: refused unless the transcript holds an AskUserQuestion tool_use whose
+#   matching tool_result (by tool_use_id, not is_error) has a structured answer whose ", "-split
+#   values include an exact option label "Merge <owner>/<repo>#<n>@<sha[0,12]>" of that question,
+#   with owner/repo from origin and n the branch's PR. "Other" text, question text, user messages,
 #   hc send reports, ! output and summaries never count.
+# - Any other command whose text holds the word "ship", "gh pr merge" or a "gh api" "/merge" call:
+#   refused when the start directory or any cd/pushd target is on a campaign branch, and when a
+#   cd target cannot be resolved while a campaign ledger exists.
+# - "gh pr merge -R <owner>/<repo>" or "repos/<owner>/<repo>/pulls/<n>/merge" in any command:
+#   refused while an open ledger entry names <owner>/<repo>.
 # - No transcript_path (Codex) or an unreadable transcript: refused.
 # I_HAVE_USER_CONSENT=1 does not lift it.
-#: (Array[String] words, String? transcript_path, ?directory: String) -> String?
-def self.reason(words, transcript_path, directory: Dir.pwd)
-
-# [index, window] for each ship call in the command; the guard checks each window.
-#: (Array[String] words) -> Array[[Integer, Array[String]]]
-def self.ship_windows(words)
+#: (String command, String? transcript_path, ?directory: String) -> String?
+def self.reason(command, transcript_path, directory: Dir.pwd)
 ```
 
 `ship` (`agents/.agents/skills/finish/scripts/ship`):
@@ -433,7 +435,7 @@ Not checked: dotfiles has no Steepfile or Gemfile, so no Steep check runs; signa
 - Own-plans batch acceptance lets one typed word accept several plans; `campaign-ledger accept` accepts only plans of the last offer whose digest is unchanged, and a word inside a worker report never counts. A coordinator could still misread a report as Etienne's word; the offer record limits what that word can accept.
 - The acceptance run's code root covers Claude hooks, scripts and skills named in prompts. A worker that invokes a skill by name still reads the stowed `SKILL.md`; the worker prompt tells it to read skills from the code root instead. Codex never runs in this delivery (`Codex: no`).
 - Riskiest part (Etienne, interrogation): the batch-merge gate. Only a structured `AskUserQuestion` answer counts, and plain merges of campaign branches are refused. An agent that writes straight into its own transcript could still forge a ticked answer; the gate stops mistakes and tokens planted in reports or output, not a hostile agent.
-- The merge gate fails closed: on a campaign branch, every `ship` or `…/ship` word counts as a ship call unless its command starts with a read-only tool (`cat`, `grep`, `echo` and a few more). Accepted false positives: `git diff -- …/ship` and `git commit -m ship` are refused there. An assignment value that names ship, such as `FOO=ship cmd`, is refused too. Known leaks, each a deliberate detour: `echo ship | sh`, `echo /x/ship | xargs sh`, `env -S "ship …"`, `eval "ship …"`, and a ship call inside a file run through `source` or `.`.
+- The merge gate fails closed on the raw command text: on a campaign branch only the two exact `ship` forms pass, and any other command that names `ship`, `gh pr merge` or a merge API path is refused. Accepted false positives there: commit messages, `grep ship`, `cat …/ship` and `hc send` text that hold the word `ship`. Known leaks, each a deliberate detour: indirection the text does not show (a script file, an alias, a function, `$CMD`), split spellings such as `sh''ip`, and a directory change the `cd` match does not see, such as `env -C` or `git -C`.
 - Adopted sessions predate the campaign and may be step-by-step; the coordinator relays to them but cannot change their plans.
 - Sequential `gh` calls make `fleet-status` slow over many repositories; accepted for now.
 
