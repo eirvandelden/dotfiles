@@ -25,7 +25,8 @@ sections:
   consent:
     - "Never post, comment, or reply on GitHub as the user without explicit approval for that exact message."
     - "Ask before adding or removing a dependency."
-    - "In autonomous delivery, agents never merge a pull request; Etienne's /finish is the merge approval."
+    - "In autonomous delivery, agents never merge a pull request; Etienne's /finish is the merge approval, or his ticked selection in a campaign."
+    - "In a campaign, one accepted on the reference plan covers each repository plan that repeats its body with Deviations: none; a deviating plan needs its own accepted."
   questions:
     - >-
       When Etienne must do a manual step, ask a question that names the step and any command in backticks.

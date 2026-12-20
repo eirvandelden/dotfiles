@@ -1,23 +1,28 @@
 # Glossary
 
 - **Agent record** — `<state>/herdr-app/agents/<core>/<terminal>.json`: the agent session that last started in one terminal of one core, with its kind, session id, folder, transcript path, permission flags, `recorded_at` and `resumed_at`. Avoid: pane record, session file.
+- **Approval token** — `<owner>/<repo>#<number>@<sha12>` inside a merge option label `Merge <owner>/<repo>#<number>@<sha12>`, which Etienne picks in an `AskUserQuestion` answer to approve one campaign merge.
 - **Bare shell** — a live terminal with no agent status, whose foreground process is its own login shell (`foreground.pid == pid`, `argv[0]` a shell). Its folder does not matter: the resume line changes folder.
 - **App space** — the space whose first terminal was spawned in an app's main checkout; the coordinator runs there.
 - **Binstub** — the RubyGems Ruby script `lefthook` on `PATH`, which boots Ruby and then starts the native lefthook. Avoid: shim.
 - **Brainstorm file** — the Markdown file a coordinator writes, one per hand-off, at `<git-common-dir>/herdr-app/<slug>-brainstorm-<random>.md`, with `Decisions`, `Rejected`, `Constraints` and `Open questions`. `hand-off-plan.sh plan --brainstorm <file>` names it in the plan worker's prompt. Avoid: brief.
 - **Busy agent** — a terminal in a change space, other than the caller, whose `app` is `claude-code` or `codex` and whose `status` is `working`.
 - **Caller** — the terminal that runs `retire`, its `HC_TERMINAL_ID`. Its change space may close with it.
+- **Campaign** — one change delivered across several personal repositories, from one reference plan or from one plan per repository (own-plans mode). Its slug names it and is the branch name in every repository.
+- **Campaign folder** — `~/.agents/campaigns/<slug>/`, holding `ledger.json` (entries and questions), `reference-plan.md` (reference mode only) and, for a run on other code, `settings.json`.
 - **Chained test** — one test that runs the steps of several former tests in one repository and keeps every former assertion.
 - **Change space** — the one space on the own machine whose first terminal was spawned in a change's worktree; herdr-app nests it under the app space. Avoid: worktree space.
 - **Change artefact** — `plan.md` or `review.md` in a change folder. Avoid: change document. The old spelling "artifacts" stays only inside the existing removal subject `Remove change artifacts for <slug>`, which `restore` matches.
 - **Change folder** — `docs/changes/<slug>/`, as `plan/scripts/change-folder` prints it.
 - **Change scope** — `personal` or `work`, as `agents/.agents/skills/finish/scripts/change-scope` prints it from the origin URL. It is not the glossary's **Scope**, which names the secrets `unlock` loads. Never write bare "scope" for this concept. Avoid: work scope, repo scope.
 - **Changed file** — a path that differs from the base, in the working tree, or is untracked, with status `M`, `A`, `D` or `?`.
+- **Code root** — the dotfiles checkout whose hooks, scripts and skills a campaign uses: `HERDR_APP_CODE_ROOT`, or the `$HOME`-stowed copies when it is unset.
 - **Codex field** — the `plan.md` header field `Codex: yes|no` of an autonomous plan. One answer decides all Codex use in the delivery: the plan critique, the preflight's Codex check and the code review. `Codex review:` is its legacy name. Yes only when every value is yes; missing or disagreeing values mean no.
 - **Column config** — the temporary yazi config folder `yazi-column` builds for one run: links to every entry of the shared yazi config except `yazi.toml`, plus that `yazi.toml` with `ratio = [0, 1, 0]` in its `[mgr]` table. It exists only while yazi runs.
 - **Coordinator** — the terminal a stage worker reports to. A dispatcher passes `COORDINATOR` on as `HERDR_APP_COORDINATOR`; without it, the caller's own `HC_TERMINAL_ID`.
 - **Core** — one herdr-core session, such as `default`, with its own terminals and spaces. Avoid: server.
 - **Covering test** — the test that still proves the behaviour of a deleted test.
+- **Deviation** — a repository plan whose `Deviations:` is not `none`, or whose body differs from the reference body apart from `## Repository facts`.
 - **Dist themes** — `solunized-{light,dark}-blue.json` in `<solunized checkout>/dist/herdr-app/`, copied into the herdr-app package.
 - **Files split** — the pane `f13 f` opens to the right of the focused pane, running `yazi-column`: yazi with only the current column. Avoid: viewer, file viewer, panel.
 - **Files tab** — the tab named Files that `f13 shift-f` opens, running plain `yazi` with the shared yazi config.
@@ -35,6 +40,7 @@
 - **Layout entry** — one item of `HERDR_APP_LAYOUTS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]`; the install task links `layouts/<name>.json` and every `mods/*` folder of that repository's clone.
 - **Leader** — the key that starts every herdr-app shortcut sequence: F13, as in `f13 t`. A leader category takes a third key, such as `f13 a c`. Zed keeps `;` as its own leader, and neovim's leader is `;`.
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `f13 a` is the agent category, `f13 w` the worktree category.
+- **Ledger entry** — one personal repository in a campaign: path, slug, status, paused status, reason, worker terminal, PR number and approved head. Avoid: row, because the glossary's **Row** is a change's stage terminals.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
 - **Manual step** — a step Etienne does himself because the agent lacks his access, such as a login, a 1Password unlock or a command that needs his secrets. An agent asks a question that names it (playbook rule 27). Avoid: manual action.
@@ -44,6 +50,7 @@
 - **Original** — the directory a git fixture's build block fills once per process; no test gets its path. Avoid: template, seed.
 - **Own core** — the core the agent's terminal runs in: `HC_SESSION`, `default` when unset. Its machine is null for `default` and the core's name otherwise.
 - **Own space** — the space that holds a terminal of the own core: the one listed space on the own core's machine whose hc address is that terminal's `herdr.space` label. Avoid: current space, focused space.
+- **Own-plans mode** — a campaign with no reference plan; each repository plan has its own critique and Etienne's acceptance, given in batches.
 - **Pane backend** — the backend that hands a stage to a fresh stage terminal, picked when `HC_TERMINAL_ID` is set.
 - **Pane hand-off** — the `plan` skill's backend that starts a fresh plan worker pane in its own worktree through `hand-off-plan`. It is not the **Pane backend**, which names the tool.
 - **PATH stub** — an executable that a test writes into its own bin directory to stand in for a tool.
@@ -55,9 +62,12 @@
 - **Playbook** — `agents/.agents/PLAYBOOK.md`, the one rules file that all agents read in every repository.
 - **PR head** — the `headRefOid` that `gh pr view <branch> --json state,headRefOid` reports for the branch's pull request.
 - **PR template** — the repository's own pull request template file that `deliver` finds: `.github/PULL_REQUEST_TEMPLATE.md`, `.github/pull_request_template.md`, `PULL_REQUEST_TEMPLATE.md` or `docs/pull_request_template.md`. `fill-pr-template` fills its headings from `plan.md`. Avoid: template (alone), which other terms here already avoid.
+- **Question key** — the short key the campaign coordinator gives a worker question; questions with one key share one answer.
+- **Reference plan** — the campaign's one plan, critiqued once and accepted once. Avoid: master plan, template.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
 - **Repo agents file** — the root `agents.md`, which describes only this repository; `CLAUDE.md` is a symlink to it.
 - **Repo config** — the first of `lefthook.yml`, `.lefthook.yml` or `.config/lefthook.yml` at the git toplevel.
+- **Repository plan** — a repository's `docs/changes/<slug>/plan.md` whose header names a reference plan. Its body repeats the reference body, with one `## Repository facts` section before the copied `## Critique`.
 - **Restore window** — the 10 minutes up to and including the shutdown moment.
 - **Resume line** — the shell-quoted command that restore types into a bare shell: `cd <cwd> && claude --resume <id> [flags]` or `cd <cwd> && codex resume <id> [flags]`.
 - **Retire log** — `<git-common-dir>/finish-retire.log`, one line per late outcome.

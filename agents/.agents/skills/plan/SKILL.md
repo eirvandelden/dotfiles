@@ -293,6 +293,8 @@ Only valid for a plan that records, or is about to record, `Delivery: autonomous
 
 A critique CLI that fails or is missing is a blocker: put it in the report as a `Decision needed:` line. Never skip the critique.
 
+**Exception: `--reference`.** `hand-off-plan plan <slug> --reference <path>` starts a campaign worker for a repository plan. It replaces steps 1 to 4. The worker copies the body and the `Codex:` value of the campaign's accepted reference plan, inserts `## Repository facts` just before the copied `## Critique`, and writes `Status: accepted (<date>)` with `Reference: ~/.agents/campaigns/<campaign>/reference-plan.md @ <sha256-12>` and `Deviations: none`. `commit-plan` accepts that plan without a second "accepted" only while `ReferencePlan` proves the link: an unchanged reference, the same body, a closed critique. A repository that needs another body leaves `Status: draft`, writes `Deviations: <reason>`, runs its own critique as above, and waits for Etienne's own "accepted".
+
 ## Critique
 
 Read the plan, then read the actual code it touches. Be critical: does the approach hold? Can it be done better? Verify the plan's claims against the code — a file it says exists, a pattern it says is already used, a test level it assumes. Check the plan against its `## Decisions` too, and report any step that contradicts one. Report disagreements with reasons and propose the better alternative. Meant for a second model, chosen by the Codex field as Auto mode step 2 says: when the Codex field is yes, `codex exec -m gpt-6.1-sol -c model_reasoning_effort=medium` reviewing a Claude-written plan; otherwise a fresh Claude, `claude -p --model opus --permission-mode plan`. Outside autonomous delivery, an Opus session may also review a plan Sonnet wrote.

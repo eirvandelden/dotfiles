@@ -8,8 +8,14 @@
 # ready. SHIP_MERGE_WAIT (default 900 s): how long to wait for the PR to read MERGED, which also
 # covers a merge queue; a merge gh refuses, with no auto-merge set, stops at once with gh's reason.
 # SHIP_POLL_INTERVAL (default 10 s): the wait between retries and polls.
+#
+# `--approved-head SHA` (40 hex) merges a campaign PR on the head Etienne ticked: ship stops before
+# marking the PR ready when its head moved, and merges with `gh pr merge --match-head-commit SHA`.
+# It never combines with `--no-merge`. Without it, ship refuses to merge a branch that an open
+# campaign holds (Campaign::Ledger.campaign_branch?).
 require "json"
 require "open3"
+require_relative "../../campaign/scripts/ledger"
 
 class Stop < StandardError; end
 
@@ -114,15 +120,18 @@ end
 class Shipment
   include Shell
 
-  #: (merge: bool) -> void
-  def initialize(merge:)
+  #: (merge: bool, ?approved_head: String?) -> void
+  def initialize(merge:, approved_head: nil)
     @merge = merge
+    @approved_head = approved_head
     @branch = run!("git", "rev-parse", "--abbrev-ref", "HEAD").strip
   end
 
   #: -> void
   def run_all
+    refuse_campaign_merge
     pr = open_pr
+    verify_head(pr)
     run!("gh", "pr", "ready", pr["number"].to_s) if pr["isDraft"]
     verify_checks(pr["number"].to_s)
     return puts("CI green; PR left unmerged.") unless @merge
@@ -132,8 +141,23 @@ class Shipment
 
   private
 
+  def refuse_campaign_merge
+    return unless @merge && @approved_head.nil?
+
+    origin = run!("git", "remote", "get-url", "origin").strip
+    return unless Campaign::Ledger.campaign_branch?(origin, @branch)
+
+    raise Stop, "#{@branch} belongs to a campaign: merge it with --approved-head <sha> after Etienne ticked it."
+  end
+
+  def verify_head(pr)
+    return unless @approved_head && pr["headRefOid"] != @approved_head
+
+    raise Stop, "The PR head moved from #{@approved_head} to #{pr['headRefOid']}: ask again."
+  end
+
   def open_pr
-    json = run!("gh", "pr", "list", "--head", @branch, "--state", "open", "--json", "number,url,isDraft")
+    json = run!("gh", "pr", "list", "--head", @branch, "--state", "open", "--json", "number,url,isDraft,headRefOid")
     JSON.parse(json).first || raise(Stop, "No pull request for this branch: the delivery step has not run.")
   end
 
@@ -143,7 +167,9 @@ class Shipment
   end
 
   def merge(number)
-    _, stderr, success = run("gh", "pr", "merge", number, "--merge")
+    command = [ "gh", "pr", "merge", number, "--merge" ]
+    command += [ "--match-head-commit", @approved_head ] if @approved_head
+    _, stderr, success = run(*command)
     await_merged(number, success ? nil : stderr.strip)
     delete_remote_branch
     puts("Merged PR #{number}; remote branch #{@branch} deleted.")
@@ -174,8 +200,20 @@ class Shipment
   end
 end
 
+#: (Array[String] argv) -> String?
+def approved_head(argv)
+  index = argv.index("--approved-head")
+  return unless index
+
+  head = argv[index + 1].to_s
+  raise Stop, "--approved-head needs a whole 40 hex head." unless head.match?(/\A\h{40}\z/)
+  raise Stop, "--approved-head cannot combine with --no-merge." if argv.include?("--no-merge")
+
+  head
+end
+
 begin
-  Shipment.new(merge: !ARGV.include?("--no-merge")).run_all
+  Shipment.new(merge: !ARGV.include?("--no-merge"), approved_head: approved_head(ARGV)).run_all
 rescue Stop => error
   warn(error.message)
   exit(1)

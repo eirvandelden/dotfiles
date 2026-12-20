@@ -31,6 +31,7 @@ require "json"
 require "open3"
 require "shellwords"
 require_relative "hook_bypass"
+require_relative "merge_approval"
 require_relative "remote_matcher"
 
 CONSENT_MARKER = "I_HAVE_USER_CONSENT=1 ".freeze
@@ -142,6 +143,9 @@ SEPARATORS = %w[; & | ( ) `].freeze
 LOOKUP_FLAG = /\A-[a-zA-Z]*[vV]/
 ENV_ASSIGNMENT = /\A\w+=/
 DURATION = /\A\d+(?:\.\d+)?[smhd]?\z/
+# Shells whose -c script the guard opens, and the flag that carries it.
+NESTED_SHELLS = %w[sh bash zsh dash ksh].freeze
+SCRIPT_FLAG = /\A-[A-Za-z]*c[A-Za-z]*\z/
 # A heredoc operator, the rest of its line, then the body up to the delimiter line.
 HEREDOC = /((?<!<)<<-?[ \t]*(['"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$/m
 # Quoted text and escapes stay whole. A line continuation, a comment (a # that starts a
@@ -233,13 +237,14 @@ def lookup_flag_position(word)
 end
 
 # Rules 11 and 20 say never, so no consent marker unlocks these.
-#: (String command, Array[String] words, String working_directory) -> String?
-def never_allowed_reason(command, words, working_directory)
+#: (String command, Array[String] words, String working_directory, ?String? transcript_path) -> String?
+def never_allowed_reason(command, words, working_directory, transcript_path = nil)
   return GEM_INSTALL_REASON if installs_gems?(shell_words(command))
   return "plain --force overwrites remote history. Use --force-with-lease instead (playbook rule 20)." \
     if words.include?("--force") && !words.include?("--force-with-lease")
 
-  pull_request_reason(pull_request_words(words), working_directory)
+  MergeApproval.reason(command, transcript_path, directory: working_directory) ||
+    pull_request_reason(pull_request_words(words), working_directory)
 end
 
 #: (Array[String] words, String working_directory) -> String?
@@ -314,7 +319,7 @@ def change_slug(branch)
   branch.sub(%r{\A[^/]+/}, "")
 end
 
-# The words, plus the words inside the script of any `sh -c`, `bash -c` or `zsh -c`.
+# The words, plus the words inside the script of any `sh -c`, `bash -c` or other NESTED_SHELLS shell.
 #: (Array[String] words) -> Array[String]
 def pull_request_words(words)
   words + words.each_with_index.flat_map { |word, index| nested_shell_words(word, words.drop(index + 1)) }
@@ -322,9 +327,9 @@ end
 
 #: (String word, Array[String] rest) -> Array[String]
 def nested_shell_words(word, rest)
-  return [] unless word.match?(%r{(?:\A|/)(?:ba|z)?sh\z})
+  return [] unless NESTED_SHELLS.include?(File.basename(word))
 
-  flag = rest.index { |argument| argument.match?(/\A-[A-Za-z]*c[A-Za-z]*\z/) }
+  flag = rest.index { |argument| argument.match?(SCRIPT_FLAG) }
   script = rest[flag + 1] if flag
   script ? words(script) : []
 end
@@ -601,7 +606,7 @@ working_directory = call.fetch("cwd", "")
 
 command_words = words(command)
 
-refused = never_allowed_reason(command, command_words, working_directory)
+refused = never_allowed_reason(command, command_words, working_directory, call["transcript_path"])
 if refused
   warn "Blocked: #{refused}"
   exit 2

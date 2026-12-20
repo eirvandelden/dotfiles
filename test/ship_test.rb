@@ -13,6 +13,7 @@ require_relative "isolated_git"
 class ShipTest < Minitest::Test
   include DeliveryHarness
 
+  HEAD = ("a" * 40).freeze
   FAILING_CHECKS = [
     { name: "lint", bucket: "pass", link: "https://ci.example/run/1" },
     { name: "rspec", bucket: "fail", link: "https://ci.example/run/9" },
@@ -260,7 +261,86 @@ class ShipTest < Minitest::Test
     assert(status.success?, stdout + stderr)
   end
 
+  def test_approved_head_adds_match_head_commit
+    existing_pr(head: HEAD)
+
+    _, stderr, status = ship("--approved-head", HEAD)
+
+    assert(status.success?, stderr)
+    assert_includes(gh_calls, "pr merge 7 --merge --match-head-commit #{HEAD}")
+  end
+
+  def test_moved_head_stops_before_ready
+    existing_pr(head: "b" * 40)
+
+    _, stderr, status = ship("--approved-head", HEAD)
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/head moved/, stderr)
+    assert_empty(gh_calls.grep(/\Apr (ready|checks|merge)/))
+  end
+
+  def test_mismatched_match_head_commit_exits_1_and_keeps_the_branch
+    existing_pr(head: HEAD)
+    stub_response("gh pr merge", { "exit" => 1, "stderr" => "Head branch was modified. Review and try the merge again.\n" })
+    stub_response("gh pr view", { "stdout" => '{"state":"OPEN"}' })
+
+    _, stderr, status = ship("--approved-head", HEAD)
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/Head branch was modified/, stderr)
+    assert_includes(origin_branches, @branch)
+  end
+
+  def test_refuses_approved_head_with_no_merge
+    _, stderr, status = ship("--approved-head", HEAD, "--no-merge")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/--approved-head.*--no-merge/, stderr)
+    assert_empty(gh_calls)
+  end
+
+  def test_refuses_a_short_approved_head
+    _, stderr, status = ship("--approved-head", "abc1234")
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/40 hex/, stderr)
+  end
+
+  def test_plain_ship_refuses_a_campaign_branch
+    campaign_ledger
+
+    _, stderr, status = ship
+
+    assert_equal(1, status.exitstatus)
+    assert_match(/campaign.*--approved-head/, stderr)
+    assert_empty(gh_calls)
+  end
+
+  def test_no_merge_ship_is_fine_on_a_campaign_branch
+    campaign_ledger
+
+    _, stderr, status = ship("--no-merge")
+
+    assert(status.success?, stderr)
+  end
+
+  def test_plain_ship_unchanged_outside_a_campaign
+    _, stderr, status = ship
+
+    assert(status.success?, stderr)
+    assert_includes(gh_calls, "pr merge 7 --merge")
+  end
+
   private
+
+  def campaign_ledger
+    folder = File.join(@home, ".agents/campaigns", @branch)
+    FileUtils.mkdir_p(folder)
+    File.write(File.join(folder, "ledger.json"), JSON.generate(
+      "slug" => @branch, "entries" => [ { "name" => "eirvandelden/dots", "status" => "delivering" } ]
+    ))
+  end
 
   def ship(*arguments, env: {})
     run_script(SHIP, *arguments, env: { "SHIP_CHECKS_GRACE" => "0", "SHIP_MERGE_WAIT" => "0", "SHIP_POLL_INTERVAL" => "0" }.merge(env))

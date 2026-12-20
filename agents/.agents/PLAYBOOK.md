@@ -159,6 +159,7 @@ Claude Code: a subset of the workflow, verification, and consent rules below is 
     - Trivial tasks included: a one-line plan is valid — not an exemption from having one. On a work repository it stays a local file: no commit holds it.
     - Plan interviews read the repository first, split bundled requests, probe edge cases, read the draft back and record decisions. Bug fixes and chores stay at 1–3 questions; features and refactors probe fully.
     - Personal repositories only: in autonomous delivery a critique closes before Etienne types "accepted" on `plan.md`. See §7a.
+    - In a campaign (§7a) a worker writes `Status: accepted` on a repository plan only when the plan links the accepted reference plan and records `Deviations: none`. In own-plans mode the coordinator writes it only after Etienne typed "accepted" on a message that showed that plan.
 18. Commits:
     - Agents may create commits without asking first.
     - Each commit must be small and contain exactly one logical change. Split unrelated concerns into separate commits.
@@ -227,7 +228,9 @@ Applies only when `origin` is a repository of the `eirvandelden` GitHub user or 
     - Etienne must do a manual step (rule 27);
     - the coordinator makes three failed attempts at one problem;
     - a review finding stays disputed after two rounds.
-- Delivery is a draft pull request: the coordinator runs `deliver`, marks the PR ready and waits for green CI, and never merges. Etienne's `/finish` is the merge approval.
+- Delivery is a draft pull request: the coordinator runs `deliver`, marks the PR ready and waits for green CI, and never merges. Etienne's `/finish` is the merge approval, or in a campaign his ticked selection.
+- A campaign is one change across several personal repositories (`campaign` skill). One coordinator runs it, with at most 10 repositories in progress. One "accepted" on the reference plan covers each repository plan that repeats its body with `Deviations: none`; a plan that deviates needs its own critique and "accepted". Without a reference plan (own-plans mode) Etienne accepts closed plans in batches.
+- Campaign PRs merge in a batch: Etienne ticks the ready PRs in one `AskUserQuestion`, and only a ticked head merges, through `ship --approved-head`. The consent guard refuses plain `ship` and `gh pr merge` on a campaign branch.
 - Rules 6, 8, 9, 11, 12 and 13 stay in force. Opening the pull request is allowed; replying on it as Etienne is not.
 - The pull request body is the handover: delivered behaviour, actual check results, review outcomes, browser and migration evidence, and limitations. A plan's promised tests are not results.
 - The coordinator ends with a short account: behaviour delivered, evidence, check results, review outcome, pull request URL.

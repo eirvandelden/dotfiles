@@ -1236,7 +1236,73 @@ end
       "echo `git commit -n -m x`", "(git commit -n -m x)" ].each { |command| assert_waits(command) }
   end
 
+  def test_refuses_gh_pr_merge_on_a_campaign_branch
+    campaign_branch
+
+    _, stderr, status = run_guard("gh pr merge 7 --merge")
+
+    assert_equal(2, status.exitstatus)
+    assert_match(/campaign branch merges only through the exact command/, stderr)
+  end
+
+  def test_the_consent_marker_does_not_lift_the_campaign_gate
+    campaign_branch
+
+    _, stderr, status = run_guard("I_HAVE_USER_CONSENT=1 ship")
+
+    assert_equal(2, status.exitstatus)
+    assert_match(/campaign/, stderr)
+  end
+
+  def test_gates_a_ship_after_a_relative_cd
+    campaign_branch
+
+    _, stderr, status = run_guard("cd #{File.basename(@repo)} && ship", cwd: File.dirname(@repo))
+
+    assert_equal(2, status.exitstatus)
+    assert_match(/campaign/, stderr)
+  end
+
+  # Any command but the exact form that names ship or gh pr merge, round 1 to 5 bypasses included.
+  def test_refuses_every_form_but_the_exact_one_on_a_campaign_branch
+    campaign_branch
+    head = "a" * 40
+
+    [ "cat x&&ship --approved-head #{head}", "echo \"$(ship --approved-head #{head})\"",
+      "gh pr merge 5 && cd /tmp", "\"/tmp/a b/ship\" --approved-head #{head}",
+      "sh -c 'cd /tmp && /x/ship --approved-head #{head}'" ].each do |command|
+      _, stderr, status = run_guard(command)
+
+      assert_equal(2, status.exitstatus, command)
+      assert_match(/campaign branch merges only through the exact command/, stderr, command)
+    end
+  end
+
+  def test_refuses_codex_ship_approved_head
+    campaign_branch
+
+    _, stderr, status = run_codex_guard("/x/finish/scripts/ship --approved-head #{'a' * 40}")
+
+    assert_equal(2, status.exitstatus)
+    assert_match(/no transcript/, stderr)
+  end
+
+  def test_ship_no_merge_off_a_campaign_branch_is_untouched_by_the_campaign_gate
+    _, stderr, status = run_guard("ship --no-merge")
+
+    assert_equal(0, status.exitstatus, stderr)
+  end
+
   private
+
+  def campaign_branch
+    system("git", "-C", @repo, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "init", exception: true)
+    system("git", "-C", @repo, "checkout", "--quiet", "-b", "fix-ci", exception: true)
+    folder = File.join(@home, ".agents/campaigns/fix-ci")
+    FileUtils.mkdir_p(folder)
+    entries = [ { "name" => "#{self.class::OWNER}/dotfiles", "status" => "ready" } ]
+    File.write(File.join(folder, "ledger.json"), JSON.generate("slug" => "fix-ci", "entries" => entries))
+  end
 
   def assert_waits(command)
     _, stderr, status = run_guard(command)
