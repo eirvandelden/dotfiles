@@ -188,7 +188,8 @@ if [ "$stage" = "deliver" ]; then
 Etienne. When a step of autonomous-delivery.md says to stop and ask Etienne, run hc send $coordinator with one \
 line that starts with \"Question: \" and holds the question, keep your pane open and wait for a message that \
 starts with \"Answer:\". The final account of step 8 becomes the report below: stop after ship --no-merge and \
-never merge. The report file starts with the fixed lines \"Repository: <owner>/<repo>\", \"PR: <number>\" and \
+never merge. On this campaign branch, run ship --no-merge as the whole command, without pipes or redirects: \
+the consent guard refuses anything added to it. The report file starts with the fixed lines \"Repository: <owner>/<repo>\", \"PR: <number>\" and \
 \"Head: <sha40>\", the head from the PR's headRefOid."
 fi
 

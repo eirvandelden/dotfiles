@@ -29,7 +29,9 @@ module MergeApproval
   # A pull request or repository URL, which gh pr merge and -R/--repo also take.
   GITHUB_URL = %r{github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?=[/"'\s]|\z)}
   REFUSAL = "a campaign branch merges only through the exact command " \
-            "`[cd <path> && ]<path>/ship --approved-head <sha40>`, after Etienne ticked that head.".freeze
+            "`[cd <path> && ]<path>/ship --approved-head <sha40>`, after Etienne ticked that head. " \
+            "Its deliver step runs only the exact command `[cd <path> && ][<path>/]ship --no-merge`, " \
+            "alone, with nothing added.".freeze
 
   module_function
 

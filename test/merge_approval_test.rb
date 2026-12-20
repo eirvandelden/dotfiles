@@ -106,9 +106,17 @@ class MergeApprovalTest < Minitest::Test
   end
 
   def test_refuses_anything_more_than_the_deliver_form
-    [ "ship --no-merge --approved-head #{HEAD}", "ship --no-merge; ship", "ship --no-merge && gh pr merge 7" ].each do |command|
+    [ "ship --no-merge --approved-head #{HEAD}", "ship --no-merge; ship", "ship --no-merge && gh pr merge 7",
+      "ship --no-merge 2>&1 | tail -20" ].each do |command|
       assert_match(/campaign/, reason(command, transcript(ticked: LABEL)), command)
     end
+  end
+
+  def test_the_refusal_names_both_exact_forms
+    refusal = reason("ship --no-merge | tail", nil)
+
+    assert_includes(refusal, "[cd <path> && ]<path>/ship --approved-head <sha40>")
+    assert_includes(refusal, "[cd <path> && ][<path>/]ship --no-merge")
   end
 
   def test_refuses_a_merge_that_names_an_open_campaign_repository_anywhere

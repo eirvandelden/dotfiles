@@ -428,6 +428,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_includes(prompt, "ship --no-merge")
     assert_includes(prompt, "Head: <sha40>")
     assert_includes(prompt, "Never merge")
+    assert_includes(prompt, "run ship --no-merge as the whole command, without pipes or redirects")
     refute_includes(prompt, "Accept step")
   end
 
