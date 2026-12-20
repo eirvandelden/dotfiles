@@ -15,7 +15,7 @@ require "tmpdir"
 # Every JSON shape the tests rely on lives in this file, copied from probe.md (herdr-app 0.1.15):
 # - `herdr-app ls` → {"spaces":[{"id","name","machine","tabs":[{"id","terminals":[{"terminal","pane","name",
 #   "status","app","sub_agents"}]}]}]}; status is idle, done, working, blocked or null; app claude-code, codex or null.
-# - `herdr-app status` → {FOCUS_KEY => pane}.
+# - `herdr-app status` → {FOCUS_KEY => pane, "layout" => the shown layout name, or null when the world sets none}.
 # - `herdr-app do pane.split '{"pane","direction","argv"}'` → {"pane","terminal"}, and it moves focus to the new pane.
 # - `herdr-app do pane.close '{"pane"}'` → {"ok":true}; `pane.focus '{"pane"}'` → {"ok":true}.
 # - A refusal → {"error":"..."} on stdout, exit 1.
@@ -178,7 +178,7 @@ module HerdrAppHarness
     def herdr_app(arguments)
       case arguments.first
       when "ls" then ok("spaces" => state["spaces"])
-      when "status" then ok(FOCUS_KEY => state[FOCUS_KEY])
+      when "status" then ok(FOCUS_KEY => state[FOCUS_KEY], "layout" => state["layout"])
       when "do" then action(arguments[1], JSON.parse(arguments[2].to_s))
       else error("unknown command #{arguments.first}")
       end

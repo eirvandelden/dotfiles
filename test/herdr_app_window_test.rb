@@ -73,6 +73,16 @@ class HerdrAppWindowTest < Minitest::Test
     assert_empty(window("default").tab_of("t20"))
   end
 
+  def test_layout_names_the_shown_layout
+    @world["layout"] = "portrait"
+
+    assert_equal("portrait", window("default").layout)
+  end
+
+  def test_layout_is_nil_when_status_names_none
+    assert_nil(window("default").layout)
+  end
+
   def test_tab_of_asks_hc_once
     window("default").tab_of("t20")
 

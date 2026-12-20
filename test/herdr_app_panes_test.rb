@@ -261,6 +261,64 @@ class HerdrAppPanesOpenTest < Minitest::Test
     assert_equal("p61", @world[HerdrAppHarness::FOCUS_KEY])
   end
 
+  def test_open_in_portrait_opens_a_column_pane_down
+    @world["layout"] = "portrait"
+
+    panes.open(@cwd, command: [ "claude" ])
+
+    assert_equal([ %w[p10 down] ], splits.map { |request| request.values_at("pane", "direction") })
+  end
+
+  def test_open_in_portrait_opens_a_row_stage_down_beside_its_last_pane
+    @world["layout"] = "portrait"
+    add_change_space(%w[t30 p30], %w[t31 p31 working], %w[t32 p32 working])
+    write_record("t31", "t32")
+
+    panes.open(@cwd, command: [ "claude" ], row: ROW)
+
+    assert_equal([ %w[p32 down] ], splits.map { |request| request.values_at("pane", "direction") })
+  end
+
+  def test_open_in_portrait_opens_an_unlisted_pane_down
+    @world["layout"] = "portrait"
+    @world["new_terminal"] = [ terminal("new", cwd: @main) ]
+
+    panes.open(@main, command: %w[gh dash], placement: :unlisted)
+
+    assert_equal([ %w[p10 down] ], splits.map { |request| request.values_at("pane", "direction") })
+  end
+
+  def test_open_in_portrait_opens_a_new_row_and_a_worktree_terminal_down
+    @world["layout"] = "portrait"
+    @world["refuse_space_new"] = "space.new is not available"
+    @world["new_terminal"] = [ terminal("new", cwd: @cwd) ]
+
+    capture_io { panes.open(@cwd, placement: :worktree) }
+    @world["new_terminal"] = [ terminal("new", cwd: @cwd, status: agent) ]
+    panes.open(@cwd, command: [ "claude" ], placement: :new_row)
+
+    assert_equal([ "down", "down" ], splits.map { |request| request["direction"] })
+  end
+
+  def test_open_in_another_layout_keeps_a_column_pane_right
+    @world["layout"] = "landscape"
+
+    panes.open(@cwd, command: [ "claude" ])
+
+    assert_equal([ %w[p10 right] ], splits.map { |request| request.values_at("pane", "direction") })
+  end
+
+  def test_open_a_column_pane_asks_the_layout_once
+    panes.open(@cwd, command: [ "claude" ])
+    column_calls = calls.count { |call| call.first(2) == %w[herdr-app status] }
+    @world["terminals"].delete("t61")
+    calls.clear
+    panes.open(@cwd, command: [ "claude" ], placement: :new_row)
+    new_row_calls = calls.count { |call| call.first(2) == %w[herdr-app status] }
+
+    assert_equal(new_row_calls + 1, column_calls)
+  end
+
   def test_open_new_row_splits_down_from_the_coordinator
     add_agent("t21", "p21", "idle")
 
