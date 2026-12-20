@@ -26,6 +26,8 @@ module MergeApproval
   # The repository a merge names, wherever it runs: gh pr merge -R/--repo, or any merge API path.
   REPO_FLAG = %r{(?<![A-Za-z0-9_-])(?:-R|--repo)(?:=|\s+)["']?(?:[^\s"'/]+/)??([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?=["'\s]|\z)}
   API_MERGE = %r{repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pulls/\d+/merge}
+  # A pull request or repository URL, which gh pr merge and -R/--repo also take.
+  GITHUB_URL = %r{github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?=[/"'\s]|\z)}
   REFUSAL = "a campaign branch merges only through the exact command " \
             "`[cd <path> && ]<path>/ship --approved-head <sha40>`, after Etienne ticked that head.".freeze
 
@@ -46,7 +48,7 @@ module MergeApproval
   #: (String command) -> String?
   def named_reason(command)
     named = command.scan(API_MERGE).flatten
-    named += command.scan(REPO_FLAG).flatten if command.match?(GH_MERGE)
+    named += (command.scan(REPO_FLAG) + command.scan(GITHUB_URL)).flatten if command.match?(GH_MERGE)
     open = named.empty? ? [] : open_campaign_repositories
     name = named.find { |repository| open.nil? || open.include?(repository.downcase.delete_suffix(".git")) }
     "#{name} has an open campaign entry: #{REFUSAL}" if name

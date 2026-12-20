@@ -121,6 +121,17 @@ class MergeApprovalTest < Minitest::Test
     commands.each { |command| assert_nil(reason(command, nil, directory: "/"), command) }
   end
 
+  def test_refuses_a_merge_that_names_an_open_campaign_repository_by_url
+    commands = [ "gh pr merge https://github.com/eirvandelden/dots/pull/7 --merge",
+                 "gh pr merge --repo https://github.com/eirvandelden/dots 7 --merge",
+                 "gh pr merge github.com/EirVandelden/Dots.git/pull/7" ]
+    write_ledger(slug: "release", name: "eirvandelden/dots", status: "ready")
+    commands.each { |command| assert_match(%r{eirvandelden/dots}i, reason(command, nil, directory: "/"), command) }
+
+    write_ledger(slug: "release", name: "eirvandelden/dots", status: "merged")
+    commands.each { |command| assert_nil(reason(command, nil, directory: "/"), command) }
+  end
+
   def test_refuses_a_missing_transcript
     assert_match(/no transcript/, reason(EXACT, nil))
     assert_match(/no transcript/, reason(EXACT, File.join(@home, "absent.jsonl")))
