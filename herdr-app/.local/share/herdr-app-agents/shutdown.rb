@@ -5,10 +5,11 @@ module HerdrAppAgents
   class Shutdown
     WINDOW = 600 # seconds
 
-    #: (Array[AgentRecord] records, started_at: Time) -> void
-    def initialize(records, started_at:)
+    #: (Array[AgentRecord] records, started_at: Time, ?live: Array[String]?) -> void
+    def initialize(records, started_at:, live: nil)
       @records = records
       @started_at = started_at
+      @live = live
     end
 
     # The newest transcript write before started_at; nil when there is none.
@@ -17,9 +18,12 @@ module HerdrAppAgents
       @records.filter_map(&:transcript_written_at).select { |written| written < @started_at }.max
     end
 
-    # Records with a transcript written in [moment - WINDOW, started_at) and not touched_since?(started_at).
+    # With live: records whose terminal is in live and that are not touched_since?(started_at).
+    # Without live: records with a transcript written in [moment - WINDOW, started_at) and not touched_since?(started_at).
     #: -> Array[AgentRecord]
     def running
+      return @records.select { |record| @live.include?(record.terminal) && !record.touched_since?(@started_at) } if @live
+
       shutdown = moment
       return [] unless shutdown
 

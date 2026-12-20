@@ -14,7 +14,10 @@ require "tmpdir"
 # ["ps", "-A", "-ww", "-o", "pid=,ppid=,args="].
 #
 # world.json: {"cores" => {name => {"uptime_ms", "terminals" => {id => `hc get` answer}, "refuse_send" => [ids]}},
-# "ps" => [lines]}. In a ps line, $RECORDER stands for the pid of the process that called ps: the recorder.
+# "ps" => [lines]}. `hc ls --json` answers one row per terminal: agent is status.app, else "zsh"; "ls_raw" => text
+# in a core replaces the whole answer. Probed live on 2026-12-20: a Codex row is
+# {"address": "t2jq", "agent": "codex", "cwd": "/tmp", "name": "probe-codex", "state": "live", "turn": 0}.
+# In a ps line, $RECORDER stands for the pid of the process that called ps: the recorder.
 module HerdrAppAgentsHarness
   REPO_ROOT = File.realpath("..", __dir__)
   AGENTS_CLI = File.join(REPO_ROOT, "herdr-app/.local/bin/herdr-app-agents")
@@ -70,6 +73,12 @@ module HerdrAppAgentsHarness
     state = world.dig("cores", core) or abort("hc: no core #{core}")
     case ARGV.first(2)
     in [ "server", "status" ] then puts(JSON.generate("uptime_ms" => state["uptime_ms"]))
+    in [ "ls", "--json" ]
+      rows = state["terminals"].values.map do |terminal|
+        { "address" => terminal["address"], "agent" => terminal.dig("status", "app") || "zsh", "cwd" => terminal["cwd"],
+          "state" => terminal["state"] }
+      end
+      puts(state["ls_raw"] || JSON.generate("hidden_finished" => 0, "terminals" => rows))
     in [ "get", address ]
       answer = state["terminals"][address] or abort("hc: no terminal #{address}")
       puts(JSON.generate(answer))
@@ -159,7 +168,32 @@ module HerdrAppAgentsHarness
     record
   end
 
+  # Writes <core>/.live-list.json. streaks: terminal => [since_age, missed_age or nil], in seconds ago.
+  def agents_write_live_list(streaks, core: "default", refreshed_age: 120)
+    now = Time.now
+    stamp = ->(age) { age && (now - age).utc.iso8601(3) }
+    list = { "refreshed_at" => stamp.call(refreshed_age),
+             "streaks" => streaks.transform_values { |since, missed| { "since" => stamp.call(since), "missed_at" => stamp.call(missed) } } }
+    FileUtils.mkdir_p(File.join(agents_store, core))
+    File.write(File.join(agents_store, core, ".live-list.json"), JSON.generate(list))
+  end
+
+  def agents_live_list(core: "default")
+    JSON.parse(File.read(File.join(agents_store, core, ".live-list.json")))
+  end
+
+  # A Claude home as Claude Code lays it out: sessions/<pid>.json and projects/<folder>/<session>.jsonl.
+  # Answers the folder; pass it as CLAUDE_CONFIG_DIR.
+  def agents_claude_home(pid:, session_id:, home: File.join(@agents_dir, "claude-home"), kind: "interactive", entrypoint: "cli", transcripts: 1)
+    FileUtils.mkdir_p(File.join(home, "sessions"))
+    File.write(File.join(home, "sessions", "#{pid}.json"),
+               JSON.generate("pid" => pid, "sessionId" => session_id, "kind" => kind, "entrypoint" => entrypoint))
+    transcripts.times { |index| agents_touch(File.join(home, "projects", "p#{index}", "#{session_id}.jsonl"), 120) }
+    home
+  end
+
   def agents_touch(path, age)
+    FileUtils.mkdir_p(File.dirname(path))
     File.write(path, "{}\n")
     File.utime(Time.now - age, Time.now - age, path)
   end

@@ -6,6 +6,7 @@ require_relative "herdr_app_agents_harness"
 require_relative "isolated_git"
 require "#{HerdrAppAgentsHarness::LIBRARY}/session_start"
 require "#{HerdrAppAgentsHarness::LIBRARY}/shutdown"
+require "#{HerdrAppAgentsHarness::LIBRARY}/claude_process"
 
 # The public methods of the herdr-app-agents library. test/herdr_app_agents_cli_test.rb runs the executable.
 class HerdrAppAgentsTest < Minitest::Test
@@ -377,6 +378,216 @@ class HerdrAppAgentsTest < Minitest::Test
     assert_empty(Shutdown.new([ reopened, resumed ], started_at: NOW).running)
   end
 
+  # --- LiveList ---
+
+  def test_live_list_refresh_opens_a_streak
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+
+    assert_equal(%w[t5 t6], list.live_at(NOW + 1, moment: nil))
+  end
+
+  def test_live_list_refresh_marks_a_missed_streak
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[t5], at: NOW + 100, caller: "t5")
+
+    assert_equal(%w[t5], list.live_at(NOW + 200, moment: nil))
+    assert_equal(%w[t5 t6], list.live_at(NOW + 50, moment: nil))
+  end
+
+  def test_live_list_refresh_reopens_a_missed_streak
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[t5], at: NOW + 100, caller: "t5")
+    list.refresh(%w[t5 t6], at: NOW + 200, caller: "t5")
+
+    assert_equal(%w[t5 t6], list.live_at(NOW + 300, moment: nil))
+    assert_equal(%w[t5], list.live_at(NOW + 150, moment: nil))
+  end
+
+  def test_live_list_refresh_ignores_an_older_refresh
+    list = live_list
+    list.refresh(%w[t5], at: NOW + 100, caller: "t5")
+    list.refresh(%w[t6], at: NOW, caller: "t6")
+
+    assert_equal(%w[t5], list.live_at(NOW + 200, moment: nil))
+  end
+
+  def test_live_list_refresh_ignores_an_answer_without_the_caller
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[], at: NOW + 100, caller: "t5")
+
+    assert_equal(%w[t5 t6], list.live_at(NOW + 200, moment: nil))
+  end
+
+  def test_live_list_refresh_prunes_streaks_missed_over_30_days_ago
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[t5], at: NOW + 100, caller: "t5")
+    list.refresh(%w[t5], at: NOW + 100 + LiveList::PRUNE + 1, caller: "t5")
+
+    assert_equal(%w[t5], JSON.parse(File.read(@list_path))["streaks"].keys)
+  end
+
+  def test_live_list_refresh_restarts_from_an_unreadable_file
+    File.write(@list_path = File.join(@dir, "live.json"), "{broken")
+    list = LiveList.new(@list_path)
+    list.refresh(%w[t5], at: NOW, caller: "t5")
+
+    assert_equal(%w[t5], list.live_at(NOW + 1, moment: nil))
+  end
+
+  def test_live_list_live_at_returns_nil_without_a_file
+    assert_nil(live_list.live_at(NOW, moment: nil))
+  end
+
+  def test_live_list_live_at_returns_nil_when_the_newest_refresh_predates_the_moment_by_over_an_hour
+    list = live_list
+    list.refresh(%w[t5], at: NOW, caller: "t5")
+
+    assert_nil(list.live_at(NOW + 9000, moment: NOW + 8000 + LiveList::STALE - 999))
+    assert_equal(%w[t5], list.live_at(NOW + 9000, moment: NOW + LiveList::STALE))
+  end
+
+  def test_live_list_live_at_returns_nil_when_no_streak_began_before_the_start
+    list = live_list
+    list.refresh(%w[t5], at: NOW, caller: "t5")
+
+    assert_nil(list.live_at(NOW, moment: nil))
+  end
+
+  def test_live_list_live_at_keeps_streaks_missed_after_the_start
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[t5], at: NOW + 100, caller: "t5")
+
+    assert_equal(%w[t5 t6], list.live_at(NOW + 50, moment: nil))
+  end
+
+  def test_live_list_live_at_drops_streaks_missed_before_the_start
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[t5], at: NOW + 100, caller: "t5")
+
+    assert_equal(%w[t5], list.live_at(NOW + 150, moment: nil))
+  end
+
+  # --- ClaudeProcess ---
+
+  def test_claude_process_record_builds_a_record_from_the_process_file
+    found = claude_process(5003).record(core: "default", terminal: "t5", state: claude_state(pid: 5003), now: NOW)
+
+    assert_equal([ "claude", CLAUDE_ID, File.realpath(@dir), %w[--permission-mode plan] ],
+                 found.to_h.values_at(:kind, :session_id, :cwd, :flags))
+    assert_equal(File.join(@claude_home, "projects/p0/#{CLAUDE_ID}.jsonl"), found.transcript_path)
+  end
+
+  def test_claude_process_record_refuses_another_pid
+    assert_nil(claude_process(5004).record(core: "default", terminal: "t5", state: claude_state(pid: 5004), now: NOW))
+  end
+
+  def test_claude_process_record_refuses_print_mode_or_a_non_cli_entrypoint
+    [ { kind: "headless" }, { entrypoint: "sdk-cli" } ].each do |overrides|
+      process = claude_process(5003, **overrides)
+      assert_nil(process.record(core: "default", terminal: "t5", state: claude_state(pid: 5003), now: NOW), overrides.inspect)
+    end
+  end
+
+  def test_claude_process_record_refuses_a_missing_or_ambiguous_transcript
+    [ 0, 2 ].each do |transcripts|
+      process = claude_process(5003, transcripts: transcripts)
+      assert_nil(process.record(core: "default", terminal: "t5", state: claude_state(pid: 5003), now: NOW), transcripts.to_s)
+    end
+  end
+
+  def test_claude_process_record_refuses_a_terminal_that_is_not_interactive_claude
+    process = claude_process(5003)
+    codex = agent("t5", %w[codex], cwd: @dir, pid: 5003)
+
+    assert_nil(process.record(core: "default", terminal: "t5", state: TerminalState.new(codex), now: NOW))
+    assert_nil(process.record(core: "default", terminal: "t9", state: claude_state(pid: 5003), now: NOW))
+  end
+
+  # --- Core: own and agent_terminals ---
+
+  def test_core_own_names_the_socket_s_core
+    assert_equal("work", Core.own("HC_TERMINAL_SOCKET" => "/s/herdr-core/work/work.sock").name)
+  end
+
+  def test_core_own_refuses_a_conflicting_hc_session
+    env = { "HC_TERMINAL_SOCKET" => "/s/herdr-core/work/work.sock", "HC_SESSION" => "default" }
+
+    assert_raises(Refusal) { Core.own(env) }
+  end
+
+  def test_core_agent_terminals_keeps_live_claude_code_and_codex_terminals
+    rows = [ { "address" => "t5", "agent" => "claude-code", "state" => "live" }, { "address" => "t6", "agent" => "codex", "state" => "live" },
+             { "address" => "t7", "agent" => "zsh", "state" => "live" }, { "address" => "t8", "agent" => "codex", "state" => "finished" },
+             { "address" => "bad addr", "agent" => "codex", "state" => "live" } ]
+    line = FakeCommandLine.new(%w[hc ls --json] => { "terminals" => rows })
+
+    assert_equal({ "t5" => "claude-code", "t6" => "codex" }, Core.new("default", command_line: line).agent_terminals)
+  end
+
+  def test_core_agent_terminals_refuses_an_unreadable_answer
+    [ [], { "terminals" => "x" }, {} ].each do |answer|
+      line = FakeCommandLine.new(%w[hc ls --json] => answer)
+
+      assert_raises(Refusal) { Core.new("default", command_line: line).agent_terminals }
+    end
+  end
+
+  # --- RecordStore: live list, recorded?, session_id, cores ---
+
+  def test_record_store_recorded_and_session_id_read_the_terminals_record
+    @store.write(AgentRecord.parse(JSON.generate(record_hash)))
+
+    assert(@store.recorded?("default", "t5"))
+    refute(@store.recorded?("default", "t6"))
+    assert_equal(CLAUDE_ID, @store.session_id("default", "t5"))
+    assert_nil(@store.session_id("default", "t6"))
+  end
+
+  def test_record_store_session_id_is_nil_for_an_unreadable_record
+    FileUtils.mkdir_p(File.join(@dir, "agents/default"))
+    File.write(File.join(@dir, "agents/default/t5.json"), "[1")
+
+    assert_nil(@store.session_id("default", "t5"))
+  end
+
+  def test_record_store_cores_lists_core_folders_only
+    FileUtils.mkdir_p([ File.join(@dir, "agents/default"), File.join(@dir, "agents/work"), File.join(@dir, "agents/Not A Core") ])
+    File.write(File.join(@dir, "agents/restore.lock"), "")
+
+    assert_equal(%w[default work], @store.cores)
+    assert_empty(RecordStore.new(root: File.join(@dir, "missing")).cores)
+  end
+
+  def test_record_store_live_list_points_into_the_core_folder_and_records_skips_it
+    @store.write(AgentRecord.parse(JSON.generate(record_hash)))
+    @store.live_list("default").refresh(%w[t5], at: NOW, caller: "t5")
+
+    assert_path_exists(File.join(@dir, "agents/default/.live-list.json"))
+    assert_equal(%w[t5], @store.records.map(&:terminal))
+  end
+
+  # --- Shutdown with live ---
+
+  def test_shutdown_running_with_live_keeps_listed_terminals_only
+    old = record(terminal: "t1", transcript_written_at: NOW - 86_400)
+    other = record(terminal: "t2", transcript_written_at: NOW - 100)
+
+    assert_equal(%w[t1], Shutdown.new([ old, other ], started_at: NOW, live: %w[t1]).running.map(&:terminal))
+  end
+
+  def test_shutdown_running_with_live_drops_records_touched_since_the_start
+    reopened = record(terminal: "t1", transcript_written_at: NOW - 100, recorded_at: NOW)
+
+    assert_empty(Shutdown.new([ reopened ], started_at: NOW, live: %w[t1]).running)
+  end
+
   private
 
   def record_hash
@@ -393,9 +604,23 @@ class HerdrAppAgentsTest < Minitest::Test
 
   def session_start(environment, line = FakeCommandLine.new)
     cores = Class.new do
-      define_singleton_method(:of_socket) { |path| Core.of_socket(path).then { |core| Core.new(core.name, command_line: line) } }
+      define_singleton_method(:own) { |env| Core.own(env).then { |core| Core.new(core.name, command_line: line) } }
     end
     SessionStart.new("claude", JSON.generate("session_id" => CLAUDE_ID, "transcript_path" => "/tmp/x.jsonl"), environment, cores: cores)
+  end
+
+  def live_list
+    LiveList.new(@list_path = File.join(@dir, "live.json"))
+  end
+
+  def claude_process(pid, **options)
+    @claude_home = File.join(@dir, "claude-home")
+    agents_claude_home(home: @claude_home, pid: 5003, session_id: CLAUDE_ID, **options)
+    ClaudeProcess.new(pid, home: @claude_home)
+  end
+
+  def claude_state(pid:)
+    TerminalState.new(agent("t5", %w[claude --permission-mode plan], cwd: @dir, pid: pid))
   end
 
   def executable(name, source)
