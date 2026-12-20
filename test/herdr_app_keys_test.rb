@@ -270,7 +270,7 @@ class HerdrAppKeysTest < Minitest::Test
   end
 
   def test_no_key_is_both_a_binding_and_a_prefix
-    [ terminal_bindings, section("global").merge(section("layout:right")) ].each do |effective|
+    [ terminal_bindings, *layout_sections.map { |name| section("global").merge(section(name)) } ].each do |effective|
       strokes = effective.keys.map { |key| key.split(" ") }
       prefixes = strokes.select { |stroke| strokes.any? { |other| other.size > stroke.size && other.first(stroke.size) == stroke } }
 
@@ -337,6 +337,17 @@ class HerdrAppKeysTest < Minitest::Test
     )
   end
 
+  def test_portrait_layout_splits_the_follow_keys_down
+    follow_keys = %w[f13\ f f13\ g f13\ i]
+
+    follow_keys.each do |key|
+      expected = section("global").fetch(key).then { |action| action.merge("args" => action["args"].merge("direction" => "down")) }
+
+      assert_equal(expected, section("layout:portrait").fetch(key), key)
+      assert_equal("right", section("global").dig(key, "args", "direction"), key)
+    end
+  end
+
   def test_shifted_keys_have_both_spellings
     global = section("global")
 
@@ -371,14 +382,20 @@ class HerdrAppKeysTest < Minitest::Test
     section("global").merge(section("terminal"))
   end
 
+  # The names of the layout:<name> sections: a key there wins over a global one while that layout shows.
+  #: -> Array[String]
+  def layout_sections
+    keys.keys.grep(/\Alayout:/)
+  end
+
   #: -> Array[String]
   def all_keys
-    section("global").keys + section("terminal").keys
+    ([ "global", "terminal" ] + layout_sections).flat_map { |name| section(name).keys }
   end
 
   #: -> Array[untyped]
   def all_actions
-    section("global").values + section("terminal").values
+    ([ "global", "terminal" ] + layout_sections).flat_map { |name| section(name).values }
   end
 
   # The actions bound under a cmd key, less the macOS app-menu ones and the `send:` of one control
@@ -416,7 +433,7 @@ class HerdrAppKeysTest < Minitest::Test
     return true if command == "send" || COMMANDS.key?(command)
 
     mod, name = command.split(".", 2)
-    !name.nil? && mods.include?(mod)
+    !name.nil? && (mods + installed_mods).include?(mod)
   end
 
   #: -> Array[String]

@@ -227,6 +227,37 @@
     "f13 ]": "space-folders.next",
     "f13 [": "space-folders.prev"
   },
+  "layout:portrait": {
+    "f13 f": {
+      "command": "pane.split",
+      "args": {
+        "direction": "down",
+        "argv": [
+          "herdr-app-follow",
+          "yazi-column"
+        ]
+      }
+    },
+    "f13 g": {
+      "command": "pane.split",
+      "args": {
+        "direction": "down",
+        "argv": [
+          "herdr-app-follow",
+          "lazygit"
+        ]
+      }
+    },
+    "f13 i": {
+      "command": "pane.split",
+      "args": {
+        "direction": "down",
+        "argv": [
+          "herdr-app-issues"
+        ]
+      }
+    }
+  },
   "terminal": {
     "cmd-f": "terminal.search",
     "cmd-c": "terminal.copy",
