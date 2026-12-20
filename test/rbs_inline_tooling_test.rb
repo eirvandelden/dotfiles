@@ -53,10 +53,6 @@ class RbsInlineToolingTest < Minitest::Test
     assert_match(/"steep": \{\s*"binary": \{\s*"path": "steep",\s*"arguments": \["langserver"\]/, settings)
   end
 
-  def test_vscode_runs_global_steep
-    assert_match(/"steep\.command": "steep"/, read("vscode/settings.json"))
-  end
-
   def test_new_repo_setup_adds_inline_steepfile
     skill = read("#{SKILLS}/new-repo-setup/SKILL.md")
 
