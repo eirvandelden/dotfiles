@@ -389,7 +389,7 @@ main() {
       # Validate that it looks like a version number.
       # Rails security releases carry a fourth segment (e.g. 8.1.3.1), so the
       # last two segments are both optional.
-      if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$'; then
+      if ! grep -qE '^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$' <<< "$VERSION"; then
         echo "Error: '$VERSION' does not look like a valid version number." >&2
         echo "       Expected 2-4 numeric segments (e.g. 8.1, 8.1.0, 8.1.3.1) or 'main'." >&2
         exit 1
