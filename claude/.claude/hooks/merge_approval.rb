@@ -50,7 +50,7 @@ module MergeApproval
   #: (String command) -> String?
   def named_reason(command)
     named = command.scan(API_MERGE).flatten
-    named += (command.scan(REPO_FLAG) + command.scan(GITHUB_URL)).flatten if gh_merge?(command)
+    named += (command.scan(REPO_FLAG) + command.scan(GITHUB_URL) + inherited_repository).flatten if gh_merge?(command)
     open = named.empty? ? [] : open_campaign_repositories
     name = named.find { |repository| open.nil? || open.include?(repository.downcase.delete_suffix(".git")) }
     "#{name} has an open campaign entry: #{REFUSAL}" if name
@@ -77,6 +77,12 @@ module MergeApproval
   #: (String command) -> bool
   def merge_text?(command)
     command.match?(SHIP_WORD) || gh_merge?(command)
+  end
+
+  # The GH_REPO the session inherited, which gh uses when the command names no repository.
+  #: -> Array[String]
+  def inherited_repository
+    ENV.fetch("GH_REPO", "").scan(%r{(?:[^/\s]+/)??([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\z}).flatten
   end
 
   # gh pr merge, or a gh api call on a merge path.
@@ -212,7 +218,7 @@ module MergeApproval
     nil
   end
 
-  private_class_method :exact_reason, :named_reason, :open_campaign_repositories, :merge_text?, :gh_merge?, :other_reason, :unresolved_reason, :directories, :expand,
+  private_class_method :exact_reason, :named_reason, :open_campaign_repositories, :merge_text?, :gh_merge?, :inherited_repository, :other_reason, :unresolved_reason, :directories, :expand,
                        :campaign_exists?, :names_campaign_branch?, :campaign?, :ticked_reason, :label_for, :pull_number,
                        :ticked_labels, :entry_labels, :parse, :ask_use?, :answered, :ticked, :git
 end

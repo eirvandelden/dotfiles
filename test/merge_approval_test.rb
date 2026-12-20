@@ -134,6 +134,17 @@ class MergeApprovalTest < Minitest::Test
     commands.each { |command| assert_nil(reason(command, nil, directory: "/"), command) }
   end
 
+  def test_refuses_a_merge_in_a_repository_named_by_an_inherited_gh_repo
+    write_ledger(slug: "release", name: "eirvandelden/clocky", status: "ready")
+    ENV["GH_REPO"] = "eirvandelden/clocky"
+
+    assert_match(%r{eirvandelden/clocky}, reason("gh pr merge 7", nil, directory: "/"))
+    assert_match(%r{eirvandelden/clocky}, reason("gh api -X PUT repos/{owner}/{repo}/pulls/7/merge", nil, directory: "/"))
+    assert_nil(reason("gh pr view 7", nil, directory: "/"))
+  ensure
+    ENV.delete("GH_REPO")
+  end
+
   def test_refuses_a_merge_that_names_an_open_campaign_repository_by_url
     commands = [ "gh pr merge https://github.com/eirvandelden/dots/pull/7 --merge",
                  "gh pr merge --repo https://github.com/eirvandelden/dots 7 --merge",
