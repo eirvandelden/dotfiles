@@ -38,7 +38,7 @@ A `SessionStart` hook in Claude and Codex (`herdr-app-agents record`) writes one
 
 Every `SessionStart`, `UserPromptSubmit` and `Stop` hook also runs `herdr-app-agents refresh`. A refresh asks the own core for its live agents (`hc ls --json`) and updates the live list, `<state>/herdr-app/agents/<core>/.live-list.json`: one streak per terminal. Restore resumes every terminal that was live at the last refresh before the core started, however long its agent sat idle. An agent that ended before that refresh stays a bare shell. A refresh also records its own caller when the caller's record is missing or names another session, and adopts a live Claude terminal that has no record, from its process file (`~/.claude/sessions/<pid>.json`). A live terminal on the list with no record gets the stderr line `no agent record`.
 
-A core with no live list, or one whose newest refresh lies more than an hour before the last transcript write, falls back to the old rule: records whose transcript changed in the 10 minutes before shutdown. Restore warns once for that core.
+A core with no live list, or one whose newest refresh before the core started lies more than an hour before the last transcript write, falls back to the old rule: records whose transcript changed in the 10 minutes before shutdown. Restore warns once for that core.
 
 ## Starting and stopping cores
 

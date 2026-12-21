@@ -451,6 +451,23 @@ class HerdrAppAgentsTest < Minitest::Test
     assert_equal(%w[t5], list.live_at(NOW + 9000, moment: NOW + LiveList::STALE))
   end
 
+  def test_live_list_live_at_returns_nil_for_a_stale_list_after_a_refresh_in_the_new_run
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[t5], at: NOW + (3 * 86_400) + 100, caller: "t5")
+
+    assert_nil(list.live_at(NOW + (3 * 86_400), moment: NOW + (3 * 86_400) - 60))
+  end
+
+  def test_live_list_live_at_keeps_a_fresh_list_after_the_new_run_sees_every_terminal_again
+    list = live_list
+    list.refresh(%w[t5 t6], at: NOW, caller: "t5")
+    list.refresh(%w[t5 t6], at: NOW + 1800, caller: "t5")
+    list.refresh(%w[t5 t6], at: NOW + (5 * 3600), caller: "t5")
+
+    assert_equal(%w[t5 t6], list.live_at(NOW + 1000, moment: NOW + 900))
+  end
+
   def test_live_list_live_at_returns_nil_when_no_streak_began_before_the_start
     list = live_list
     list.refresh(%w[t5], at: NOW, caller: "t5")

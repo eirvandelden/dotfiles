@@ -44,7 +44,7 @@
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `f13 a` is the agent category, `f13 w` the worktree category.
 - **Ledger entry** — one personal repository in a campaign: path, slug, status, paused status, reason, worker terminal, PR number and approved head. Avoid: row, because the glossary's **Row** is a change's stage terminals.
 - **Live at shutdown** — a terminal whose streak has `since` before the core started, and no `missed_at` before it.
-- **Live list** — `<state>/herdr-app/agents/<core>/.live-list.json`: one streak per terminal in which a refresh saw a live agent, plus the time of the newest refresh. Avoid: snapshot, heartbeat.
+- **Live list** — `<state>/herdr-app/agents/<core>/.live-list.json`: one streak per terminal in which a refresh saw a live agent, plus the time of the newest refresh and the refresh periods. Avoid: snapshot, heartbeat.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
 - **Manual step** — a step Etienne does himself because the agent lacks his access, such as a login, a 1Password unlock or a command that needs his secrets. An agent asks a question that names it (playbook rule 27). Avoid: manual action.
@@ -69,6 +69,7 @@
 - **Question key** — the short key the campaign coordinator gives a worker question; questions with one key share one answer.
 - **Reference plan** — the campaign's one plan, critiqued once and accepted once. Avoid: master plan, template.
 - **Refresh** — one hook call that runs `hc ls --json` for the own core, updates its live list, records its caller when needed and adopts Claude agents. Avoid: sync, poll.
+- **Refresh period** — a run of refreshes of one core with no gap over `LiveList::STALE` between two of them: its first and last refresh. Restore finds the newest refresh before the core started through them, so a refresh in the new run never makes a stale live list fresh.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
 - **Repo agents file** — the root `agents.md`, which describes only this repository; `CLAUDE.md` is a symlink to it.
 - **Repo config** — the first of `lefthook.yml`, `.lefthook.yml` or `.config/lefthook.yml` at the git toplevel.

@@ -394,6 +394,20 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_match(/core default has no live list/, stderr)
   end
 
+  def test_restore_uses_the_window_when_a_stale_live_list_got_a_new_run_refresh
+    world(TERMINAL => shell(TERMINAL), t6: shell("t6"), t9: agent("t9", %w[claude], cwd: @cwd), ps: hook_chain)
+    agents_write_record(terminal: TERMINAL, session_id: CODEX_ID, kind: "codex", transcript_age: 120)
+    agents_write_record(terminal: "t6", session_id: FOUR_IDS["t6"], transcript_age: 3 * 3600)
+    agents_write_live_list({ "t6" => [ 5 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env("t9"))
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 1 agents/, stdout)
+    assert_match(/core default has no live list/, stderr)
+    assert_equal([ TERMINAL ], agents_sends.map { |send| send[1] })
+  end
+
   # --- refresh ---
 
   def test_refresh_adopts_a_claude_terminal_without_a_record
