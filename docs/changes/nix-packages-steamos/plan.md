@@ -206,7 +206,7 @@ No Ruby production code: the change is bash, Nix and zsh. Each bash function get
 - `packages.<system>.dotfiles` — `buildEnv { name = "dotfiles"; paths = map attr (attrValues shared ++ linux); }`, with `rv` resolved from `packages.<system>.rv`.
 - `devShells.<system>.default` — not added.
 
-`nix/rv.nix` — `stdenvNoCC.mkDerivation` for rv 0.7.2: `fetchurl` of `rv-<arch>-unknown-linux-musl.tar.xz` from `github.com/spinel-coop/rv/releases`, sha256 per system from the release's `sha256.sum`; installs every executable in the tarball into `$out/bin`. The musl build is static, so no patchelf.
+`nix/rv.nix` — `stdenv.mkDerivation` for rv 0.7.2: `fetchurl` of `rv-<arch>-unknown-linux-gnu.tar.xz` from `github.com/spinel-coop/rv/releases`, sha256 per system from the release's `rv-<arch>-unknown-linux-gnu.tar.xz.sha256`; `autoPatchelfHook` patches the dynamic binary, with `stdenv.cc.cc.lib` for libgcc_s; installs every executable in the tarball into `$out/bin`.
 
 `install/utils.sh`:
 
@@ -272,12 +272,12 @@ Not checked: the change has no Ruby production code; shellcheck, `nix flake chec
 ## Design decisions
 
 - Element and output name `dotfiles`, not `dotfiles-linux`: the macOS plan reuses the name.
-- rv from the static musl release: no glibc patching, no dependency on the Deck's glibc.
+- rv from the glibc release with `autoPatchelfHook`: rv installs Rubies for the libc it was built for, so the musl build installed musl Rubies that cannot run on SteamOS or Debian (see Build departures).
 - `paths.zsh` prepends the profile bins directly instead of sourcing `nix-daemon.sh`: that script's `__ETC_PROFILE_NIX_SOURCED` guard skips child shells whose PATH was reset. `environment.zsh` keeps sourcing it for interactive shells.
 - The npm prefix `~/.local/share/npm` is written in `paths.zsh` and in `npm_global_prefix`; a test keeps them equal.
 - Debian without curl or zsh: the prerequisites task dies with "install zsh and curl first", since the APT prerequisites are gone.
 - gcc, gnumake and pkg-config stay in the one Linux set for Debian too, following "one update path on every Linux machine"; on Debian the Nix gcc does not search `/usr/include`, so a gem that needs an apt `-dev` library builds in a devShell (see Risks).
-- Build departures (2026-12-21): `paths.zsh` runs the Homebrew step and the chnode step only on macOS or when `HOMEBREW_PREFIX` is set, so a Linux shell never reads the host's `/opt/homebrew`; the rv lookup is `find_rv_binary` in `paths.zsh`, shared with `.zprofile` and `environment.zsh`; `rv_ruby_on_path` in `install/utils.sh` carries the task 40 change; `test/nix_install_harness.rb` is the shared stub setup of the Linux tests.
+- Build departures (2026-12-21): `paths.zsh` runs the Homebrew step and the chnode step only on macOS or when `HOMEBREW_PREFIX` is set, so a Linux shell never reads the host's `/opt/homebrew`; the rv lookup is `find_rv_binary` in `paths.zsh`, shared with `.zprofile` and `environment.zsh`; `rv_ruby_on_path` in `install/utils.sh` carries the task 40 change; `test/nix_install_harness.rb` is the shared stub setup of the Linux tests. rv comes from the glibc release, not the static musl one (found on the Deck, 2026-12-21): the musl rv installed musl Rubies (`/lib/ld-musl-x86_64.so.1`), which fail on glibc Linux, and `rv run` reported `NoMatchingRuby`; the derivation uses `autoPatchelfHook` and `stdenv.cc.cc.lib`, and `test_rv_comes_from_the_glibc_release` guards it.
 - 1Password result on the Deck (2026-12-21): `op whoami` through the Flatpak app fails with "no account found", and the Flatpak app exposes no agent socket, so `FLATPAK` stays unchanged and `op signin` is the route; the `ssh-add -l` check waits for Etienne.
 - No conflict with `## Decisions`.
 
