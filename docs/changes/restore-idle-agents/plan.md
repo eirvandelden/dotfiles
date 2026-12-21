@@ -292,6 +292,8 @@ Not checked: dotfiles has no Steep setup; signatures are inline `#:` comments, a
 - `ProcessTable#running?` moves after the selection, so it filters only the records restore would type.
 - Streaks missed more than 30 days ago are pruned, so the live list stays small; such a streak can never be live at a later shutdown.
 - The streak lock blocks (no retry loop): the critical section is one small read and write, well inside the hook's 10 s timeout.
+- Deviation found in review round 1 (2026-12-21): the stale check `refreshed_at < moment - STALE` failed once any agent in the new core run refreshed before restore, because `refreshed_at` then holds a new-run time. The live list now also keeps refresh periods: runs of refreshes with no gap over `STALE`, pruned after `PRUNE`. `live_at` judges the newest refresh before `started_at` (the end of the newest period that began before it, capped at `started_at`) against `moment - STALE`. A per-streak `seen_at` was rejected: when the new run sees every terminal of the final refresh again, the time of that refresh is lost. A file without valid periods is unreadable and restarts empty. Glossary term added: Refresh period.
+- Deviation found in review round 1: `LiveList#exist?` (public, `#: -> bool`) tells restore that a core has a live list, so a core with a live list but no agent records still warns `no agent record` per live terminal.
 
 ## Integration points
 
