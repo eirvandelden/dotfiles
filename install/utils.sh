@@ -654,7 +654,7 @@ herdr_app_mod_pin() {
   # Usage: herdr_app_mod_pin <repo dir> <tag>   (detached at the tag; fetches only when the tag is not local)
   local repo_dir="$1" tag="$2" target
   if ! target="$(git -C "$repo_dir" rev-parse -q --verify "refs/tags/$tag^{commit}")"; then
-    git -C "$repo_dir" fetch --quiet --tags origin
+    git -C "$repo_dir" fetch --quiet --tags --force origin
     target="$(git -C "$repo_dir" rev-parse -q --verify "refs/tags/$tag^{commit}")" ||
       die "herdr-app: $(basename "$(dirname "$repo_dir")")/$(basename "$repo_dir") has no tag $tag"
   fi
