@@ -6,6 +6,7 @@
 - **App space** — the space whose first terminal was spawned in an app's main checkout; the coordinator runs there.
 - **Binstub** — the RubyGems Ruby script `lefthook` on `PATH`, which boots Ruby and then starts the native lefthook. Avoid: shim.
 - **Brainstorm file** — the Markdown file a coordinator writes, one per hand-off, at `<git-common-dir>/herdr-app/<slug>-brainstorm-<random>.md`, with `Decisions`, `Rejected`, `Constraints` and `Open questions`. `hand-off-plan.sh plan --brainstorm <file>` names it in the plan worker's prompt. Avoid: brief.
+- **Brew-only** — a `BREW` name in `nix/packages.json` with a recorded reason to have no Nix package, such as zsh (SteamOS ships `/usr/bin/zsh`) or chnode and node-build (macOS Node only).
 - **Busy agent** — a terminal in a change space, other than the caller, whose `app` is `claude-code` or `codex` and whose `status` is `working`.
 - **Caller** — the terminal that runs `retire`, its `HC_TERMINAL_ID`. Its change space may close with it.
 - **Campaign** — one change delivered across several personal repositories, from one reference plan or from one plan per repository (own-plans mode). Its slug names it and is the branch name in every repository.
@@ -41,6 +42,7 @@
 - **Leader** — the key that starts every herdr-app shortcut sequence: F13, as in `f13 t`. A leader category takes a third key, such as `f13 a c`. Zed keeps `;` as its own leader, and neovim's leader is `;`.
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `f13 a` is the agent category, `f13 w` the worktree category.
 - **Ledger entry** — one personal repository in a campaign: path, slug, status, paused status, reason, worker terminal, PR number and approved head. Avoid: row, because the glossary's **Row** is a change's stage terminals.
+- **Linux set** — the Nix packages in `nix/packages.json` with no `BREW` entry: gcc, gnumake, pkg-config, direnv, nix-direnv, zsh-autosuggestions, noti.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
 - **Major tag** — a bare `0`, `1`, ... tag that a mod or layout repository moves to its newest release of that major; the install task overwrites a moved one when it fetches tags, never pins one, and never names one in its rollback advice. Avoid: floating tag.
@@ -52,6 +54,8 @@
 - **Own core** — the core the agent's terminal runs in: `HC_SESSION`, `default` when unset. Its machine is null for `default` and the core's name otherwise.
 - **Own space** — the space that holds a terminal of the own core: the one listed space on the own core's machine whose hc address is that terminal's `herdr.space` label. Avoid: current space, focused space.
 - **Own-plans mode** — a campaign with no reference plan; each repository plan has its own critique and Etienne's acceptance, given in batches.
+- **Package environment** — the flake output `packages.<system>.dotfiles`: one `buildEnv` of the shared set and the Linux set.
+- **Package list** — `nix/packages.json`: the one list of Nix packages, read by `flake.nix` and by the tests.
 - **Pane backend** — the backend that hands a stage to a fresh stage terminal, picked when `HC_TERMINAL_ID` is set.
 - **Pane hand-off** — the `plan` skill's backend that starts a fresh plan worker pane in its own worktree through `hand-off-plan`. It is not the **Pane backend**, which names the tool.
 - **PATH stub** — an executable that a test writes into its own bin directory to stand in for a tool.
@@ -63,6 +67,7 @@
 - **Playbook** — `agents/.agents/PLAYBOOK.md`, the one rules file that all agents read in every repository.
 - **PR head** — the `headRefOid` that `gh pr view <branch> --json state,headRefOid` reports for the branch's pull request.
 - **PR template** — the repository's own pull request template file that `deliver` finds: `.github/PULL_REQUEST_TEMPLATE.md`, `.github/pull_request_template.md`, `PULL_REQUEST_TEMPLATE.md` or `docs/pull_request_template.md`. `fill-pr-template` fills its headings from `plan.md`. Avoid: template (alone), which other terms here already avoid.
+- **Profile element** — one named entry in the user's Nix profile; the package environment is the element `dotfiles`. Avoid: profile package.
 - **Question key** — the short key the campaign coordinator gives a worker question; questions with one key share one answer.
 - **Reference plan** — the campaign's one plan, critiqued once and accepted once. Avoid: master plan, template.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
@@ -74,6 +79,7 @@
 - **Retire log** — `<git-common-dir>/finish-retire.log`, one line per late outcome.
 - **Retirement** — the finish step that removes one merged change's worktree, its local branch and its change space. Avoid: cleanup, teardown.
 - **Reviewed commit** — the short SHA in the last `## Round <n> — <time> — <sha>` heading of `review.md`. The heading may end in `(claude)` or `(codex)`.
+- **Root partition** — SteamOS's read-only A/B system partition, which each update replaces.
 - **Row** — the stage terminals of one change, next to each other in its change space in the shown layout's direction (down in `portrait`, right elsewhere), or beside the coordinator when no change space can be made; the slug names it.
 - **Row record** — `<git-common-dir>/herdr-app/stage-panes-<slug>`: the stage terminals of one row, one terminal address per line, in the order they opened.
 - **Run root** — the one `dotfiles-test*` directory the Runner makes per run, the `TMPDIR` of every test file, removed at the end of the run.
@@ -81,6 +87,7 @@
 - **Scope** — which secrets `unlock` and `secrets` load: `personal`, `work` or `both`.
 - **Scope menu** — the numbered list "cancel, personal, work, both" that a bare `unlock` or `secrets` shows on a terminal.
 - **Shared config** — the dotfiles `lefthook.yml`, which a repo config names under `remotes:`.
+- **Shared set** — the part of the package list that mirrors `BREW`: each Homebrew name mapped to a nixpkgs attribute, such as `"git-delta": "delta"`.
 - **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shown layout** — the layout the herdr-app window shows now, as `herdr-app status` names it under `"layout"`, such as `portrait`. `herdr-app-pane` opens every split down while it is `portrait`.
