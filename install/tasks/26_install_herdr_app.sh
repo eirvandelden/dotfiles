@@ -11,7 +11,7 @@
 #   ./install/tasks/26_install_herdr_app.sh
 #
 # Notes:
-# - "SteamOS" is the group `determine_os` reports, the same group the AUR task serves.
+# - "SteamOS" is the group `determine_os` reports, the group the Nix task (21) serves with Debian.
 # - It reads the release manifest, picks the target for `uname -m`, downloads the tarball and checks
 #   its sha256 against the manifest before anything lands in $HOME.
 # - It writes only under $HOME and $XDG_DATA_HOME, uses no sudo, runs nothing it downloaded and does

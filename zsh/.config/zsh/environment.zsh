@@ -2,34 +2,48 @@
 
 export RUBY_CONFIGURE_OPTS="--enable-yjit --with-jemalloc --disable-install-doc"
 
-# Native extensions (Ruby gems, etc.)
-# Append paths instead of overwriting so multiple deps can coexist.
-export CPPFLAGS="-I$HOMEBREW_PREFIX/opt/jemalloc/include ${CPPFLAGS:-}"
-export LDFLAGS="-L$HOMEBREW_PREFIX/opt/jemalloc/lib ${LDFLAGS:-}"
+# Native extensions (Ruby gems, etc.) build against Homebrew keg flags on macOS. On Linux the Nix gcc in the
+# profile finds its own headers, so none of these are set.
+if [[ -n "${HOMEBREW_PREFIX:-}" ]]; then
+  # Append paths instead of overwriting so multiple deps can coexist.
+  export CPPFLAGS="-I$HOMEBREW_PREFIX/opt/jemalloc/include ${CPPFLAGS:-}"
+  export LDFLAGS="-L$HOMEBREW_PREFIX/opt/jemalloc/lib ${LDFLAGS:-}"
 
-# OpenSSL (needed for gems like trilogy)
-export OPENSSL_DIR="$HOMEBREW_PREFIX/opt/openssl@3"
-export CPPFLAGS="-I$OPENSSL_DIR/include ${CPPFLAGS:-}"
-export LDFLAGS="-L$OPENSSL_DIR/lib ${LDFLAGS:-}"
-export PKG_CONFIG_PATH="$OPENSSL_DIR/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+  # OpenSSL (needed for gems like trilogy)
+  export OPENSSL_DIR="$HOMEBREW_PREFIX/opt/openssl@3"
+  export CPPFLAGS="-I$OPENSSL_DIR/include ${CPPFLAGS:-}"
+  export LDFLAGS="-L$OPENSSL_DIR/lib ${LDFLAGS:-}"
+  export PKG_CONFIG_PATH="$OPENSSL_DIR/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+
+  ## SQLite3
+  # For compilers to find sqlite you may need to set:
+  export CPPFLAGS="-I$HOMEBREW_PREFIX/opt/sqlite/include ${CPPFLAGS:-}"
+  export LDFLAGS="-L$HOMEBREW_PREFIX/opt/sqlite/lib ${LDFLAGS:-}"
+
+  # For pkg-config to find sqlite you may need to set:
+  export PKG_CONFIG_PATH="$HOMEBREW_PREFIX/opt/sqlite/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+fi
 
 export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DISABLE_SPRING=true
-
-## SQLite3
-# For compilers to find sqlite you may need to set:
-export CPPFLAGS="-I$HOMEBREW_PREFIX/opt/sqlite/include ${CPPFLAGS:-}"
-export LDFLAGS="-L$HOMEBREW_PREFIX/opt/sqlite/lib ${LDFLAGS:-}"
-
-# For pkg-config to find sqlite you may need to set:
-export PKG_CONFIG_PATH="$HOMEBREW_PREFIX/opt/sqlite/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 
 # configure ssh config file
 export SSH_CONFIG_FILE="$HOME/.config/ssh/config"
 
 # 1Password
 # configure 1password ssh-agent to access configured keys
-export SSH_AUTH_SOCK=~/Library/Group\ Containers/2BUA8C4S2C.com.1password/t/agent.sock
+if [[ $OSTYPE == darwin* ]]; then
+  export SSH_AUTH_SOCK=~/Library/Group\ Containers/2BUA8C4S2C.com.1password/t/agent.sock
+else
+  # Linux: the 1Password app (Flatpak or native) exposes the agent socket once its SSH agent is on.
+  for _op_socket in "$HOME/.1password/agent.sock" "$HOME/.var/app/com.onepassword.OnePassword/.1password/agent.sock"; do
+    if [[ -S "$_op_socket" ]]; then
+      export SSH_AUTH_SOCK="$_op_socket"
+      break
+    fi
+  done
+  unset _op_socket
+fi
 
 # Add plugins (idempotent; prevents duplicate approval prompts when init files get sourced twice)
 if [[ -z "${__OP_PLUGINS_LOADED:-}" ]]; then
@@ -43,7 +57,16 @@ fi
 
 # Ruby
 ## rv completions (interactive shells only; init is in paths.zsh)
-eval "$(/opt/homebrew/bin/rv shell completions zsh)"
+if (( ${+commands[rv]} )); then
+  eval "$(rv shell completions zsh)"
+fi
+
+## Determinate's /etc/zsh/zshrc hook puts the Nix profile ahead of everything after zshenv ran. rv's Ruby
+## goes back in front, so `ruby` and `gem` stay rv's.
+if [[ $OSTYPE == linux* ]] && (( ${+functions[find_rv_binary]} )) && _rv_bin="$(find_rv_binary)"; then
+  eval "$("$_rv_bin" shell env zsh)"
+fi
+unset _rv_bin
 
 ## Add trusted ./bin for safe projects
 function set_local_bin_path() {
@@ -62,8 +85,8 @@ if [[ -n "$ZSH_VERSION" && "$preexec_functions" != *add_trusted_local_bin_to_pat
   preexec_functions+=("add_trusted_local_bin_to_path")
 fi
 
-# Nix
-if [[ -f '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' ]]; then
+# Nix (macOS: Determinate's script sets the daemon environment; on Linux paths.zsh puts the profile on PATH)
+if [[ $OSTYPE == darwin* && -f '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' ]]; then
   source '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
 fi
 

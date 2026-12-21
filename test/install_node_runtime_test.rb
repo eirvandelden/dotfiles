@@ -183,7 +183,61 @@ class InstallNodeRuntimeTest < Minitest::Test
     assert_match(/v26\.13\.1/, err)
   end
 
+  def test_linux_accepts_the_node_of_the_nix_profile_and_never_calls_brew
+    status, out, err = run_ensure(os: "SteamOS", path: "#{File.join(@keg, "bin")}:#{@bin}:/usr/bin:/bin")
+
+    assert_predicate(status, :success?, err)
+    assert_includes(out, "provided by the Nix profile: v26.13.1")
+    refute_includes(calls, "brew")
+    refute_path_exists(prefix)
+  end
+
+  def test_linux_refuses_a_wrong_major_and_names_the_package_list
+    File.write(File.join(@home, ".node-version"), "24\n")
+
+    status, _out, err = run_ensure(os: "Debian", path: "#{File.join(@keg, "bin")}:#{@bin}:/usr/bin:/bin")
+
+    refute_predicate(status, :success?)
+    assert_includes(err, "nix/packages.json")
+    assert_includes(err, "26.13.1")
+    refute_includes(calls, "brew")
+  end
+
+  def test_linux_without_node_names_the_nix_task
+    status, _out, err = run_ensure(os: "SteamOS", path: "#{@bin}:/usr/bin:/bin")
+
+    refute_predicate(status, :success?)
+    assert_includes(err, "21_install_nix_packages.sh")
+  end
+
+  def test_macos_still_links_brews_node
+    status, = run_ensure(os: "macOS", path: "#{@bin}:#{ENV.fetch("PATH")}")
+
+    assert_predicate(status, :success?)
+    assert_equal(@keg, File.realpath(prefix))
+  end
+
+  def test_linux_npm_prefix_is_under_home
+    out, = Open3.capture2({ "HOME" => @home, "PATH" => ENV.fetch("PATH") }, "bash", "-c",
+                          %(source "#{UTILS}"; npm_global_prefix))
+
+    assert_equal("#{@home}/.local/share/npm\n", out)
+  end
+
+  def test_the_prefix_matches_the_one_paths_zsh_exports
+    paths = File.read(File.join(REPO_ROOT, "zsh/.config/zsh/paths.zsh"))
+
+    assert_includes(paths, "$HOME/.local/share/npm")
+  end
+
   private
+
+  def run_ensure(os:, path:)
+    env = { "HOME" => @home, "PATH" => path, "OS" => os, "CALLS" => @calls, "KEG" => @keg, "STATE" => File.join(@tmp, "state") }
+    script = %(source "#{UTILS}"; OS=#{os}; ensure_node_runtime "#{@home}/.node-version")
+    out, err, status = Open3.capture3(env, "bash", "-c", script)
+    [ status, out, err ]
+  end
 
   def prefix = File.join(@home, ".nodes/node-26")
 

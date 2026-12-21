@@ -56,7 +56,19 @@ _has_graphical_session() {
   esac
 }
 
+# Add the Nix profile bins to PATH (Linux installs its packages through Nix), for the same callers.
+# NIX_DEFAULT_PROFILE overrides the default profile (used in tests).
+_setup_nix_path() {
+  for _nix_bin in "${NIX_DEFAULT_PROFILE:-/nix/var/nix/profiles/default}/bin" "$HOME/.nix-profile/bin"; do
+    if [ -d "$_nix_bin" ]; then
+      PATH="$_nix_bin:$PATH"
+      export PATH
+    fi
+  done
+}
+
 _setup_brew_path
+_setup_nix_path
 
 # Interactive terminal: use Neovim directly.
 if [ -t 0 ] && [ -t 1 ]; then

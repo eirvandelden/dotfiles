@@ -13,7 +13,7 @@
 #
 # Notes:
 # - This task (re-)loads `install/utils.sh` and `packages.conf` via `00_common.sh`.
-# - It does NOT install uv itself; run `20_install_brew_packages.sh` first if needed.
+# - It does NOT install uv itself; run `20_install_brew_packages.sh` (macOS) or `21_install_nix_packages.sh` (Linux) first if needed.
 # - It installs tools with --python 3.13 to ensure consistent Python version.
 
 set -euo pipefail

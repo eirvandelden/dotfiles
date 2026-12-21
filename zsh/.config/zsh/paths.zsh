@@ -13,11 +13,12 @@ for system_dir in /usr/local/bin /usr/bin /bin /usr/sbin /sbin; do
 done
 unset system_dir
 
-# 1. Homebrew — must come first so later tools can rely on HOMEBREW_PREFIX.
+# 1. Homebrew (macOS) — must come first so later tools can rely on HOMEBREW_PREFIX. Linux installs its
+# packages through Nix (step 1b) and has no Homebrew here.
 # brew shellenv prints nothing when PATH already starts with its bin and sbin,
 # so give the brew command a PATH without them. The printed PATH line expands
 # this shell's own PATH.
-if [[ -z "${HOMEBREW_PREFIX:-}" ]]; then
+if [[ $OSTYPE == darwin* && -z "${HOMEBREW_PREFIX:-}" ]]; then
   if [[ -x /opt/homebrew/bin/brew ]]; then
     eval "$(PATH=/usr/bin:/bin /opt/homebrew/bin/brew shellenv)"
   elif [[ -x /usr/local/bin/brew ]]; then
@@ -36,6 +37,20 @@ function prepend_homebrew_path() {
 
 prepend_homebrew_path
 
+# 1b. Nix (Linux only): the user's profile and the default profile hold every package the installer
+# manages. Prepending the bin folders directly, instead of sourcing nix-daemon.sh, keeps child shells
+# whose PATH was reset working: that script skips itself once __ETC_PROFILE_NIX_SOURCED is set.
+# NIX_DEFAULT_PROFILE lets a test point at a scratch folder. The Nix store is read-only, so global npm
+# packages install under $HOME; install/utils.sh `npm_global_prefix` uses the same path.
+if [[ $OSTYPE == linux* ]]; then
+  for _nix_bin in "${NIX_DEFAULT_PROFILE:-/nix/var/nix/profiles/default}/bin" "$HOME/.nix-profile/bin"; do
+    [[ -d "$_nix_bin" ]] && path=("$_nix_bin" "${path[@]}") # .zshenv sets typeset -U path
+  done
+  unset _nix_bin
+  export NPM_CONFIG_PREFIX="$HOME/.local/share/npm"
+  path=("$NPM_CONFIG_PREFIX/bin" "${path[@]}")
+fi
+
 # 2. Extra PATH entries
 export PATH="$PATH:$HOME/.rd/bin:$HOME/.local/bin" # .rd = Rancher Desktop
 # QMK's ARM compiler (Keyboardio Model 100). Homebrew installs both kegs keg-only.
@@ -44,8 +59,10 @@ for _qmk_bin in "${HOMEBREW_PREFIX:-}"/opt/{arm-none-eabi-gcc@8,arm-none-eabi-bi
 done
 unset _qmk_bin
 
-# 3. SSL certificate configuration (depends on HOMEBREW_PREFIX from step 1)
-export SSL_CERT_FILE="$HOMEBREW_PREFIX/etc/openssl@3/cert.pem"
+# 3. SSL certificate configuration (depends on HOMEBREW_PREFIX from step 1; Linux has none)
+if [[ -n "${HOMEBREW_PREFIX:-}" ]]; then
+  export SSL_CERT_FILE="$HOMEBREW_PREFIX/etc/openssl@3/cert.pem"
+fi
 
 # Hook helper is needed here because paths.zsh is sourced from .zshenv.
 autoload -Uz add-zsh-hook
@@ -54,13 +71,23 @@ autoload -Uz add-zsh-hook
 # only the codex shim).
 # rv shell init prepends Ruby paths to PATH, so anything added after this
 # would end up ahead of Ruby and break version management.
-if [[ -x "${HOMEBREW_PREFIX:-/opt/homebrew}/bin/rv" ]]; then
-  eval "$("${HOMEBREW_PREFIX:-/opt/homebrew}/bin/rv" shell init zsh)"
+# Prints the rv binary: Homebrew's, else the Nix profile's. Fails when there is none.
+function find_rv_binary() {
+  local candidate
+  for candidate in "${HOMEBREW_PREFIX:-/opt/homebrew}/bin/rv" "$HOME/.nix-profile/bin/rv"; do
+    [[ -x "$candidate" ]] && { print -r -- "$candidate"; return 0; }
+  done
+  return 1
+}
+
+if _rv_bin="$(find_rv_binary)"; then
+  eval "$("$_rv_bin" shell init zsh)"
   # rv's built-in init uses `preexec` which doesn't fire in non-interactive
   # shells (editors, AI agents, CI). Adding `chpwd` ensures rv re-evaluates
   # .ruby-version whenever the working directory changes.
   add-zsh-hook chpwd _rv_autoload_hook
 fi
+unset _rv_bin
 
 # 5. chnode (Node version manager) — mirrors the rv pattern above.
 # Sourced here so non-interactive shells (editors, AI agents, CI) also
@@ -71,8 +98,8 @@ fi
 #   2. the CHNODE_ROOT this shell inherited from its parent
 #   3. ~/.node-version
 # .zprofile puts the selected node back ahead of Homebrew's after path_helper.
-if [[ -f "${HOMEBREW_PREFIX:-/opt/homebrew}/opt/chnode/share/chnode/chnode.sh" ]]; then
-  source "${HOMEBREW_PREFIX:-/opt/homebrew}/opt/chnode/share/chnode/chnode.sh"
+if [[ -n "${HOMEBREW_PREFIX:-}" && -f "$HOMEBREW_PREFIX/opt/chnode/share/chnode/chnode.sh" ]]; then
+  source "$HOMEBREW_PREFIX/opt/chnode/share/chnode/chnode.sh"
   # chnode.sh already dropped a root it does not know. Not exported: a child
   # shell inherits this shell's current CHNODE_ROOT instead.
   typeset -g _inherited_chnode_root="${CHNODE_ROOT:-}"

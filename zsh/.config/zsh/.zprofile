@@ -9,9 +9,10 @@ fi
 # Re-establish rv's Ruby paths after macOS path_helper has reordered PATH.
 # macOS's /etc/zprofile runs path_helper which moves system paths to the front.
 # Using `rv shell env` restores Ruby paths without adding a duplicate preexec hook.
-if [[ -x "${HOMEBREW_PREFIX:-/opt/homebrew}/bin/rv" ]]; then
-  eval "$("${HOMEBREW_PREFIX:-/opt/homebrew}/bin/rv" shell env zsh)"
+if (( $+functions[find_rv_binary] )) && _rv_bin="$(find_rv_binary)"; then
+  eval "$("$_rv_bin" shell env zsh)"
 fi
+unset _rv_bin
 
 # Put the selected chnode node back ahead of Homebrew's, which path_helper
 # moved to the front. Without this, login shells (agents, Ghostty) resolve
