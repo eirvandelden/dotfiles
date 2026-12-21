@@ -77,30 +77,44 @@ def refresh_core(kind, store, payload)
   adopt_all(core, store, terminals)
 end
 
-# A nil payload skips the self-record: `record` has just written the caller's record.
-#: (String kind, ?String? payload) -> void
-def refresh(kind, payload = nil)
-  return if ENV.fetch("HC_TERMINAL_ID", "").empty? || (kind == "claude" && ENV["CLAUDE_CODE_ENTRYPOINT"] != "cli")
-
+# The outer never-fail wrapper of a hook call: it also covers building the store, which then notes nothing.
+#: (String label) { (HerdrAppAgents::RecordStore store) -> void } -> void
+def never_fail(label)
   store = HerdrAppAgents::RecordStore.new
-  guarded(store, "refresh #{kind}") { refresh_core(kind, store, payload) }
+  guarded(store, label) { yield store }
+rescue StandardError
+  nil
+end
+
+# Outside a herdr-app terminal, and for Claude print mode, a refresh does nothing.
+#: (String kind) -> bool
+def refreshing?(kind)
+  !ENV.fetch("HC_TERMINAL_ID", "").empty? && (kind != "claude" || ENV["CLAUDE_CODE_ENTRYPOINT"] == "cli")
+end
+
+# The hook payload on stdin; empty on a terminal.
+#: -> String
+def hook_payload
+  $stdin.tty? ? "" : $stdin.read
+end
+
+# Without self_record, stdin stays unread and the self-record is skipped: `record` has just written the caller's record.
+#: (String kind, self_record: bool) -> void
+def refresh(kind, self_record:)
+  never_fail("refresh #{kind}") do |store|
+    payload = hook_payload if self_record
+    refresh_core(kind, store, payload) if refreshing?(kind)
+  end
 end
 
 #: (String kind) -> void
 def record(kind)
-  store = HerdrAppAgents::RecordStore.new
-  payload = $stdin.read
-  guarded(store, kind) do
-    session = HerdrAppAgents::SessionStart.new(kind, payload, ENV.to_h)
+  never_fail(kind) do |store|
+    session = HerdrAppAgents::SessionStart.new(kind, $stdin.read, ENV.to_h)
     found = session.record(processes: HerdrAppAgents::ProcessTable.snapshot, now: Time.now)
     store.write(found) if found
   end
-  refresh(kind)
-end
-
-#: (String kind) -> void
-def refresh_hook(kind)
-  refresh(kind, $stdin.tty? ? "" : $stdin.read)
+  refresh(kind, self_record: false)
 end
 
 # The terminals live when the core ended, or nil (and a warning) for a core whose live list does not cover it.
@@ -172,7 +186,7 @@ end
 command, *arguments = ARGV
 case [ command, arguments ]
 in [ "record", [ "claude" | "codex" => kind ] ] then record(kind)
-in [ "refresh", [ "claude" | "codex" => kind ] ] then refresh_hook(kind)
+in [ "refresh", [ "claude" | "codex" => kind ] ] then refresh(kind, self_record: true)
 in [ "restore", [] ] then restore
 else usage!
 end

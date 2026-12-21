@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require "English"
 require "json"
 require "shellwords"
 require_relative "herdr_app_agents_harness"
@@ -508,6 +509,18 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_equal([ TERMINAL ], agents_live_list["streaks"].keys)
   end
 
+  def test_record_and_refresh_survive_an_unreadable_stdin
+    claude_pane
+
+    %w[record refresh].each do |command|
+      stdout, status = cli_reading_stdin_from(@agents_dir, command, "claude")
+
+      assert_predicate(status, :success?, command)
+      assert_empty(stdout, command)
+    end
+    assert_equal(2, File.readlines(File.join(agents_store, "recorder.log")).grep(/Is a directory/).size)
+  end
+
   def test_refresh_calls_only_hc_ls_and_get
     claude_pane
 
@@ -571,6 +584,12 @@ class HerdrAppAgentsCliTest < Minitest::Test
   def pane_env(terminal = TERMINAL)
     { "HC_TERMINAL_ID" => terminal, "HC_TERMINAL_SOCKET" => "/state/herdr-core/default/default.sock",
       "CLAUDE_CODE_ENTRYPOINT" => "cli" }
+  end
+
+  # [stdout, status] of a pane call whose stdin is path: a folder makes every read raise.
+  def cli_reading_stdin_from(path, *arguments)
+    stdout = IO.popen(agents_env(pane_env), [ RbConfig.ruby, AGENTS_CLI, *arguments ], in: path, err: File::NULL, &:read)
+    [ stdout, $CHILD_STATUS ]
   end
 
   def record_claude(stdin: agents_session_payload(CLAUDE_ID), env: {})
