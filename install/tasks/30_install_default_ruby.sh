@@ -15,7 +15,7 @@
 # - This task (re-)loads `packages.conf` even though it doesn't directly use lists,
 #   to keep all tasks consistent and self-contained.
 # - This task does not install gems. Use the dedicated gems task for that.
-# - Requires `rv` to be available on PATH (typically installed via Homebrew step).
+# - Requires `rv` to be available on PATH (Homebrew on macOS, the Nix profile on Linux).
 
 set -euo pipefail
 

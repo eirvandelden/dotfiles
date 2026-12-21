@@ -11,7 +11,12 @@ zstyle ':notify:*' error-title "failed"
 zstyle ':notify:*' error-sound "default"
 zstyle ':notify:*' success-sound "wc3-work-complete"
 
-source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+# Homebrew on macOS, the Nix profile on Linux.
+if [[ -n "${HOMEBREW_PREFIX:-}" && -r "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+  source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+elif [[ -r "$HOME/.nix-profile/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+  source "$HOME/.nix-profile/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+fi
 
 # Set up fzf key bindings and fuzzy completion
 # shellcheck source=/dev/null

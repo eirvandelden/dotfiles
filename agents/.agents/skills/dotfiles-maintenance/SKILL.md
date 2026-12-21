@@ -21,10 +21,10 @@ All configuration is managed through a dotfiles repository at `~/Developer/dotfi
 ## Shell, packages, Node, git signing
 
 - Default shell zsh, default terminal Ghostty. Shell config lives in `~/.config/zsh/` (`.zshrc`, `paths.zsh`, `environment.zsh`, `aliases.zsh`, `prompt.zsh`, modular `functions/` loaders). Work-specific overlays supported (e.g. `aliases.work.zsh`).
-- Primary package manager Homebrew (`brew`); all packages declared in `packages.conf`. Linux fallbacks: `yay` (Arch/AUR), `apt` (Debian), `flatpak` (GUI apps).
+- macOS: Homebrew (`brew`), declared in `packages.conf`. SteamOS and Debian: Nix, the package manager (not NixOS), from `flake.nix` and `flake.lock`; the package list is `nix/packages.json`, and a test keeps it in step with `BREW`. Nothing on Linux writes to SteamOS's root partition. Update with `nix flake update`, a commit, then `nix profile upgrade dotfiles`. `flatpak` covers GUI apps.
 - Ruby built with YJIT and jemalloc; default version in `ruby/.ruby-version`; the repository root `.ruby-version` must name the same version, so a bump touches both. Global gems (bundler, rubocop, kamal, solargraph, etc.) installed by `40_install_default_ruby_gems.sh`.
-- Node version manager `chnode` (tkareine/chnode tap); default version in `node/.node-version`.
-- New Nodes are installed through brew (`brew install node`, linked into `~/.nodes/node-<version>`), never built with `node-build`.
+- macOS Node version manager `chnode` (tkareine/chnode tap); default version in `node/.node-version`. New Nodes are installed through brew (`brew install node`, linked into `~/.nodes/node-<version>`), never built with `node-build`.
+- Linux Node: `nodejs_26` from the Nix profile; a repository that needs another version gets it from its own devShell through direnv and nix-direnv. Global npm packages install under `~/.local/share/npm`.
 - SSH signing via 1Password (ed25519 key, `gpg.format = ssh`). Git hooks come from lefthook: each repo runs it from its own repo config, with the shared config as a remote; see `new-repo-setup`. Trusted binstubs via the `.git/safe` convention.
 
 ## Stow packages, bootstrap, cross-platform

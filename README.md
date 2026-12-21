@@ -115,17 +115,11 @@ Homebrew (casks, macOS only):
 
     brew list --cask
 
-AUR / Arch (via yay):
+Nix (Linux; the packages of the `dotfiles` profile element):
 
-    yay -Qe
+    nix profile list
 
-pacman (native/explicitly installed packages):
-
-    pacman -Qe
-
-Debian (apt; manually installed packages):
-
-    apt-mark showmanual
+Update the Linux packages: `nix flake update`, commit `flake.lock`, then `nix profile upgrade dotfiles` on each machine.
 
 Flatpak (user installs, Linux only — supported by `./install.sh` via the `FLATPAK` list in `packages.conf`):
 

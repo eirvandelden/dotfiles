@@ -12,7 +12,7 @@
 #   ./install/tasks/25_install_gh_extensions.sh
 #
 # Notes:
-# - Requires `gh` to already be installed (see 20_install_brew_packages.sh).
+# - Requires `gh` to already be installed (Homebrew on macOS, the Nix profile on Linux: see 20_install_brew_packages.sh and 21_install_nix_packages.sh).
 # - This task (re-)loads `packages.conf`.
 
 set -euo pipefail

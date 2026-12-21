@@ -111,6 +111,20 @@ class EditorTest < Minitest::Test
   end
 
   # 6. Missing executables produce a useful error and non-zero exit.
+  def test_linux_finds_nvim_in_the_nix_profile
+    FileUtils.mkdir_p(File.join(@tmpdir, ".nix-profile/bin"))
+    File.write(File.join(@tmpdir, ".nix-profile/bin/nvim"), "#!/bin/sh\nprintf 'nvim %s\\n' \"$*\" >> \"#{@log}\"\n")
+    FileUtils.chmod("+x", File.join(@tmpdir, ".nix-profile/bin/nvim"))
+    stub_uname("Linux")
+
+    [ @editor, @editor_wait ].each do |script|
+      result = run_script(script, "file.txt", env: no_editor_env.merge("PATH" => "#{@bin_dir}:/usr/bin:/bin"))
+
+      assert result[:status].success?, result[:stderr]
+    end
+    assert_equal(2, log_contents.scan("nvim file.txt").size)
+  end
+
   def test_missing_editor_produces_clear_error
     stub_uname("Linux")
     # No nvim or neovide in PATH

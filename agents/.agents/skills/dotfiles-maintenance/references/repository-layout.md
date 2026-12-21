@@ -6,4 +6,4 @@ Each top-level directory in the dotfiles repo is a Stow package. Key packages in
 
 **Cross-platform**
 
-The dotfiles support macOS, SteamOS/Arch, and Debian-based Linux. Platform-specific packages are separated in `packages.conf` (`BREW_MACOS`, `BREW_LINUX`, `AUR`, `APT`, `FLATPAK`).
+The dotfiles support macOS, SteamOS/Arch, and Debian-based Linux. Platform-specific packages are separated: `packages.conf` holds `BREW`, `BREW_MACOS` and `FLATPAK`; the Linux packages live in `nix/packages.json`, which `flake.nix` reads.

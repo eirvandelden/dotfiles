@@ -31,17 +31,28 @@ class QmkArmPathTest < Minitest::Test
     assert_empty(arm_entries)
   end
 
+  def test_both_arm_keg_bins_are_on_path_on_linux_with_a_homebrew_prefix
+    KEGS.each { |keg| FileUtils.mkdir_p(File.join(@brew, "opt", keg, "bin")) }
+
+    assert_equal(KEGS.map { |keg| File.join(@brew, "opt", keg, "bin") }.sort, arm_entries(ostype: "linux-gnu").sort)
+  end
+
+  def test_no_arm_keg_bin_is_on_path_on_linux_when_absent
+    assert_empty(arm_entries(ostype: "linux-gnu"))
+  end
+
   private
 
-  def arm_entries
-    stdout, stderr, = Open3.capture3(shell_env, "zsh", "-f", "-c", shell_script, unsetenv_others: true)
+  def arm_entries(ostype: "darwin24.0")
+    stdout, stderr, = Open3.capture3(shell_env, "zsh", "-f", "-c", shell_script(ostype), unsetenv_others: true)
 
     assert_equal("", stderr)
     stdout.lines.map(&:strip).grep(/arm-none-eabi/)
   end
 
-  def shell_script
+  def shell_script(ostype)
     <<~SH
+      OSTYPE=#{ostype}
       typeset -gU path
       source "#{File.join(@repo_root, "zsh/.config/zsh/paths.zsh")}"
       print -rl -- $path

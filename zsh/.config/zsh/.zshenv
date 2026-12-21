@@ -40,8 +40,10 @@ TMPPREFIX="${TMPDIR%/}/zsh"
 # GPG agent — only meaningful when a controlling terminal exists.
 [[ -t 0 ]] && export GPG_TTY=$(tty)
 
-# Node-build definitions path
-export NODE_BUILD_DEFINITIONS="/opt/homebrew/opt/node-build-update-defs/share/node-build"
+# Node-build definitions path (macOS only: node-build and chnode are not installed on Linux)
+if [[ $OSTYPE == darwin* ]]; then
+  export NODE_BUILD_DEFINITIONS="/opt/homebrew/opt/node-build-update-defs/share/node-build"
+fi
 
 # Prompt is intentionally loaded from `.zshrc` only to avoid double-loading.
 # (Both `.zshenv` and `.zshrc` can be sourced during startup depending on shell type.)
