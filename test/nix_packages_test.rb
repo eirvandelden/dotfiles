@@ -5,7 +5,7 @@ require "open3"
 require_relative "isolated_git"
 
 # nix/packages.json is the one list of Linux packages: flake.nix reads it and these tests read it.
-# CI has no Nix, so the Nix invariants (unfree, rv hashes, a pinned nixpkgs) are text checks here; a
+# CI has no Nix, so the Nix invariants (unfree, rv hashes, a fixed nixpkgs) are text checks here; a
 # local `nix eval` and the Deck build prove them for real.
 class NixPackagesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
