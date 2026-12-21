@@ -372,6 +372,16 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_match(%r{skipped default/#{TERMINAL}: no agent record}, stderr)
   end
 
+  def test_restore_names_live_terminals_of_a_core_without_records
+    world(t6: shell("t6"))
+    agents_write_live_list({ "t6" => [ 4 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 0 agents/, stdout)
+    assert_match(%r{skipped default/t6: no agent record}, stderr)
+  end
+
   def test_restore_uses_the_window_and_warns_once_without_a_live_list
     world(t6: shell("t6"), t7: shell("t7"))
     agents_write_record(terminal: "t6", session_id: CLAUDE_ID)

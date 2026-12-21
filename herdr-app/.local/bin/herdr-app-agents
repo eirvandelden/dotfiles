@@ -148,6 +148,12 @@ def skip_core(name, reason)
   0
 end
 
+# A core with records, or with a live list whose live terminals may lack one.
+#: (String name, Hash[String, Array[HerdrAppAgents::AgentRecord]] grouped, HerdrAppAgents::RecordStore store) -> bool
+def restorable?(name, grouped, store)
+  grouped.key?(name) || store.live_list(name).exist?
+end
+
 #: -> void
 def restore
   abort("herdr-app-agents: refusing to restore inside an agent: it would start a core with the agent's environment") if AGENT_ENVIRONMENT.any? { |name| ENV.key?(name) }
@@ -156,7 +162,7 @@ def restore
   restored = store.exclusively do
     now = Time.now
     grouped = HerdrAppAgents::AgentRecord.distinct(store.records).group_by(&:core)
-    store.cores.sum { |name| grouped.key?(name) ? restore_core(name, grouped[name], store, now) : 0 }
+    store.cores.sum { |name| restorable?(name, grouped, store) ? restore_core(name, grouped.fetch(name, []), store, now) : 0 }
   end
   puts("herdr-app-agents: restored #{restored} agents")
 rescue HerdrAppAgents::Refusal => error

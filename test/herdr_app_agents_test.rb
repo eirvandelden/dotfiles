@@ -439,6 +439,15 @@ class HerdrAppAgentsTest < Minitest::Test
     assert_equal(%w[t5], list.live_at(NOW + 1, moment: nil))
   end
 
+  def test_live_list_exist_is_true_once_a_refresh_wrote_the_file
+    list = live_list
+    refute_predicate(list, :exist?)
+
+    list.refresh(%w[t5], at: NOW, caller: "t5")
+
+    assert_predicate(list, :exist?)
+  end
+
   def test_live_list_live_at_returns_nil_without_a_file
     assert_nil(live_list.live_at(NOW, moment: nil))
   end

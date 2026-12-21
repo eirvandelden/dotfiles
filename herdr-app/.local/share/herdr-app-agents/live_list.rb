@@ -30,6 +30,12 @@ module HerdrAppAgents
       end
     end
 
+    # Whether a refresh wrote the file; it may still be unreadable.
+    #: -> bool
+    def exist?
+      File.exist?(@path)
+    end
+
     # Terminals live at shutdown: since before started_at and not missed before it. nil when the file is missing or
     # unreadable, when no streak began before started_at, or when moment is set and the newest refresh before
     # started_at lies more than STALE before moment. A refresh in the new core run never makes a stale list fresh.
