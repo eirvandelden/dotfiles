@@ -72,6 +72,7 @@ module HerdrAppAgents
 
   # One herdr-core session, reached through hc with HC_SESSION set to its name.
   class Core
+    AGENTS = %w[claude-code codex].freeze
     NAME = /\A[a-z0-9][a-z0-9_-]{0,31}\z/
 
     # The name from <dir>/<core>/<core>.sock; Refusal for any other shape.
@@ -84,6 +85,16 @@ module HerdrAppAgents
       end
 
       new(name)
+    end
+
+    # The core of HC_TERMINAL_SOCKET; Refusal when HC_SESSION is set and names another core.
+    #: (Hash[String, String] env) -> Core
+    def self.own(env)
+      core = of_socket(env["HC_TERMINAL_SOCKET"])
+      declared = env.fetch("HC_SESSION", "")
+      raise Refusal, "HC_SESSION #{declared} differs from the socket's core #{core.name}" unless declared.empty? || declared == core.name
+
+      core
     end
 
     # XDG_STATE_HOME, else ~/.local/state: the one state-folder rule for the sockets and the records.
@@ -119,6 +130,17 @@ module HerdrAppAgents
       now - (uptime / 1000.0)
     end
 
+    # The live terminals of `hc ls --json` whose agent is claude-code or codex and whose address matches
+    # AgentRecord::TERMINAL, as address => agent. Refusal on an unreadable answer. Never calls hc server.
+    #: -> Hash[String, String]
+    def agent_terminals
+      answer = @command_line.json("hc", "ls", "--json")
+      rows = answer["terminals"] if answer.is_a?(Hash)
+      raise Refusal, "hc ls: no terminals list" unless rows.is_a?(Array)
+
+      rows.filter_map { |row| [ row["address"], row["agent"] ] if agent_row?(row) }.to_h
+    end
+
     # An unreadable answer gives a TerminalState that is never a bare shell.
     #: (String terminal) -> TerminalState
     def terminal(terminal)
@@ -141,6 +163,12 @@ module HerdrAppAgents
     end
 
     private
+
+    #: (untyped row) -> bool
+    def agent_row?(row)
+      row.is_a?(Hash) && row["state"] == "live" && AGENTS.include?(row["agent"]) && row["address"].is_a?(String) &&
+        AgentRecord::TERMINAL.match?(row["address"])
+    end
 
     #: (AgentRecord record, RecordStore store, Time now) -> Symbol
     def type(record, store, now)

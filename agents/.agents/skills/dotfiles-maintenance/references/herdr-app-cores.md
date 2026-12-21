@@ -34,7 +34,11 @@ The package neither stows nor seeds `~/.config/herdr-space-folders.json`; the mo
 
 A core restart ends every agent. Every kept terminal gets a shell in its last folder. After the core runs, run `herdr-app-agents restore` from a plain terminal. It resumes each session that ran at shutdown in its own pane, with the same id, and prints how many it restored.
 
-A `SessionStart` hook in Claude and Codex (`herdr-app-agents record`) writes one record per pane under `~/.local/state/herdr-app/agents/<core>/<terminal>.json`. Restore picks the records whose transcript changed in the 10 minutes before shutdown, and types only into a bare shell. A skipped pane gets one stderr line. For a pane with no record, run `claude --resume` or `codex resume` there and pick the session.
+A `SessionStart` hook in Claude and Codex (`herdr-app-agents record`) writes one record per pane under `~/.local/state/herdr-app/agents/<core>/<terminal>.json`. Restore types only into a bare shell. A skipped pane gets one stderr line. For a pane with no record, run `claude --resume` or `codex resume` there and pick the session.
+
+Every `SessionStart`, `UserPromptSubmit` and `Stop` hook also runs `herdr-app-agents refresh`. A refresh asks the own core for its live agents (`hc ls --json`) and updates the live list, `<state>/herdr-app/agents/<core>/.live-list.json`: one streak per terminal. Restore resumes every terminal that was live at the last refresh before the core started, however long its agent sat idle. An agent that ended before that refresh stays a bare shell. A refresh also records its own caller when the caller's record is missing or names another session, and adopts a live Claude terminal that has no record, from its process file (`~/.claude/sessions/<pid>.json`). A live terminal on the list with no record gets the stderr line `no agent record`.
+
+A core with no live list, or one whose newest refresh before the core started lies more than an hour before the last transcript write, falls back to the old rule: records whose transcript changed in the 10 minutes before shutdown. Restore warns once for that core.
 
 ## Starting and stopping cores
 

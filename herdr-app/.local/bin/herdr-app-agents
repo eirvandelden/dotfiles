@@ -1,16 +1,26 @@
 #!/usr/bin/env ruby
 # Records which agent session runs in which herdr-app terminal, and restores them after a core restart.
-#   record claude|codex  Reads a SessionStart payload on stdin. Prints nothing on stdout, notes each refusal in
-#                        <state>/herdr-app/agents/recorder.log and always exits 0, so it never breaks a session.
-#   restore              Resumes each agent that was running at the last shutdown, in its own bare-shell terminal.
-#                        Prints "herdr-app-agents: restored N agents". Run it from a plain terminal, not an agent.
+#   record claude|codex   Reads a SessionStart payload on stdin. Prints nothing on stdout, notes each refusal in
+#                         <state>/herdr-app/agents/recorder.log and always exits 0, so it never breaks a session.
+#                         Then refreshes the live list, as `refresh` does without the self-record.
+#   refresh claude|codex  Reads a hook payload on stdin (SessionStart, UserPromptSubmit or Stop). Updates the live list
+#                         of the own core, records the caller when its record is missing or names another session, and
+#                         adopts live Claude terminals without a record. Never fails, never prints on stdout.
+#   restore               Resumes each agent that was live when the core ended, in its own bare-shell terminal.
+#                         Prints "herdr-app-agents: restored N agents". Run it from a plain terminal, not an agent.
 # Bad arguments exit 1 with the usage line before any hc call.
 library = File.expand_path("../share/herdr-app-agents", File.dirname(File.realpath(__FILE__)))
-%w[session_start shutdown].each { |file| require File.join(library, file) }
+%w[session_start shutdown claude_process].each { |file| require File.join(library, file) }
 
-USAGE = "usage: herdr-app-agents record claude|codex | restore".freeze
+USAGE = "usage: herdr-app-agents record claude|codex | refresh claude|codex | restore".freeze
 SKIP_REASONS = { closed: "terminal is closed", not_a_bare_shell: "not a bare shell", send_refused: "hc refused the send" }.freeze
 AGENT_ENVIRONMENT = %w[CLAUDECODE CODEX_THREAD_ID].freeze
+# One restore run: the record store, the clock reading and the one ps snapshot that every core shares.
+RestoreRun = Data.define(
+  :store,     #: HerdrAppAgents::RecordStore
+  :now,       #: Time
+  :processes  #: HerdrAppAgents::ProcessTable
+)
 
 #: -> bot
 def usage!
@@ -18,38 +28,144 @@ def usage!
 end
 
 # Never fails: a hook that raised would break or pollute the agent session that started it.
-#: (String kind) -> void
-def record(kind)
-  store = HerdrAppAgents::RecordStore.new
-  session = HerdrAppAgents::SessionStart.new(kind, $stdin.read, ENV.to_h)
-  found = session.record(processes: HerdrAppAgents::ProcessTable.snapshot, now: Time.now)
-  store.write(found) if found
+# Answers the block's value, or nil when it raised.
+#: [T] (HerdrAppAgents::RecordStore store, String label) { () -> T } -> T?
+def guarded(store, label)
+  yield
 rescue StandardError => error
   begin
-    store&.note("#{kind}: #{error.message}")
+    store.note("#{label}: #{error.message}")
   rescue StandardError
     nil
   end
+  nil
 end
 
-#: (HerdrAppAgents::RecordStore store) -> Array[HerdrAppAgents::AgentRecord]
-def candidates(store)
-  processes = HerdrAppAgents::ProcessTable.snapshot
-  HerdrAppAgents::AgentRecord.distinct(store.records).reject do |found|
+# Records the caller from the hook payload when its record is missing or names another session.
+#: (String kind, HerdrAppAgents::RecordStore store, HerdrAppAgents::Core core, String payload) -> void
+def self_record(kind, store, core, payload)
+  id = JSON.parse(payload)["session_id"] if payload.start_with?("{")
+  return if id && store.session_id(core.name, ENV.fetch("HC_TERMINAL_ID")) == id
+
+  session = HerdrAppAgents::SessionStart.new(kind, payload, ENV.to_h)
+  found = session.record(processes: HerdrAppAgents::ProcessTable.snapshot, now: Time.now)
+  store.write(found) if found
+end
+
+# Writes a record for a live Claude terminal that has none, from its Claude process file.
+#: (HerdrAppAgents::Core core, HerdrAppAgents::RecordStore store, String terminal) -> void
+def adopt(core, store, terminal)
+  state = core.terminal(terminal)
+  process = HerdrAppAgents::ClaudeProcess.new(state.foreground_pid)
+  found = process.record(core: core.name, terminal: terminal, state: state, now: Time.now)
+  store.write(found) if found
+end
+
+#: (HerdrAppAgents::Core core, HerdrAppAgents::RecordStore store, Hash[String, String] terminals) -> void
+def adopt_all(core, store, terminals)
+  terminals.each do |terminal, agent|
+    next unless agent == "claude-code" && !store.recorded?(core.name, terminal)
+
+    guarded(store, "adopt #{terminal}") { adopt(core, store, terminal) }
+  end
+end
+
+# Answers the agent terminals of the core, or nil when hc ls failed. `at` is taken before hc ls, so a slow answer
+# never carries a newer time than it saw.
+#: (String kind, HerdrAppAgents::RecordStore store, HerdrAppAgents::Core core) -> Hash[String, String]?
+def refresh_live_list(kind, store, core)
+  at = Time.now
+  terminals = guarded(store, "refresh #{kind}") { core.agent_terminals }
+  return unless terminals
+
+  guarded(store, "refresh #{kind}") do
+    store.live_list(core.name).refresh(terminals.keys, at: at, caller: ENV.fetch("HC_TERMINAL_ID"))
+  end
+  terminals
+end
+
+# Each step has its own rescue, so one failure does not skip the others. Adoption needs the terminals list.
+#: (String kind, HerdrAppAgents::RecordStore store, String? payload) -> void
+def refresh_core(kind, store, payload)
+  core = HerdrAppAgents::Core.own(ENV.to_h)
+  return unless core.running?
+
+  terminals = refresh_live_list(kind, store, core)
+  guarded(store, "self-record #{kind}") { self_record(kind, store, core, payload) } if payload
+  adopt_all(core, store, terminals) if terminals
+end
+
+# The outer never-fail wrapper of a hook call: it also covers building the store, which then notes nothing.
+#: (String label) { (HerdrAppAgents::RecordStore store) -> void } -> void
+def never_fail(label)
+  store = HerdrAppAgents::RecordStore.new
+  guarded(store, label) { yield store }
+rescue StandardError
+  nil
+end
+
+# Outside a herdr-app terminal, and for Claude print mode, a refresh does nothing.
+#: (String kind) -> bool
+def refreshing?(kind)
+  !ENV.fetch("HC_TERMINAL_ID", "").empty? && (kind != "claude" || ENV["CLAUDE_CODE_ENTRYPOINT"] == "cli")
+end
+
+# The hook payload on stdin; empty on a terminal.
+#: -> String
+def hook_payload
+  $stdin.tty? ? "" : $stdin.read
+end
+
+# Without self_record, stdin stays unread and the self-record is skipped: `record` has just written the caller's record.
+#: (String kind, self_record: bool) -> void
+def refresh(kind, self_record:)
+  never_fail("refresh #{kind}") do |store|
+    payload = hook_payload if self_record
+    refresh_core(kind, store, payload) if refreshing?(kind)
+  end
+end
+
+#: (String kind) -> void
+def record(kind)
+  never_fail(kind) do |store|
+    session = HerdrAppAgents::SessionStart.new(kind, $stdin.read, ENV.to_h)
+    found = session.record(processes: HerdrAppAgents::ProcessTable.snapshot, now: Time.now)
+    store.write(found) if found
+  end
+  refresh(kind, self_record: false)
+end
+
+# The terminals live when the core ended, or nil (and a warning) for a core whose live list does not cover it.
+#: (String name, Array[HerdrAppAgents::AgentRecord] records, HerdrAppAgents::RecordStore store, Time started_at) -> Array[String]?
+def live_terminals(name, records, store, started_at)
+  moment = HerdrAppAgents::Shutdown.new(records, started_at: started_at).moment
+  live = store.live_list(name).live_at(started_at, moment: moment)
+  warn("herdr-app-agents: core #{name} has no live list: using the 10-minute rule") if live.nil?
+  live&.each do |terminal|
+    warn("herdr-app-agents: skipped #{name}/#{terminal}: no agent record") unless store.recorded?(name, terminal)
+  end
+  live
+end
+
+#: (Array[HerdrAppAgents::AgentRecord] records, HerdrAppAgents::ProcessTable processes) -> Array[HerdrAppAgents::AgentRecord]
+def unopened(records, processes)
+  records.reject do |found|
     running = processes.running?(found.session_id)
     warn("herdr-app-agents: skipped #{found.core}/#{found.terminal}: session is open already") if running
     running
   end
 end
 
-#: (String name, Array[HerdrAppAgents::AgentRecord] records, HerdrAppAgents::RecordStore store, Time now) -> Integer
-def restore_core(name, records, store, now)
+#: (String name, Array[HerdrAppAgents::AgentRecord] records, RestoreRun run) -> Integer
+def restore_core(name, records, run)
   core = HerdrAppAgents::Core.new(name)
   return skip_core(name, "not running") unless core.running?
 
-  due = HerdrAppAgents::Shutdown.new(records, started_at: core.started_at(now)).running
+  started_at = core.started_at(run.now)
+  live = live_terminals(name, records, run.store, started_at)
+  due = unopened(HerdrAppAgents::Shutdown.new(records, started_at: started_at, live: live).running, run.processes)
   due.count do |found|
-    outcome = core.resume(found, store: store, now: now)
+    outcome = core.resume(found, store: run.store, now: run.now)
     warn("herdr-app-agents: skipped #{name}/#{found.terminal}: #{SKIP_REASONS.fetch(outcome)}") unless outcome == :typed
     outcome == :typed
   end
@@ -63,14 +179,21 @@ def skip_core(name, reason)
   0
 end
 
+# A core with records, or with a live list whose live terminals may lack one.
+#: (String name, Hash[String, Array[HerdrAppAgents::AgentRecord]] grouped, HerdrAppAgents::RecordStore store) -> bool
+def restorable?(name, grouped, store)
+  grouped.key?(name) || store.live_list(name).exist?
+end
+
 #: -> void
 def restore
   abort("herdr-app-agents: refusing to restore inside an agent: it would start a core with the agent's environment") if AGENT_ENVIRONMENT.any? { |name| ENV.key?(name) }
 
   store = HerdrAppAgents::RecordStore.new
   restored = store.exclusively do
-    now = Time.now
-    candidates(store).group_by(&:core).sum { |name, records| restore_core(name, records, store, now) }
+    run = RestoreRun.new(store: store, now: Time.now, processes: HerdrAppAgents::ProcessTable.snapshot)
+    grouped = HerdrAppAgents::AgentRecord.distinct(store.records).group_by(&:core)
+    store.cores.sum { |name| restorable?(name, grouped, store) ? restore_core(name, grouped.fetch(name, []), run) : 0 }
   end
   puts("herdr-app-agents: restored #{restored} agents")
 rescue HerdrAppAgents::Refusal => error
@@ -80,6 +203,7 @@ end
 command, *arguments = ARGV
 case [ command, arguments ]
 in [ "record", [ "claude" | "codex" => kind ] ] then record(kind)
+in [ "refresh", [ "claude" | "codex" => kind ] ] then refresh(kind, self_record: true)
 in [ "restore", [] ] then restore
 else usage!
 end

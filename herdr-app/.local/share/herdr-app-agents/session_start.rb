@@ -25,7 +25,7 @@ module HerdrAppAgents
       return unless applicable?
 
       payload = payload_fields
-      core = checked_core
+      core = @cores.own(@env)
       state = core.terminal(terminal)
       refuse("hc answered another address than #{terminal}") unless state.address?(terminal)
       return unless state.interactive?(@kind)
@@ -54,15 +54,6 @@ module HerdrAppAgents
       fields
     rescue JSON::ParserError
       refuse("payload is not JSON")
-    end
-
-    #: -> Core
-    def checked_core
-      core = @cores.of_socket(@env["HC_TERMINAL_SOCKET"])
-      declared = @env.fetch("HC_SESSION", "")
-      refuse("HC_SESSION #{declared} differs from the socket's core #{core.name}") unless declared.empty? || declared == core.name
-
-      core
     end
 
     #: (ProcessTable processes, Integer pid, TerminalState state) -> bool

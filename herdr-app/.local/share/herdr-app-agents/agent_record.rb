@@ -5,6 +5,7 @@ require "tempfile"
 require "time"
 require_relative "command_line"
 require_relative "core"
+require_relative "live_list"
 
 module HerdrAppAgents
   # Which agent session last started in which terminal of which core.
@@ -156,6 +157,35 @@ module HerdrAppAgents
     #: -> Array[AgentRecord]
     def records
       Dir.glob(File.join(@root, "*", "*.json")).sort.filter_map { |path| load(path) }
+    end
+
+    # <root>/<core>/.live-list.json; the records glob already skips dot files.
+    #: (String core) -> LiveList
+    def live_list(core)
+      LiveList.new(File.join(@root, core, ".live-list.json"))
+    end
+
+    # One File.exist?, no parse.
+    #: (String core, String terminal) -> bool
+    def recorded?(core, terminal)
+      File.exist?(File.join(@root, core, "#{terminal}.json"))
+    end
+
+    # The record's session id; nil when the record is missing or unreadable.
+    #: (String core, String terminal) -> String?
+    def session_id(core, terminal)
+      id = JSON.parse(File.read(File.join(@root, core, "#{terminal}.json")))["session_id"]
+      id if id.is_a?(String)
+    rescue JSON::ParserError, SystemCallError, TypeError, NoMethodError
+      nil
+    end
+
+    # The folder names under root that match Core::NAME.
+    #: -> Array[String]
+    def cores
+      Dir.children(@root).select { |name| Core::NAME.match?(name) && File.directory?(File.join(@root, name)) }.sort
+    rescue SystemCallError
+      []
     end
 
     # Runs the block under a non-blocking flock on restore.lock; Refusal when another restore holds it.

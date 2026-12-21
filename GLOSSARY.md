@@ -1,5 +1,6 @@
 # Glossary
 
+- **Adoption** — a refresh writes an agent record for a live Claude terminal that has no record file, from its Claude process file. It never replaces a record.
 - **Agent record** — `<state>/herdr-app/agents/<core>/<terminal>.json`: the agent session that last started in one terminal of one core, with its kind, session id, folder, transcript path, permission flags, `recorded_at` and `resumed_at`. Avoid: pane record, session file.
 - **Approval token** — `<owner>/<repo>#<number>@<sha12>` inside a merge option label `Merge <owner>/<repo>#<number>@<sha12>`, which Etienne picks in an `AskUserQuestion` answer to approve one campaign merge.
 - **Bare shell** — a live terminal with no agent status, whose foreground process is its own login shell (`foreground.pid == pid`, `argv[0]` a shell). Its folder does not matter: the resume line changes folder.
@@ -16,6 +17,7 @@
 - **Change folder** — `docs/changes/<slug>/`, as `plan/scripts/change-folder` prints it.
 - **Change scope** — `personal` or `work`, as `agents/.agents/skills/finish/scripts/change-scope` prints it from the origin URL. It is not the glossary's **Scope**, which names the secrets `unlock` loads. Never write bare "scope" for this concept. Avoid: work scope, repo scope.
 - **Changed file** — a path that differs from the base, in the working tree, or is untracked, with status `M`, `A`, `D` or `?`.
+- **Claude process file** — `<claude home>/sessions/<pid>.json`, which each running Claude Code process writes, with `pid`, `sessionId`, `kind` and `entrypoint`. `<claude home>` is `CLAUDE_CONFIG_DIR`, else `~/.claude`. Avoid: session file.
 - **Code root** — the dotfiles checkout whose hooks, scripts and skills a campaign uses: `HERDR_APP_CODE_ROOT`, or the `$HOME`-stowed copies when it is unset.
 - **Codex field** — the `plan.md` header field `Codex: yes|no` of an autonomous plan. One answer decides all Codex use in the delivery: the plan critique, the preflight's Codex check and the code review. `Codex review:` is its legacy name. Yes only when every value is yes; missing or disagreeing values mean no.
 - **Column config** — the temporary yazi config folder `yazi-column` builds for one run: links to every entry of the shared yazi config except `yazi.toml`, plus that `yazi.toml` with `ratio = [0, 1, 0]` in its `[mgr]` table. It exists only while yazi runs.
@@ -41,6 +43,8 @@
 - **Leader** — the key that starts every herdr-app shortcut sequence: F13, as in `f13 t`. A leader category takes a third key, such as `f13 a c`. Zed keeps `;` as its own leader, and neovim's leader is `;`.
 - **Leader category** — a leader key that binds nothing itself and starts three-key sequences: `f13 a` is the agent category, `f13 w` the worktree category.
 - **Ledger entry** — one personal repository in a campaign: path, slug, status, paused status, reason, worker terminal, PR number and approved head. Avoid: row, because the glossary's **Row** is a change's stage terminals.
+- **Live at shutdown** — a terminal whose streak has `since` before the core started, and no `missed_at` before it.
+- **Live list** — `<state>/herdr-app/agents/<core>/.live-list.json`: one streak per terminal in which a refresh saw a live agent, plus the time of the newest refresh and the refresh periods. Avoid: snapshot, heartbeat.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
 - **Major tag** — a bare `0`, `1`, ... tag that a mod or layout repository moves to its newest release of that major; the install task overwrites a moved one when it fetches tags, never pins one, and never names one in its rollback advice. Avoid: floating tag.
@@ -65,11 +69,13 @@
 - **PR template** — the repository's own pull request template file that `deliver` finds: `.github/PULL_REQUEST_TEMPLATE.md`, `.github/pull_request_template.md`, `PULL_REQUEST_TEMPLATE.md` or `docs/pull_request_template.md`. `fill-pr-template` fills its headings from `plan.md`. Avoid: template (alone), which other terms here already avoid.
 - **Question key** — the short key the campaign coordinator gives a worker question; questions with one key share one answer.
 - **Reference plan** — the campaign's one plan, critiqued once and accepted once. Avoid: master plan, template.
+- **Refresh** — one hook call that runs `hc ls --json` for the own core, updates its live list, records its caller when needed and adopts Claude agents. Avoid: sync, poll.
+- **Refresh period** — a run of refreshes of one core with no gap over `LiveList::STALE` between two of them: its first and last refresh. Restore finds the newest refresh before the core started through them, so a refresh in the new run never makes a stale live list fresh.
 - **Remote clone** — lefthook's copy of the shared config in `.git/info/lefthook-remotes/<name>-<ref>`.
 - **Repo agents file** — the root `agents.md`, which describes only this repository; `CLAUDE.md` is a symlink to it.
 - **Repo config** — the first of `lefthook.yml`, `.lefthook.yml` or `.config/lefthook.yml` at the git toplevel.
 - **Repository plan** — a repository's `docs/changes/<slug>/plan.md` whose header names a reference plan. Its body repeats the reference body, with one `## Repository facts` section before the copied `## Critique`.
-- **Restore window** — the 10 minutes up to and including the shutdown moment.
+- **Restore window** — the 10 minutes up to and including the shutdown moment. Used only for a core whose live list does not cover the shutdown: missing, unreadable, no streak before the core started, or stale.
 - **Resume line** — the shell-quoted command that restore types into a bare shell: `cd <cwd> && claude --resume <id> [flags]` or `cd <cwd> && codex resume <id> [flags]`.
 - **Retire log** — `<git-common-dir>/finish-retire.log`, one line per late outcome.
 - **Retirement** — the finish step that removes one merged change's worktree, its local branch and its change space. Avoid: cleanup, teardown.
@@ -80,15 +86,17 @@
 - **Runner** — `bin/test`, from PR #229, which runs test files in parallel and fails when one fails.
 - **Scope** — which secrets `unlock` and `secrets` load: `personal`, `work` or `both`.
 - **Scope menu** — the numbered list "cancel, personal, work, both" that a bare `unlock` or `secrets` shows on a terminal.
+- **Self-record** — a refresh run by an agent's own UserPromptSubmit or Stop hook writes that agent's record from the hook payload, through the record path, when its terminal has no record or one that names another session.
 - **Shared config** — the dotfiles `lefthook.yml`, which a repo config names under `remotes:`.
 - **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
 - **Shown layout** — the layout the herdr-app window shows now, as `herdr-app status` names it under `"layout"`, such as `portrait`. `herdr-app-pane` opens every split down while it is `portrait`.
-- **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
+- **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started. Restore uses it for the restore window, and to judge a live list stale.
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
 - **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `f13 space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.
 - **Stage terminal** — a terminal that `hand-off-plan` or `start-review` opened for one change and listed in its row record. Avoid: stage block. The `herdr-app-pane` code still says "stage pane".
 - **Starter config** — the documented `lefthook.yml` with the `remotes:` block that a personal repository copies. Avoid: template.
+- **Streak** — one run of refreshes that saw a live `claude-code` or `codex` agent in one terminal: `since` (the refresh that first saw it) and `missed_at` (the first later refresh that did not, or null).
 - **Terminal** — one `hc` terminal in a core, as `hc ls` lists it.
 - **Terminal address** — the id `hc` gives a terminal, such as `t6g`. Inside the terminal, `$HC_TERMINAL_ID` holds it. A row record holds terminal addresses. Avoid: pane id, block id.
 - **Terminal name** — the name `hc ls` shows for a terminal: 1 to 32 characters of `a-z 0-9 - _`, unique among live terminals.

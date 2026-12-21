@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require "English"
 require "json"
 require "shellwords"
 require_relative "herdr_app_agents_harness"
@@ -11,6 +12,8 @@ class HerdrAppAgentsCliTest < Minitest::Test
   include HerdrAppAgentsHarness::Fixtures
 
   TERMINAL = "t5".freeze
+  ADOPTED_ID = "33333333-4444-4555-8666-777777777777".freeze
+  ADOPTED_PID = 5003
   FOUR_IDS = { "t6" => "00000000-0000-4000-8000-000000000006", "t7" => "00000000-0000-4000-8000-000000000007",
                "t8" => "00000000-0000-4000-8000-000000000008", "t9" => "00000000-0000-4000-8000-000000000009" }.freeze
 
@@ -84,12 +87,14 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_empty(agents_calls)
   end
 
-  def test_record_makes_one_hc_call
+  def test_record_makes_one_hc_get_and_one_hc_ls
     claude_pane
 
     record_claude
 
-    assert_equal([ [ "hc", "default", "get", TERMINAL, "--json" ] ], agents_calls.select { |call| call[0] == "hc" })
+    assert_equal([ [ "hc", "default", "get", TERMINAL, "--json" ], [ "hc", "default", "ls", "--json" ] ],
+                 agents_calls.select { |call| call[0] == "hc" })
+
     assert_equal(1, agents_calls.count { |call| call[0] == "ps" })
   end
 
@@ -179,6 +184,7 @@ class HerdrAppAgentsCliTest < Minitest::Test
   def test_restore_names_a_closed_terminal
     world(t6: shell("t6"))
     agents_write_record(terminal: TERMINAL, session_id: CLAUDE_ID)
+    agents_write_live_list({ TERMINAL => [ 3600, nil ] })
 
     stdout, stderr, = agents_cli("restore")
 
@@ -268,17 +274,20 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_equal("herdr-app-agents: restored 2 agents\n", stdout)
   end
 
-  def test_restore_calls_hc_once_per_core_and_per_candidate
-    world(t6: shell("t6"), t7: shell("t7"))
+  def test_restore_calls_hc_once_per_core_and_per_candidate_and_ps_once
+    agents_world_write("cores" => { "default" => core([ shell("t6"), shell("t7") ]), "work" => core([ shell(TERMINAL) ]) },
+                       "ps" => [])
     agents_write_record(terminal: "t6", session_id: CLAUDE_ID)
     agents_write_record(terminal: "t7", session_id: CODEX_ID, kind: "codex")
+    agents_write_record(terminal: TERMINAL, session_id: FOUR_IDS["t6"], core: "work")
 
     agents_cli("restore")
 
     hc_calls = agents_calls.select { |call| call[0] == "hc" }.map { |call| call[2] }
-    assert_equal(1, hc_calls.count("server"))
-    assert_equal(2, hc_calls.count("get"))
+    assert_equal(2, hc_calls.count("server"))
+    assert_equal(3, hc_calls.count("get"))
     refute_includes(hc_calls, "ls")
+    assert_equal(1, agents_calls.count { |call| call[0] == "ps" })
   end
 
   def test_restore_leaves_a_core_that_is_not_running_alone
@@ -318,8 +327,244 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_equal([ [ "default", "t6", "cd /tmp/a\\ b && codex resume #{CODEX_ID}" ] ], agents_sends)
   end
 
+  # --- live list: restore ---
+
+  def test_restore_resumes_an_agent_idle_for_three_hours
+    world(TERMINAL => shell(TERMINAL))
+    agents_write_record(terminal: TERMINAL, session_id: CLAUDE_ID, transcript_age: 3 * 3600)
+    agents_write_live_list({ TERMINAL => [ 4 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 1 agents/, stdout)
+    assert_empty(stderr)
+    assert_equal([ [ "default", TERMINAL, "cd /tmp/project && claude --resume #{CLAUDE_ID}" ] ], agents_sends)
+  end
+
+  def test_restore_leaves_an_agent_missed_before_the_shutdown
+    world(t6: shell("t6"), t7: shell("t7"))
+    agents_write_record(terminal: "t6", session_id: CLAUDE_ID, transcript_age: 3 * 3600)
+    agents_write_record(terminal: "t7", session_id: CODEX_ID, kind: "codex", transcript_age: 5 * 3600)
+    agents_write_live_list({ "t6" => [ 4 * 3600, nil ], "t7" => [ 6 * 3600, 4 * 3600 ] }, refreshed_age: 3 * 3600)
+
+    stdout, = agents_cli("restore")
+
+    assert_match(/restored 1 agents/, stdout)
+    assert_equal([ "t6" ], agents_sends.map { |send| send[1] })
+  end
+
+  def test_restore_keeps_the_previous_run_after_a_refresh_in_the_new_run
+    world(TERMINAL => shell(TERMINAL), t9: agent("t9", %w[claude], cwd: @cwd), ps: hook_chain)
+    agents_write_record(terminal: TERMINAL, session_id: CODEX_ID, kind: "codex", transcript_age: 3 * 3600)
+    agents_write_live_list({ TERMINAL => [ 4 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env("t9"))
+    stdout, = agents_cli("restore")
+
+    assert_match(/restored 1 agents/, stdout)
+    assert_equal([ TERMINAL ], agents_sends.map { |send| send[1] })
+  end
+
+  def test_restore_names_a_live_terminal_without_a_record
+    world(t6: shell("t6"))
+    agents_write_record(terminal: "t6", session_id: CLAUDE_ID, transcript_age: 3 * 3600)
+    agents_write_live_list({ "t6" => [ 4 * 3600, nil ], TERMINAL => [ 4 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 1 agents/, stdout)
+    assert_match(%r{skipped default/#{TERMINAL}: no agent record}, stderr)
+  end
+
+  def test_restore_names_live_terminals_of_a_core_without_records
+    world(t6: shell("t6"))
+    agents_write_live_list({ "t6" => [ 4 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 0 agents/, stdout)
+    assert_match(%r{skipped default/t6: no agent record}, stderr)
+  end
+
+  def test_restore_uses_the_window_and_warns_once_without_a_live_list
+    world(t6: shell("t6"), t7: shell("t7"))
+    agents_write_record(terminal: "t6", session_id: CLAUDE_ID)
+    agents_write_record(terminal: "t7", session_id: CODEX_ID, kind: "codex")
+
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 2 agents/, stdout)
+    assert_equal(1, stderr.scan("core default has no live list: using the 10-minute rule").size)
+  end
+
+  def test_restore_uses_the_window_when_the_live_list_is_stale
+    world(TERMINAL => shell(TERMINAL))
+    agents_write_record(terminal: TERMINAL, session_id: CLAUDE_ID, transcript_age: 120)
+    agents_write_live_list({ "t7" => [ 5 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 1 agents/, stdout)
+    assert_match(/core default has no live list/, stderr)
+  end
+
+  def test_restore_uses_the_window_when_a_stale_live_list_got_a_new_run_refresh
+    world(TERMINAL => shell(TERMINAL), t6: shell("t6"), t9: agent("t9", %w[claude], cwd: @cwd), ps: hook_chain)
+    agents_write_record(terminal: TERMINAL, session_id: CODEX_ID, kind: "codex", transcript_age: 120)
+    agents_write_record(terminal: "t6", session_id: FOUR_IDS["t6"], transcript_age: 3 * 3600)
+    agents_write_live_list({ "t6" => [ 5 * 3600, nil ] }, refreshed_age: 3 * 3600)
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env("t9"))
+    stdout, stderr, = agents_cli("restore")
+
+    assert_match(/restored 1 agents/, stdout)
+    assert_match(/core default has no live list/, stderr)
+    assert_equal([ TERMINAL ], agents_sends.map { |send| send[1] })
+  end
+
+  # --- refresh ---
+
+  def test_refresh_adopts_a_claude_terminal_without_a_record
+    adoption_world
+    stdout, _stderr, status = agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID),
+                                                              env: pane_env("t6").merge("CLAUDE_CONFIG_DIR" => adoption_home))
+
+    assert_predicate(status, :success?)
+    assert_empty(stdout)
+    adopted = JSON.parse(File.read(agents_record_path("default", TERMINAL)))
+    assert_equal([ "claude", ADOPTED_ID, @cwd ], adopted.values_at("kind", "session_id", "cwd"))
+  end
+
+  def test_restore_resumes_an_adopted_claude_agent
+    adoption_world
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID),
+                                    env: pane_env("t6").merge("CLAUDE_CONFIG_DIR" => adoption_home))
+    agents_world_write("cores" => { "default" => core([ shell(TERMINAL), shell("t6") ], uptime_ms: 1) }, "ps" => [])
+
+    agents_cli("restore")
+
+    assert_includes(agents_sends, [ "default", TERMINAL, "cd #{@cwd} && claude --resume #{ADOPTED_ID}" ])
+  end
+
+  def test_refresh_keeps_an_existing_record
+    adoption_world
+    agents_write_record(terminal: TERMINAL, session_id: CODEX_ID, kind: "codex")
+    before = File.read(agents_record_path("default", TERMINAL))
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID),
+                                    env: pane_env("t6").merge("CLAUDE_CONFIG_DIR" => adoption_home))
+
+    assert_equal(before, File.read(agents_record_path("default", TERMINAL)))
+  end
+
+  def test_refresh_records_a_codex_caller_without_a_record
+    world(TERMINAL => agent(TERMINAL, %w[codex], cwd: @cwd, app: "codex"), ps: hook_chain("codex"))
+
+    _stdout, _stderr, status = agents_cli("refresh", "codex", stdin: agents_session_payload(CODEX_ID), env: pane_env)
+
+    assert_predicate(status, :success?)
+    assert_equal([ "codex", CODEX_ID ], JSON.parse(File.read(agents_record_path("default", TERMINAL))).values_at("kind", "session_id"))
+    assert_equal([ TERMINAL ], agents_live_list["streaks"].keys)
+  end
+
+  def test_refresh_replaces_a_record_naming_another_session_of_the_caller
+    claude_pane
+    agents_write_record(terminal: TERMINAL, session_id: CODEX_ID)
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env)
+
+    assert_equal(CLAUDE_ID, JSON.parse(File.read(agents_record_path("default", TERMINAL)))["session_id"])
+  end
+
+  def test_refresh_leaves_a_record_of_the_callers_own_session_alone
+    claude_pane
+    agents_write_record(terminal: TERMINAL, session_id: CLAUDE_ID)
+    before = File.read(agents_record_path("default", TERMINAL))
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env)
+
+    assert_equal(before, File.read(agents_record_path("default", TERMINAL)))
+    assert_empty(agents_calls.select { |call| call[0] == "ps" })
+  end
+
+  def test_refresh_survives_a_malformed_hc_answer
+    agents_world_write("cores" => { "default" => core([ agent(TERMINAL, %w[claude], cwd: @cwd) ]).merge("ls_raw" => "garbage") },
+                       "ps" => hook_chain)
+    agents_write_live_list({ TERMINAL => [ 600, nil ] })
+    before = File.read(File.join(agents_store, "default", ".live-list.json"))
+
+    stdout, _stderr, status = agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env)
+
+    assert_predicate(status, :success?)
+    assert_empty(stdout)
+    assert_equal(1, File.readlines(File.join(agents_store, "recorder.log")).size)
+    assert_equal(before, File.read(File.join(agents_store, "default", ".live-list.json")))
+  end
+
+  def test_refresh_still_self_records_when_hc_ls_fails
+    agents_world_write("cores" => { "default" => core([ agent(TERMINAL, %w[codex], cwd: @cwd, app: "codex") ]).merge("ls_raw" => "garbage") },
+                       "ps" => hook_chain("codex"))
+
+    stdout, _stderr, status = agents_cli("refresh", "codex", stdin: agents_session_payload(CODEX_ID), env: pane_env)
+
+    assert_predicate(status, :success?)
+    assert_empty(stdout)
+    assert_equal(CODEX_ID, JSON.parse(File.read(agents_record_path("default", TERMINAL)))["session_id"])
+    assert_equal([ "refresh codex" ], File.readlines(File.join(agents_store, "recorder.log")).map { |line| line[/refresh codex/] })
+  end
+
+  def test_refresh_survives_a_malformed_payload
+    claude_pane
+
+    stdout, _stderr, status = agents_cli("refresh", "claude", stdin: "{not json", env: pane_env)
+
+    assert_predicate(status, :success?)
+    assert_empty(stdout)
+    assert_path_exists(File.join(agents_store, "recorder.log"))
+    assert_equal([ TERMINAL ], agents_live_list["streaks"].keys)
+  end
+
+  def test_record_and_refresh_survive_an_unreadable_stdin
+    claude_pane
+
+    %w[record refresh].each do |command|
+      stdout, status = cli_reading_stdin_from(@agents_dir, command, "claude")
+
+      assert_predicate(status, :success?, command)
+      assert_empty(stdout, command)
+    end
+    assert_equal(2, File.readlines(File.join(agents_store, "recorder.log")).grep(/Is a directory/).size)
+  end
+
+  def test_refresh_calls_only_hc_ls_and_get
+    claude_pane
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env)
+
+    assert_equal(%w[get ls], agents_calls.select { |call| call[0] == "hc" }.map { |call| call[2] }.uniq.sort)
+  end
+
+  def test_refresh_makes_no_hc_call_for_a_stopped_core
+    claude_pane
+
+    _stdout, _stderr, status = agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID),
+                                                              env: pane_env.merge("HC_TERMINAL_SOCKET" => "/s/herdr-core/work/work.sock"))
+
+    assert_predicate(status, :success?)
+    assert_empty(agents_calls)
+  end
+
+  def test_refresh_skips_outside_herdr_app_and_claude_print_mode
+    claude_pane
+
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env.merge("HC_TERMINAL_ID" => nil))
+    agents_cli("refresh", "claude", stdin: agents_session_payload(CLAUDE_ID), env: pane_env.merge("CLAUDE_CODE_ENTRYPOINT" => "sdk-cli"))
+
+    assert_empty(agents_calls)
+  end
+
   def test_rejects_bad_arguments_before_any_call
-    [ [], %w[bogus], %w[record], %w[record gemini], %w[restore now] ].each do |arguments|
+    [ [], %w[bogus], %w[record], %w[record gemini], %w[refresh], %w[refresh gemini], %w[restore now] ].each do |arguments|
       _stdout, stderr, status = agents_cli(*arguments)
 
       assert_equal(1, status.exitstatus, arguments.inspect)
@@ -340,9 +585,26 @@ class HerdrAppAgentsCliTest < Minitest::Test
     world(TERMINAL => agent(TERMINAL, argv, cwd: @cwd), ps: hook_chain)
   end
 
-  def pane_env
-    { "HC_TERMINAL_ID" => TERMINAL, "HC_TERMINAL_SOCKET" => "/state/herdr-core/default/default.sock",
+  # t5 runs an untracked Claude (pid ADOPTED_PID); t6, the caller, has a record.
+  def adoption_world
+    world(TERMINAL => agent(TERMINAL, %w[claude], cwd: @cwd, pid: ADOPTED_PID), t6: agent("t6", %w[claude], cwd: @cwd),
+          ps: hook_chain)
+    agents_write_record(terminal: "t6", session_id: CLAUDE_ID)
+  end
+
+  def adoption_home
+    agents_claude_home(pid: ADOPTED_PID, session_id: ADOPTED_ID)
+  end
+
+  def pane_env(terminal = TERMINAL)
+    { "HC_TERMINAL_ID" => terminal, "HC_TERMINAL_SOCKET" => "/state/herdr-core/default/default.sock",
       "CLAUDE_CODE_ENTRYPOINT" => "cli" }
+  end
+
+  # [stdout, status] of a pane call whose stdin is path: a folder makes every read raise.
+  def cli_reading_stdin_from(path, *arguments)
+    stdout = IO.popen(agents_env(pane_env), [ RbConfig.ruby, AGENTS_CLI, *arguments ], in: path, err: File::NULL, &:read)
+    [ stdout, $CHILD_STATUS ]
   end
 
   def record_claude(stdin: agents_session_payload(CLAUDE_ID), env: {})
