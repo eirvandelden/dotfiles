@@ -28,6 +28,9 @@
     "right": {
       "pane_gaps": "4",
       "sheet_margin": "0"
+    },
+    "portrait": {
+      "window_strip": "off"
     }
   }
 }

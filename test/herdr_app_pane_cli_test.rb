@@ -57,6 +57,16 @@ class HerdrAppPaneCliTest < Minitest::Test
     assert_equal([ %w[p10 right] ], herdr_app_splits.map { |request| request.values_at("pane", "direction") })
   end
 
+  def test_open_in_the_portrait_layout_splits_down
+    herdr_app_world_change { |world| world["layout"] = "portrait" }
+
+    stdout, stderr, status = pane_cli("open", @repo, "--", "claude", "--model", "sonnet", "Reply OK.")
+
+    assert(status.success?, stderr)
+    assert_equal("t61\n", stdout)
+    assert_equal([ %w[p10 down] ], herdr_app_splits.map { |request| request.values_at("pane", "direction") })
+  end
+
   def test_focus_with_unlisted_is_a_usage_error
     _, stderr, status = pane_cli("open", @repo, "--focus", "--unlisted")
 

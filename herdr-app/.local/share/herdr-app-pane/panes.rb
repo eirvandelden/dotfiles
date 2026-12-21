@@ -181,6 +181,12 @@ module HerdrAppPane
       @command_line.json("herdr-app", "status")[FOCUS_KEY]
     end
 
+    # The name of the layout the window shows, or nil when herdr-app status names none.
+    #: -> String?
+    def layout
+      @command_line.json("herdr-app", "status")["layout"]
+    end
+
     # Answers {"pane","terminal"} of the new pane, the terminal as an hc address. terminal.open splits the focused
     # pane and, unlike pane.split, spawns the terminal in folder: a `f13 f` or `f13 g` split starts in that spawn
     # folder, not the folder a command later moves to. So the anchor takes focus first; the caller restores it.
@@ -272,6 +278,9 @@ module HerdrAppPane
 
   # Places and closes herdr-app panes: in the space of the change a row belongs to, else beside the coordinator.
   class Panes
+    # Layouts in which every placement opens down.
+    DOWNWARD_LAYOUTS = %w[portrait].freeze
+
     PLACEMENTS = %i[column new_row unlisted worktree change_space].freeze
     # Placements that are a login shell in the change space.
     SHELL_SPACES = %i[worktree change_space].freeze
@@ -291,18 +300,18 @@ module HerdrAppPane
       @window = window
     end
 
-    # Opens a pane rooted in cwd that runs command, or a login shell when command is empty, and answers its
-    # terminal address. With a row, or placement worktree, the pane goes in the change space: the space whose first
-    # terminal was spawned in cwd, made (with this pane as its first terminal) when none exists; a worktree pane
-    # answers nil when the space exists. Without a row, and when no space can be made, the pane goes beside the
-    # coordinator. change_space: like worktree, but when no space can be made it warns and answers nil, never a
-    # pane beside the coordinator. column: right of the row's last live pane, else right of the first pane; new_row: below it;
-    # unlisted: placed like column, never recorded; worktree: a login shell. Focus goes back where it was. A
-    # column or new_row pane is recorded and waits until hc shows an agent; with none by HERDR_APP_READY_TIMEOUT
-    # seconds it closes and raises Refusal. focus: true (FOCUSABLE only) shows the change space and moves focus to
-    # the new pane; a worktree or change_space open whose space exists only shows that space and answers nil, and a
-    # worktree open whose shell already sits beside the coordinator focuses that shell. A refused focus warns, the
-    # pane stays.
+    # Opens a pane rooted in cwd that runs command, or a login shell when command is empty, and answers its terminal
+    # address. With a row, or placement worktree, the pane goes in the change space: the space whose first terminal
+    # was spawned in cwd, made (with this pane as its first terminal) when none exists; a worktree pane answers nil
+    # when the space exists. Without a row, and when no space can be made, the pane goes beside the coordinator.
+    # change_space: like worktree, but when no space can be made it warns and answers nil, never a pane beside the
+    # coordinator. column: after the row's last live pane, else after the first pane, in the layout's direction;
+    # new_row: below it; unlisted: placed like column, never recorded; worktree: a login shell. Focus goes back where
+    # it was. A column or new_row pane is recorded and waits until hc shows an agent; with none by
+    # HERDR_APP_READY_TIMEOUT seconds it closes and raises Refusal. focus: true (FOCUSABLE only) shows the change
+    # space and moves focus to the new pane; a worktree or change_space open whose space exists only shows that space
+    # and answers nil, and a worktree open whose shell already sits beside the coordinator focuses that shell. A
+    # refused focus warns, the pane stays.
     #: (String cwd, ?command: Array[String], ?row: String?, ?placement: Symbol, ?focus: bool) -> String?
     def open(cwd, command: [], row: nil, placement: :column, focus: false)
       raise ArgumentError, "unknown placement #{placement}" unless PLACEMENTS.include?(placement)
@@ -423,7 +432,7 @@ module HerdrAppPane
       { "name" => SHELL_SPACES.include?(placement) ? File.basename(cwd) : row, "folder" => cwd, "argv" => rooted(cwd, command) }
     end
 
-    # Right of the row's last live pane in the space, else of the space's first pane.
+    # After the row's last live pane in the space, else after the space's first pane, in the layout's direction.
     #: (Hash[String, untyped] space, String? row) -> Array[String]
     def space_anchors(space, row)
       rows = space.fetch("terminals")
@@ -508,9 +517,12 @@ module HerdrAppPane
       record(row).terminals.reverse.filter_map { |terminal| listed[terminal] }.first
     end
 
+    # Down for a new row or a worktree terminal, and for every placement in a downward layout; else right.
     #: (Symbol placement) -> String
     def direction(placement)
-      %i[new_row worktree].include?(placement) ? "down" : "right"
+      return "down" if %i[new_row worktree].include?(placement)
+
+      DOWNWARD_LAYOUTS.include?(@window.layout) ? "down" : "right"
     end
 
     #: (String cwd, Array[String] command) -> Array[String]

@@ -73,7 +73,7 @@
 - **Retire log** — `<git-common-dir>/finish-retire.log`, one line per late outcome.
 - **Retirement** — the finish step that removes one merged change's worktree, its local branch and its change space. Avoid: cleanup, teardown.
 - **Reviewed commit** — the short SHA in the last `## Round <n> — <time> — <sha>` heading of `review.md`. The heading may end in `(claude)` or `(codex)`.
-- **Row** — the stage terminals of one change, side by side in its change space, or beside the coordinator when no change space can be made; the slug names it.
+- **Row** — the stage terminals of one change, next to each other in its change space in the shown layout's direction (down in `portrait`, right elsewhere), or beside the coordinator when no change space can be made; the slug names it.
 - **Row record** — `<git-common-dir>/herdr-app/stage-panes-<slug>`: the stage terminals of one row, one terminal address per line, in the order they opened.
 - **Run root** — the one `dotfiles-test*` directory the Runner makes per run, the `TMPDIR` of every test file, removed at the end of the run.
 - **Runner** — `bin/test`, from PR #229, which runs test files in parallel and fails when one fails.
@@ -82,6 +82,7 @@
 - **Shared config** — the dotfiles `lefthook.yml`, which a repo config names under `remotes:`.
 - **Shared yazi config** — `~/.config/yazi/` from the `yazi` stow package, or `$YAZI_CONFIG_HOME` when set; the one place that holds yazi settings.
 - **Shown halves** — `layout().theme` in a herdr-app mod: the `{light, dark}` theme names the window shows now, a stored pick included.
+- **Shown layout** — the layout the herdr-app window shows now, as `herdr-app status` names it under `"layout"`, such as `portrait`. `herdr-app-pane` opens every split down while it is `portrait`.
 - **Shutdown moment** — the newest transcript write among one core's agent records that comes before that core started.
 - **Space** — a herdr-app space: a named place to work on one machine, with tabs.
 - **Space finder** — the herdr-app popup of the `space-finder` mod from `eirvandelden/herdr-space-finder`, which `f13 space` opens: tabs grouped under their spaces, change spaces nested under their checkout's space, filtered by status keys and fuzzy search. Avoid: picker, which names the shipped mod.

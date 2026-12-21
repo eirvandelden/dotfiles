@@ -3,8 +3,8 @@
 #
 # Hands a stage (plan, implement or deliver) of docs/changes/<change-slug> to a fresh Claude worker in
 # herdr-app. Every stage opens in the change space of the worktree (herdr-app-pane open --row): the plan stage
-# makes the space, with the plan agent as its first terminal; implement opens as the next column of the
-# change's row, right of its last pane. When herdr-app makes no space, the pane opens beside the coordinator.
+# makes the space, with the plan agent as its first terminal; implement opens after the last live pane of the
+# change's row, in the layout's direction. When herdr-app makes no space, the pane opens beside the coordinator.
 # The coordinator is HERDR_APP_COORDINATOR (the dispatcher sets it from COORDINATOR), else this terminal.
 # An interactive plan stage (no --auto) asks herdr-app-pane for --focus: its pane holds focus once the agent is
 # up, so a `f13 f` or `f13 g` split starts in the worktree. --brainstorm <file> (plan only) names a Markdown file
@@ -327,7 +327,7 @@ mv "$report" "$report.md"
 report="$report.md"
 
 placement=()
-position="in the next column of its row, in the change space"
+position="after the last pane of its row, in the change space"
 # A deliver worker opens beside its row; without a row record or change space it starts a row of its own.
 if [ "$stage" = "deliver" ] && [ ! -s "$report_directory/stage-panes-$slug" ]; then
   placement=(--new-row)

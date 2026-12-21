@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # open-pr-dash.sh <slug> <pr-url>
 #
-# Opens a herdr-app pane running gh-dash, filtered to this branch's pull request, right of the last
-# pane of the change's row, in the change space (herdr-app-pane open --unlisted). The pane is not in the row record, so
-# deliver never closes it.
+# Opens a herdr-app pane running gh-dash, filtered to this branch's pull request, after the last
+# pane of the change's row, in the layout's direction, in the change space (herdr-app-pane open
+# --unlisted). The pane is not in the row record, so deliver never closes it.
 # Outside herdr-app it prints the PR URL and opens nothing.
 
 set -euo pipefail
@@ -43,4 +43,4 @@ YAML
 terminal=$("$pane_cli" open "$toplevel" --row "$slug" --unlisted -- gh dash --config "$config")
 
 echo "$url"
-echo "Opened gh-dash in terminal $terminal, right of the last pane of the change's row."
+echo "Opened gh-dash in terminal $terminal, after the last pane of the change's row."
