@@ -439,6 +439,16 @@ class HerdrAppAgentsTest < Minitest::Test
     assert_equal(%w[t5], list.live_at(NOW + 1, moment: nil))
   end
 
+  def test_live_list_reads_a_file_without_refresh_periods_as_unreadable
+    list = live_list
+    File.write(@list_path, JSON.generate("refreshed_at" => NOW.iso8601, "streaks" => { "t6" => { "since" => NOW.iso8601 } }))
+
+    assert_nil(list.live_at(NOW + 1, moment: nil))
+    list.refresh(%w[t5], at: NOW + 2, caller: "t5")
+
+    assert_equal(%w[t5], list.live_at(NOW + 3, moment: nil))
+  end
+
   def test_live_list_exist_is_true_once_a_refresh_wrote_the_file
     list = live_list
     refute_predicate(list, :exist?)

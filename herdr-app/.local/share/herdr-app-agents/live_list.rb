@@ -19,7 +19,7 @@ module HerdrAppAgents
     # or when caller is not among terminals (a core tearing down no longer lists its agents as live). Opens a
     # streak for each terminal that has none or a missed one, marks each open streak not in terminals as missed
     # at at, adds at to the refresh periods, and drops streaks and periods that ended more than PRUNE before at.
-    # Writes atomically. An unreadable file restarts empty.
+    # Writes atomically. An unreadable file, one without valid refresh periods included, restarts empty.
     #: (Array[String] terminals, at: Time, caller: String) -> void
     def refresh(terminals, at:, caller:)
       return unless terminals.include?(caller)
@@ -37,8 +37,9 @@ module HerdrAppAgents
     end
 
     # Terminals live at shutdown: since before started_at and not missed before it. nil when the file is missing or
-    # unreadable, when no streak began before started_at, or when moment is set and the newest refresh before
-    # started_at lies more than STALE before moment. A refresh in the new core run never makes a stale list fresh.
+    # unreadable (as is a file without valid refresh periods), when no streak began before started_at, or when moment
+    # is set and the newest refresh before started_at lies more than STALE before moment. A refresh in the new core
+    # run never makes a stale list fresh.
     #: (Time started_at, moment: Time?) -> Array[String]?
     def live_at(started_at, moment:)
       state = read
@@ -93,8 +94,7 @@ module HerdrAppAgents
     #: -> Hash[Symbol, untyped]?
     def read
       fields = JSON.parse(File.read(@path))
-      refreshed_at = Time.iso8601(fields.fetch("refreshed_at"))
-      { refreshed_at: refreshed_at, periods: parse_periods(fields["periods"], refreshed_at),
+      { refreshed_at: Time.iso8601(fields.fetch("refreshed_at")), periods: parse_periods(fields.fetch("periods")),
         streaks: fields.fetch("streaks").to_h { |terminal, streak| [ terminal, parse(streak) ] } }
     rescue JSON::ParserError, SystemCallError, KeyError, ArgumentError, TypeError, NoMethodError
       nil
@@ -105,11 +105,8 @@ module HerdrAppAgents
       { since: Time.iso8601(streak.fetch("since")), missed_at: streak["missed_at"] && Time.iso8601(streak["missed_at"]) }
     end
 
-    # A file written before refresh periods existed holds one period: its newest refresh.
-    #: (Array[Array[String]]? periods, Time refreshed_at) -> Array[[Time, Time]]
-    def parse_periods(periods, refreshed_at)
-      return [ [ refreshed_at, refreshed_at ] ] if periods.nil?
-
+    #: (Array[Array[String]] periods) -> Array[[Time, Time]]
+    def parse_periods(periods)
       periods.map { |first, last| [ Time.iso8601(first), Time.iso8601(last) ] }
     end
 

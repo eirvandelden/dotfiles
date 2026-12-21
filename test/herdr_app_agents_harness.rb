@@ -168,12 +168,14 @@ module HerdrAppAgentsHarness
     record
   end
 
-  # Writes <core>/.live-list.json. streaks: terminal => [since_age, missed_age or nil], in seconds ago.
+  # Writes <core>/.live-list.json as LiveList#refresh does. streaks: terminal => [since_age, missed_age or nil], in
+  # seconds ago. The one refresh period holds only the newest refresh.
   def agents_write_live_list(streaks, core: "default", refreshed_age: 120)
     now = Time.now
     stamp = ->(age) { age && (now - age).utc.iso8601(3) }
     list = { "refreshed_at" => stamp.call(refreshed_age),
-             "streaks" => streaks.transform_values { |since, missed| { "since" => stamp.call(since), "missed_at" => stamp.call(missed) } } }
+             "streaks" => streaks.transform_values { |since, missed| { "since" => stamp.call(since), "missed_at" => stamp.call(missed) } },
+             "periods" => [ [ stamp.call(refreshed_age), stamp.call(refreshed_age) ] ] }
     FileUtils.mkdir_p(File.join(agents_store, core))
     File.write(File.join(agents_store, core, ".live-list.json"), JSON.generate(list))
   end
