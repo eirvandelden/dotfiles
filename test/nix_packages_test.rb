@@ -63,6 +63,13 @@ class NixPackagesTest < Minitest::Test
     end
   end
 
+  def test_rv_comes_from_the_glibc_release
+    rv = File.read(File.join(ROOT, "nix/rv.nix"))
+
+    assert_includes(rv, "unknown-linux-gnu.tar.xz")
+    refute_includes(rv, "linux-musl")
+  end
+
   def test_the_flake_builds_one_environment_from_the_shared_and_linux_sets
     assert_includes(flake, "dotfiles = pkgs.buildEnv")
     assert_includes(flake, "builtins.attrValues list.shared ++ list.linux")
