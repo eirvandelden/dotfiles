@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require_relative "isolated_git"
 require_relative "nix_install_harness"
 
 # Task 21 adds the flake's package environment to the user's Nix profile on Linux, upgrades it on a

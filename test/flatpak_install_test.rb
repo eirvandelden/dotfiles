@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require_relative "isolated_git"
 require_relative "nix_install_harness"
 
 # The Flatpak task counts an app installed system-wide as installed, so the system 1Password and Firefox
