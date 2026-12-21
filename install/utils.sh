@@ -162,6 +162,8 @@ nix_installer_planner() {
 }
 
 nix_default_profile() {
+  # Usage: nix_default_profile
+  # Prints the default Nix profile folder: NIX_DEFAULT_PROFILE when set (tests), else /nix/var/nix/profiles/default.
   printf '%s\n' "${NIX_DEFAULT_PROFILE:-/nix/var/nix/profiles/default}"
 }
 
@@ -193,8 +195,11 @@ ensure_nix() {
   planner="$(nix_installer_planner)"
   installer="$(mktemp)"
   log "nix: installing with the Determinate installer (${planner} planner)…"
-  curl --proto '=https' --tlsv1.2 -fsSL -o "$installer" https://install.determinate.systems/nix
-  sh "$installer" install "$planner" --no-confirm
+  if ! { curl --proto '=https' --tlsv1.2 -fsSL -o "$installer" https://install.determinate.systems/nix \
+    && sh "$installer" install "$planner" --no-confirm; }; then
+    rm -f "$installer"
+    die "the Nix installer failed."
+  fi
   rm -f "$installer"
 
   nix_profile_on_path

@@ -75,6 +75,26 @@ class LinuxPrereqsTest < Minitest::Test
     assert_includes(err, "install curl first")
   end
 
+  def test_a_failing_installer_leaves_no_staging_file
+    write_executable(File.join(@bin, "curl"), %(#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\nprintf '#!/bin/sh\\nexit 1\\n' > "$out"\n))
+    scratch = staging_directory
+
+    status, _out, _err = run_function("ensure_nix")
+
+    refute_predicate(status, :success?)
+    assert_empty(Dir.children(scratch))
+  end
+
+  def test_a_failing_download_leaves_no_staging_file
+    write_executable(File.join(@bin, "curl"), "#!/bin/sh\nexit 22\n")
+    scratch = staging_directory
+
+    status, _out, _err = run_function("ensure_nix")
+
+    refute_predicate(status, :success?)
+    assert_empty(Dir.children(scratch))
+  end
+
   def test_no_linux_task_writes_the_root_partition
     nix_present!
     %w[10_update_os.sh 15_ensure_prereqs.sh 20_install_brew_packages.sh 21_install_nix_packages.sh].each do |task|
@@ -137,6 +157,14 @@ class LinuxPrereqsTest < Minitest::Test
 
   def run_prereqs(distro:)
     run_function("determine_os\nensure_prereqs", distro: distro)
+  end
+
+  # BSD mktemp ignores TMPDIR without a template, so a stub keeps the staging file in a folder the test reads.
+  def staging_directory
+    scratch = File.join(@tmp, "staging")
+    FileUtils.mkdir_p(scratch)
+    write_executable(File.join(@bin, "mktemp"), %(#!/bin/sh\nexec #{`command -v mktemp`.strip} "#{scratch}/installer.XXXXXX"\n))
+    scratch
   end
 
   def installer_path = calls.find { |line| line.start_with?("curl ") }.split(" -o ").last.split.first
