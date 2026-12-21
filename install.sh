@@ -9,11 +9,10 @@
 # - Debian-based Linux
 #
 # Strategy (see the dotfiles-maintenance skill, agents/.agents/skills/dotfiles-maintenance/SKILL.md):
-# - Prefer Homebrew on all platforms.
-# - Use native managers only for explicitly configured lists:
-#   - SteamOS/Arch: yay (AUR)
-#   - Debian: apt/apt-get
-#   - Linux: flatpak (FLATPAK)
+# - macOS: Homebrew.
+# - SteamOS and Debian: Nix (the package manager) through the flake at the repository root; nothing
+#   is written to SteamOS's root partition.
+# - Linux: flatpak for the apps in FLATPAK.
 # - Safe to run repeatedly.
 #
 # This installer is intentionally kept simple. Each major step is implemented
@@ -52,8 +51,8 @@ print_logo() {
  Ruby      : ${ruby_ver}
  Node      : ${node_ver}
 
- Manager   : brew-first
- Fallbacks : yay (arch) | apt (debian) | flatpak (linux)
+ Manager   : brew (macOS) | nix (linux)
+ Fallbacks : flatpak (linux)
 
  Press Ctrl+C to abort at any time.
 -----------------------------------------
@@ -106,8 +105,7 @@ main() {
   log "Manual step (not run automatically): update OS with: ./install/tasks/10_update_os.sh"
   run_task "15_ensure_prereqs.sh" "$root"
   run_task "20_install_brew_packages.sh" "$root"
-  run_task "21_install_aur_packages.sh" "$root"
-  run_task "22_install_apt_packages.sh" "$root"
+  run_task "21_install_nix_packages.sh" "$root"
   run_task "23_install_flatpak_packages.sh" "$root"
   run_task "24_configure_launchd_path.sh" "$root"
   run_task "25_install_gh_extensions.sh" "$root"

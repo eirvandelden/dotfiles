@@ -34,6 +34,14 @@ main() {
 
   require_cmd npm
 
+  if [[ "${OS:-Unknown}" != "macOS" ]]; then
+    # The Nix store is read-only: global packages go under $HOME.
+    NPM_CONFIG_PREFIX="$(npm_global_prefix)"
+    export NPM_CONFIG_PREFIX
+    mkdir -p "$NPM_CONFIG_PREFIX"
+    PATH="${NPM_CONFIG_PREFIX}/bin:${PATH}"
+  fi
+
   local node_desc npm_desc
   node_desc="$(node --version 2>/dev/null || echo "unknown node")"
   npm_desc="$(npm --version 2>/dev/null || echo "unknown npm")"

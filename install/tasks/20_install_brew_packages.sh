@@ -11,15 +11,14 @@
 # Usage:
 #   ./install/tasks/20_install_brew_packages.sh
 #
-# What it installs (from packages.conf):
-# - BREW (all systems)
-# - plus one of:
-#   - BREW_MACOS (macOS)
-#   - BREW_LINUX (Linux)
+# What it installs (from packages.conf), on macOS only:
+# - BREW
+# - BREW_MACOS
 #
 # Notes:
 # - This task (re-)loads `packages.conf`.
-# - It does not install AUR/APT/Flatpak packages.
+# - On Linux it installs nothing: the Nix task (21) installs the packages.
+# - It does not install Flatpak packages.
 # - It does not install Ruby/Node runtimes or language packages.
 
 set -euo pipefail
@@ -32,6 +31,11 @@ main() {
 
   determine_os
   log "os: detected: ${OS:-Unknown}${OS_PRETTY:+ (${OS_PRETTY})}"
+
+  if [[ "${OS:-Unknown}" != "macOS" ]]; then
+    log "brew: not used on Linux; packages come from Nix."
+    return 0
+  fi
 
   # Ensure Homebrew exists and is available in this shell.
   install_homebrew_if_missing
@@ -46,13 +50,8 @@ main() {
   log "brew: installing packages (all systems)…"
   install_brew_packages "${BREW[@]}"
 
-  if [[ "${OS:-Unknown}" == "macOS" ]]; then
-    log "brew: installing packages (macOS)…"
-    install_brew_packages "${BREW_MACOS[@]}"
-  else
-    log "brew: installing packages (Linux)…"
-    install_brew_packages "${BREW_LINUX[@]}"
-  fi
+  log "brew: installing packages (macOS)…"
+  install_brew_packages "${BREW_MACOS[@]}"
 
   local work_conf="${HOME}/Developer/dotfiles-work/packages.conf"
   if [[ -f "$work_conf" ]]; then
@@ -60,13 +59,11 @@ main() {
     # shellcheck disable=SC1090
     source "$work_conf"
 
-    if [[ "${OS:-Unknown}" == "macOS" ]]; then
-      if declare -p BREW_MACOS_WORK >/dev/null 2>&1 && (( ${#BREW_MACOS_WORK[@]} > 0 )); then
-        log "brew: installing work packages (macOS)…"
-        install_brew_packages "${BREW_MACOS_WORK[@]}"
-      else
-        log "brew: no work packages configured (BREW_MACOS_WORK is empty or undefined)."
-      fi
+    if declare -p BREW_MACOS_WORK >/dev/null 2>&1 && (( ${#BREW_MACOS_WORK[@]} > 0 )); then
+      log "brew: installing work packages (macOS)…"
+      install_brew_packages "${BREW_MACOS_WORK[@]}"
+    else
+      log "brew: no work packages configured (BREW_MACOS_WORK is empty or undefined)."
     fi
   else
     log "brew: dotfiles-work not found, skipping work packages."

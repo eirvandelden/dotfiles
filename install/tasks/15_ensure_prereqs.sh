@@ -15,8 +15,8 @@
 # - This task (re-)loads `install/utils.sh` and `packages.conf` via `00_common.sh`.
 # - Prereqs are OS-dependent and are installed using the appropriate native mechanism:
 #   - macOS: Xcode Command Line Tools prompt (if missing)
-#   - SteamOS/Arch: pacman (with steamos-readonly disable/enable if available)
-#   - Debian-based: apt/apt-get
+#   - SteamOS/Arch and Debian-based: Nix (the Determinate installer, when /nix is missing), then a check
+#     that the Nix daemon runs. Nothing is written to SteamOS's root partition.
 #
 # Idempotency:
 # - Designed to be safe to run multiple times.

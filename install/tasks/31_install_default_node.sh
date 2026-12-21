@@ -14,7 +14,8 @@
 #
 # Notes:
 # - This task (re-)loads `packages.conf` via `00_common.sh` to keep tasks consistent.
-# - Requires `brew`. Links the Homebrew `node` formula into `~/.nodes/node-<version>`; it never builds with `node-build`.
+# - macOS: requires `brew`. Links the Homebrew `node` formula into `~/.nodes/node-<version>`; it never builds with `node-build`.
+# - Linux: node comes from the Nix profile; the task only checks that its major version matches.
 # - This task does not install global npm packages. Use the dedicated npm task for that.
 
 set -euo pipefail
@@ -35,7 +36,7 @@ main() {
   [[ -f "$version_file" ]] || die "node version file not found: ${version_file}"
 
   log "node: installing default runtime (from node/.node-version)…"
-  install_node_runtime "node/.node-version"
+  ensure_node_runtime "node/.node-version"
 
   log "node: default runtime install complete."
 }

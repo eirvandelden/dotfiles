@@ -15,6 +15,7 @@
 # - This task (re-)loads `install/utils.sh` and `packages.conf` via `00_common.sh`.
 # - It does NOT install Ruby itself; run `30_install_default_ruby.sh` first if needed.
 # - It does NOT switch Rubies. Ensure your shell is already using the Ruby you want.
+# - When `gem` is missing from PATH (a fresh run from bash), rv's default Ruby is put on PATH first.
 
 set -euo pipefail
 
@@ -32,6 +33,7 @@ main() {
     return 0
   fi
 
+  rv_ruby_on_path
   require_cmd gem
 
   local ruby_desc

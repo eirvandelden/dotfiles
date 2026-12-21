@@ -1,0 +1,53 @@
+{
+  "shared": {
+    "git": "git",
+    "curl": "curl",
+    "wget": "wget",
+    "stow": "stow",
+    "1password-cli": "_1password-cli",
+    "fzf": "fzf",
+    "ripgrep": "ripgrep",
+    "shellcheck": "shellcheck",
+    "yamllint": "yamllint",
+    "jq": "jq",
+    "neovim": "neovim",
+    "bat": "bat",
+    "glow": "glow",
+    "git-delta": "delta",
+    "gh": "gh",
+    "mermaid-cli": "mermaid-cli",
+    "timg": "timg",
+    "rv": "rv",
+    "node": "nodejs_26",
+    "fd": "fd",
+    "lazygit": "lazygit",
+    "yazi": "yazi",
+    "lua-language-server": "lua-language-server",
+    "shfmt": "shfmt",
+    "stylua": "stylua",
+    "htop": "htop",
+    "unzip": "unzip",
+    "zip": "zip",
+    "uv": "uv",
+    "codex": "codex",
+    "claude-code": "claude-code"
+  },
+  "linux": [
+    "gcc",
+    "gnumake",
+    "pkg-config",
+    "direnv",
+    "nix-direnv",
+    "zsh-autosuggestions",
+    "noti"
+  ],
+  "brewOnly": {
+    "zsh": "SteamOS ships /usr/bin/zsh",
+    "chnode": "macOS Node only",
+    "node-build": "macOS Node only"
+  },
+  "unfree": [
+    "claude-code",
+    "1password-cli"
+  ]
+}
