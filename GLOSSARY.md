@@ -43,6 +43,7 @@
 - **Ledger entry** — one personal repository in a campaign: path, slug, status, paused status, reason, worker terminal, PR number and approved head. Avoid: row, because the glossary's **Row** is a change's stage terminals.
 - **Local artefact** — a change artefact that no commit holds. On a work repository `.git/info/exclude` hides it.
 - **Machine** — one core as herdr-app shows it: this computer (the `default` core, `''` on the command line), or a core that `hc machine add` registered with the default core. herdr-app shows each machine as one sidebar group.
+- **Major tag** — a bare `0`, `1`, ... tag that a mod or layout repository moves to its newest release of that major; the install task overwrites a moved one when it fetches tags, never pins one, and never names one in its rollback advice. Avoid: floating tag.
 - **Manual step** — a step Etienne does himself because the agent lacks his access, such as a login, a 1Password unlock or a command that needs his secrets. An agent asks a question that names it (playbook rule 27). Avoid: manual action.
 - **Mod entry** — one item of `HERDR_APP_MODS` in `packages.conf`, `<name>=<owner>/<repo>[@X.Y.Z]:<path>`; the install task links `<path>` of that repository's clone.
 - **Native lefthook** — the Go executable: `libexec/lefthook-<os>-<arch>/lefthook` inside a gem, or a stand-alone executable such as CI's `/usr/local/bin/lefthook`. Avoid: binary.
