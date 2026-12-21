@@ -654,7 +654,7 @@ herdr_app_mod_pin() {
   # Usage: herdr_app_mod_pin <repo dir> <tag>   (detached at the tag; fetches only when the tag is not local)
   local repo_dir="$1" tag="$2" target
   if ! target="$(git -C "$repo_dir" rev-parse -q --verify "refs/tags/$tag^{commit}")"; then
-    git -C "$repo_dir" fetch --quiet --tags origin
+    git -C "$repo_dir" fetch --quiet --tags --force origin
     target="$(git -C "$repo_dir" rev-parse -q --verify "refs/tags/$tag^{commit}")" ||
       die "herdr-app: $(basename "$(dirname "$repo_dir")")/$(basename "$repo_dir") has no tag $tag"
   fi
@@ -689,12 +689,13 @@ herdr_app_mod_sync() {
 }
 
 herdr_app_mod_was() {
-  # Usage: herdr_app_mod_was <clone dir>   (the tag a detached HEAD sits on, else the short commit; empty without a clone)
+  # Usage: herdr_app_mod_was <clone dir>   (the release tag a detached HEAD sits on; else the short commit)
+  # A release tag is a tag with a dot. Prints nothing without a clone.
   [[ -d "$1/.git" ]] || return 0
   if git -C "$1" symbolic-ref -q HEAD >/dev/null; then
     git -C "$1" rev-parse --short HEAD
   else
-    git -C "$1" describe --tags --exact-match 2>/dev/null || git -C "$1" rev-parse --short HEAD
+    git -C "$1" describe --tags --exact-match --match '*.*' 2>/dev/null || git -C "$1" rev-parse --short HEAD
   fi
 }
 

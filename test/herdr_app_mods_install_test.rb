@@ -256,6 +256,42 @@ class HerdrAppModsInstallTest < Minitest::Test
     refute_match(/ORIG_HEAD|pin/i, err)
   end
 
+  def test_a_pin_bump_overwrites_a_moved_major_tag
+    tag_major("0.1.0")
+    install_mods(FINDER_PIN % "0.1.0")
+    release_and_move_major("0.99.0")
+
+    _out, err, status = install_mods(FINDER_PIN % "0.99.0")
+
+    assert_predicate(status, :success?, err)
+    release = capture(clone(FINDER), "rev-parse", "refs/tags/0.99.0^{commit}")
+    assert_equal(release, head(FINDER))
+    assert_equal(release, capture(clone(FINDER), "rev-parse", "refs/tags/0^{commit}"))
+  end
+
+  def test_a_failed_check_after_a_pin_bump_past_a_moved_major_tag_names_the_previous_release
+    tag_major("0.1.0")
+    install_mods(FINDER_PIN % "0.1.0")
+    release_and_move_major("0.99.0")
+
+    _out, err, status = install_mods(FINDER_PIN % "0.99.0", check_status: 1)
+
+    refute_predicate(status, :success?)
+    assert_match(/Set the pin back to 0\.1\.0 in packages\.conf/, err)
+    refute_match(/did not move/, err)
+  end
+
+  def test_a_failed_check_after_leaving_the_major_tags_release_names_the_release
+    release_and_move_major("0.99.0")
+    install_mods(FINDER_PIN % "0.99.0")
+
+    _out, err, status = install_mods(FINDER_PIN % "0.1.0", check_status: 1)
+
+    refute_predicate(status, :success?)
+    assert_match(/Set the pin back to 0\.99\.0 in packages\.conf/, err)
+    refute_match(/Set the pin back to 0 in/, err)
+  end
+
   def test_a_failed_check_without_a_move_names_no_rollback
     install_mods(FINDER_PIN % "0.2.0")
 
@@ -436,6 +472,19 @@ class HerdrAppModsInstallTest < Minitest::Test
     git(upstream_work, "add", "-A")
     commit(upstream_work, "more")
     git(upstream_work, "push", "--quiet", "origin", "main")
+  end
+
+  def tag_major(release)
+    work = File.join(@tmp, "finder_work")
+    git(work, "tag", "0", release)
+    git(work, "push", "--quiet", "origin", "refs/tags/0")
+  end
+
+  def release_and_move_major(release)
+    work = File.join(@tmp, "finder_work")
+    tag_release(work, release)
+    git(work, "tag", "-f", "0")
+    git(work, "push", "--quiet", "origin", "main", "refs/tags/#{release}", "+refs/tags/0:refs/tags/0")
   end
 
   def commit(directory, message)
