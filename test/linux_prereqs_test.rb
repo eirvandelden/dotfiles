@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 require "minitest/autorun"
+require_relative "isolated_git"
 require_relative "nix_install_harness"
 
 # On SteamOS and Debian the installer uses Nix only: it installs Nix when /nix is missing, checks the
