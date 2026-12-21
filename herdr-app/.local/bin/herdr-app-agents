@@ -28,7 +28,8 @@ def usage!
 end
 
 # Never fails: a hook that raised would break or pollute the agent session that started it.
-#: (HerdrAppAgents::RecordStore store, String label) { () -> void } -> void
+# Answers the block's value, or nil when it raised.
+#: [T] (HerdrAppAgents::RecordStore store, String label) { () -> T } -> T?
 def guarded(store, label)
   yield
 rescue StandardError => error
@@ -37,6 +38,7 @@ rescue StandardError => error
   rescue StandardError
     nil
   end
+  nil
 end
 
 # Records the caller from the hook payload when its record is missing or names another session.
@@ -68,19 +70,29 @@ def adopt_all(core, store, terminals)
   end
 end
 
-# `at` is taken before hc ls, so a slow answer never carries a newer time than it saw.
+# Answers the agent terminals of the core, or nil when hc ls failed. `at` is taken before hc ls, so a slow answer
+# never carries a newer time than it saw.
+#: (String kind, HerdrAppAgents::RecordStore store, HerdrAppAgents::Core core) -> Hash[String, String]?
+def refresh_live_list(kind, store, core)
+  at = Time.now
+  terminals = guarded(store, "refresh #{kind}") { core.agent_terminals }
+  return unless terminals
+
+  guarded(store, "refresh #{kind}") do
+    store.live_list(core.name).refresh(terminals.keys, at: at, caller: ENV.fetch("HC_TERMINAL_ID"))
+  end
+  terminals
+end
+
+# Each step has its own rescue, so one failure does not skip the others. Adoption needs the terminals list.
 #: (String kind, HerdrAppAgents::RecordStore store, String? payload) -> void
 def refresh_core(kind, store, payload)
   core = HerdrAppAgents::Core.own(ENV.to_h)
   return unless core.running?
 
-  at = Time.now
-  terminals = core.agent_terminals
-  guarded(store, "refresh #{kind}") do
-    store.live_list(core.name).refresh(terminals.keys, at: at, caller: ENV.fetch("HC_TERMINAL_ID"))
-  end
+  terminals = refresh_live_list(kind, store, core)
   guarded(store, "self-record #{kind}") { self_record(kind, store, core, payload) } if payload
-  adopt_all(core, store, terminals)
+  adopt_all(core, store, terminals) if terminals
 end
 
 # The outer never-fail wrapper of a hook call: it also covers building the store, which then notes nothing.

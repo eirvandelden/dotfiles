@@ -501,6 +501,18 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_equal(before, File.read(File.join(agents_store, "default", ".live-list.json")))
   end
 
+  def test_refresh_still_self_records_when_hc_ls_fails
+    agents_world_write("cores" => { "default" => core([ agent(TERMINAL, %w[codex], cwd: @cwd, app: "codex") ]).merge("ls_raw" => "garbage") },
+                       "ps" => hook_chain("codex"))
+
+    stdout, _stderr, status = agents_cli("refresh", "codex", stdin: agents_session_payload(CODEX_ID), env: pane_env)
+
+    assert_predicate(status, :success?)
+    assert_empty(stdout)
+    assert_equal(CODEX_ID, JSON.parse(File.read(agents_record_path("default", TERMINAL)))["session_id"])
+    assert_equal([ "refresh codex" ], File.readlines(File.join(agents_store, "recorder.log")).map { |line| line[/refresh codex/] })
+  end
+
   def test_refresh_survives_a_malformed_payload
     claude_pane
 
