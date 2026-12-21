@@ -276,6 +276,8 @@ Not checked: the change has no Ruby production code; shellcheck, `nix flake chec
 - The npm prefix `~/.local/share/npm` is written in `paths.zsh` and in `npm_global_prefix`; a test keeps them equal.
 - Debian without curl or zsh: the prerequisites task dies with "install zsh and curl first", since the APT prerequisites are gone.
 - gcc, gnumake and pkg-config stay in the one Linux set for Debian too, following "one update path on every Linux machine"; on Debian the Nix gcc does not search `/usr/include`, so a gem that needs an apt `-dev` library builds in a devShell (see Risks).
+- Build departures (2026-12-21): `paths.zsh` runs the Homebrew step and the chnode step only on macOS or when `HOMEBREW_PREFIX` is set, so a Linux shell never reads the host's `/opt/homebrew`; the rv lookup is `find_rv_binary` in `paths.zsh`, shared with `.zprofile` and `environment.zsh`; `rv_ruby_on_path` in `install/utils.sh` carries the task 40 change; `test/nix_install_harness.rb` is the shared stub setup of the Linux tests.
+- 1Password result on the Deck (2026-12-21): `op whoami` through the Flatpak app fails with "no account found", and the Flatpak app exposes no agent socket, so `FLATPAK` stays unchanged and `op signin` is the route; the `ssh-add -l` check waits for Etienne.
 - No conflict with `## Decisions`.
 
 ## Integration points
