@@ -212,6 +212,7 @@ No Ruby production code: the change is bash, Nix and zsh. Each bash function get
 
 - `ensure_prereqs_linux` — Usage: `ensure_prereqs_linux`. Runs `ensure_nix`, then `nix_daemon_ready`. Replaces `ensure_prereqs_steamos` and `ensure_prereqs_debian`; `ensure_prereqs` calls it for SteamOS and Debian.
 - `nix_installer_planner` — prints `steam-deck` when `OS_DISTRO_ID` is `steamos` or `holo`, else `linux` (plain Arch and Debian).
+- `nix_default_profile` — Usage: `nix_default_profile`. Prints `${NIX_DEFAULT_PROFILE:-/nix/var/nix/profiles/default}`.
 - `ensure_nix` — returns when `${NIX_DEFAULT_PROFILE:-/nix/var/nix/profiles/default}/bin/nix` exists. Otherwise requires curl (dies "install curl first" when missing), downloads the Determinate installer to a staging file, runs it with `install <planner> --no-confirm`.
 - `nix_daemon_ready` — dies unless `systemctl is-active --quiet nix-daemon.socket`, with "Run: sudo systemctl enable --now nix-daemon.socket".
 - `nix_profile_on_path` — Linux only, by its own `uname -s` check (it runs before `determine_os`): prepends `~/.nix-profile/bin` and the default profile's bin when they exist. `task_bootstrap` calls it, so every task (each its own process) sees the profile.
