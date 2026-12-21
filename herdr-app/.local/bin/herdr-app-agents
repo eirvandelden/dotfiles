@@ -15,6 +15,12 @@ library = File.expand_path("../share/herdr-app-agents", File.dirname(File.realpa
 USAGE = "usage: herdr-app-agents record claude|codex | refresh claude|codex | restore".freeze
 SKIP_REASONS = { closed: "terminal is closed", not_a_bare_shell: "not a bare shell", send_refused: "hc refused the send" }.freeze
 AGENT_ENVIRONMENT = %w[CLAUDECODE CODEX_THREAD_ID].freeze
+# One restore run: the record store, the clock reading and the one ps snapshot that every core shares.
+RestoreRun = Data.define(
+  :store,     #: HerdrAppAgents::RecordStore
+  :now,       #: Time
+  :processes  #: HerdrAppAgents::ProcessTable
+)
 
 #: -> bot
 def usage!
@@ -129,9 +135,8 @@ def live_terminals(name, records, store, started_at)
   live
 end
 
-#: (Array[HerdrAppAgents::AgentRecord] records) -> Array[HerdrAppAgents::AgentRecord]
-def unopened(records)
-  processes = HerdrAppAgents::ProcessTable.snapshot
+#: (Array[HerdrAppAgents::AgentRecord] records, HerdrAppAgents::ProcessTable processes) -> Array[HerdrAppAgents::AgentRecord]
+def unopened(records, processes)
   records.reject do |found|
     running = processes.running?(found.session_id)
     warn("herdr-app-agents: skipped #{found.core}/#{found.terminal}: session is open already") if running
@@ -139,16 +144,16 @@ def unopened(records)
   end
 end
 
-#: (String name, Array[HerdrAppAgents::AgentRecord] records, HerdrAppAgents::RecordStore store, Time now) -> Integer
-def restore_core(name, records, store, now)
+#: (String name, Array[HerdrAppAgents::AgentRecord] records, RestoreRun run) -> Integer
+def restore_core(name, records, run)
   core = HerdrAppAgents::Core.new(name)
   return skip_core(name, "not running") unless core.running?
 
-  started_at = core.started_at(now)
-  live = live_terminals(name, records, store, started_at)
-  due = unopened(HerdrAppAgents::Shutdown.new(records, started_at: started_at, live: live).running)
+  started_at = core.started_at(run.now)
+  live = live_terminals(name, records, run.store, started_at)
+  due = unopened(HerdrAppAgents::Shutdown.new(records, started_at: started_at, live: live).running, run.processes)
   due.count do |found|
-    outcome = core.resume(found, store: store, now: now)
+    outcome = core.resume(found, store: run.store, now: run.now)
     warn("herdr-app-agents: skipped #{name}/#{found.terminal}: #{SKIP_REASONS.fetch(outcome)}") unless outcome == :typed
     outcome == :typed
   end
@@ -174,9 +179,9 @@ def restore
 
   store = HerdrAppAgents::RecordStore.new
   restored = store.exclusively do
-    now = Time.now
+    run = RestoreRun.new(store: store, now: Time.now, processes: HerdrAppAgents::ProcessTable.snapshot)
     grouped = HerdrAppAgents::AgentRecord.distinct(store.records).group_by(&:core)
-    store.cores.sum { |name| restorable?(name, grouped, store) ? restore_core(name, grouped.fetch(name, []), store, now) : 0 }
+    store.cores.sum { |name| restorable?(name, grouped, store) ? restore_core(name, grouped.fetch(name, []), run) : 0 }
   end
   puts("herdr-app-agents: restored #{restored} agents")
 rescue HerdrAppAgents::Refusal => error

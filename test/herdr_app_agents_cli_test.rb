@@ -274,17 +274,20 @@ class HerdrAppAgentsCliTest < Minitest::Test
     assert_equal("herdr-app-agents: restored 2 agents\n", stdout)
   end
 
-  def test_restore_calls_hc_once_per_core_and_per_candidate
-    world(t6: shell("t6"), t7: shell("t7"))
+  def test_restore_calls_hc_once_per_core_and_per_candidate_and_ps_once
+    agents_world_write("cores" => { "default" => core([ shell("t6"), shell("t7") ]), "work" => core([ shell(TERMINAL) ]) },
+                       "ps" => [])
     agents_write_record(terminal: "t6", session_id: CLAUDE_ID)
     agents_write_record(terminal: "t7", session_id: CODEX_ID, kind: "codex")
+    agents_write_record(terminal: TERMINAL, session_id: FOUR_IDS["t6"], core: "work")
 
     agents_cli("restore")
 
     hc_calls = agents_calls.select { |call| call[0] == "hc" }.map { |call| call[2] }
-    assert_equal(1, hc_calls.count("server"))
-    assert_equal(2, hc_calls.count("get"))
+    assert_equal(2, hc_calls.count("server"))
+    assert_equal(3, hc_calls.count("get"))
     refute_includes(hc_calls, "ls")
+    assert_equal(1, agents_calls.count { |call| call[0] == "ps" })
   end
 
   def test_restore_leaves_a_core_that_is_not_running_alone
