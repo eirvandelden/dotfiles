@@ -125,6 +125,21 @@ class EditorTest < Minitest::Test
     assert_equal(2, log_contents.scan("nvim file.txt").size)
   end
 
+  def test_macos_does_not_put_the_nix_profile_on_path
+    FileUtils.mkdir_p(File.join(@tmpdir, ".nix-profile/bin"))
+    File.write(File.join(@tmpdir, ".nix-profile/bin/nvim"), "#!/bin/sh\nprintf 'nvim %s\\n' \"$*\" >> \"#{@log}\"\n")
+    FileUtils.chmod("+x", File.join(@tmpdir, ".nix-profile/bin/nvim"))
+    stub_uname("Darwin")
+
+    [ @editor, @editor_wait ].each do |script|
+      result = run_script(script, "file.txt", env: no_editor_env.merge("PATH" => "#{@bin_dir}:/usr/bin:/bin"))
+
+      refute result[:status].success?
+      assert_match(/neither neovide nor nvim found/, result[:stderr])
+    end
+    assert_not_logged(/nvim/)
+  end
+
   def test_missing_editor_produces_clear_error
     stub_uname("Linux")
     # No nvim or neovide in PATH
