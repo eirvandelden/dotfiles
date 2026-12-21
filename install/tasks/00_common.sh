@@ -72,6 +72,7 @@ task_bootstrap() {
   # This ensures task scripts can be run standalone and still share logic with `install.sh`.
   task__source_utils
   task__source_packages_conf
+  nix_profile_on_path
 }
 
 task_usage() {

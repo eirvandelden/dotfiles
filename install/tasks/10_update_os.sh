@@ -17,7 +17,7 @@
 #
 # Supported OS:
 # - macOS
-# - SteamOS (Arch)
+# - SteamOS (Arch); no pacman: the SteamOS updater does the update
 # - Debian-based Linux
 
 set -euo pipefail
@@ -35,16 +35,9 @@ update_os__macos() {
 }
 
 update_os__steamos() {
-  log "os: update: SteamOS/Arch (pacman)…"
-
-  require_cmd sudo pacman
-
-  # SteamOS can be read-only. Reuse the existing helper from utils if available.
-  # `with_steamos_readonly_disabled` is provided by install/utils.sh.
-  with_steamos_readonly_disabled bash -c '
-    set -euo pipefail
-    sudo pacman -Syu --noconfirm
-  '
+  # SteamOS replaces its read-only root partition on each update; a pacman update fights that.
+  log "os: update: SteamOS: update it through the SteamOS updater (Settings > System > Check for updates)."
+  log "os: update: packages come from Nix; update them with: nix flake update, then nix profile upgrade dotfiles."
 }
 
 update_os__debian() {

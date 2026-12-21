@@ -6,8 +6,9 @@
 # Strategy (see the dotfiles-maintenance skill, agents/.agents/skills/dotfiles-maintenance/SKILL.md):
 # - Idempotent: safe to run repeatedly.
 # - Support: macOS, SteamOS (Arch), Debian-based.
-# - Prefer Homebrew everywhere; use native managers only for packages explicitly listed in
-#   AUR/APT/FLATPAK sections of packages.conf.
+# - macOS: Homebrew. SteamOS and Debian: Nix (the package manager) through the flake at the repository
+#   root, so nothing the installer does on Linux writes to SteamOS's root partition. Flatpak covers the
+#   apps listed in the FLATPAK section of packages.conf.
 #
 # NOTE: This file is intended to be sourced by install.sh (not executed).
 
@@ -151,74 +152,81 @@ ensure_prereqs_macos() {
   xcode-select --install || true
 }
 
-steamos_readonly_supported() {
-  need_cmd steamos-readonly
+nix_installer_planner() {
+  # Usage: nix_installer_planner
+  # Prints the Determinate installer planner: steam-deck for SteamOS, linux for every other Linux.
+  case "${OS_DISTRO_ID:-}" in
+    steamos|holo) printf 'steam-deck\n' ;;
+    *) printf 'linux\n' ;;
+  esac
 }
 
-with_steamos_readonly_disabled() {
-  # Usage: with_steamos_readonly_disabled <cmd...>
-  if ! steamos_readonly_supported; then
-    "$@"
-    return
-  fi
-
-  require_cmd sudo steamos-readonly
-  sudo steamos-readonly disable
-
-  local status=0
-  "$@" || status=$?
-
-  sudo steamos-readonly enable || true
-  return "$status"
+nix_default_profile() {
+  printf '%s\n' "${NIX_DEFAULT_PROFILE:-/nix/var/nix/profiles/default}"
 }
 
-ensure_prereqs_steamos() {
-  log "Ensuring SteamOS/Arch prerequisites…"
-  require_cmd sudo pacman
+nix_profile_on_path() {
+  # Usage: nix_profile_on_path
+  # Linux only (own uname check: it runs before determine_os). Puts the user's Nix profile and the
+  # default profile on PATH, so every task, each its own process, finds the Nix tools.
+  [[ "$(uname -s 2>/dev/null || true)" == "Linux" ]] || return 0
 
-  local pacman_packages=()
-
-  declare -p STEAMOS_PREREQ_PACKAGES >/dev/null 2>&1 || die "STEAMOS_PREREQ_PACKAGES must be defined in packages.conf"
-  declare -p STEAMOS_DEV_LIBS >/dev/null 2>&1 || die "STEAMOS_DEV_LIBS must be defined in packages.conf"
-
-  pacman_packages+=("${STEAMOS_PREREQ_PACKAGES[@]}")
-  pacman_packages+=("${STEAMOS_DEV_LIBS[@]}")
-
-  with_steamos_readonly_disabled bash -c '
-    set -euo pipefail
-
-    if command -v pacman-key >/dev/null 2>&1; then
-      sudo pacman-key --init || true
-      sudo pacman-key --populate archlinux || true
-      sudo pacman-key --populate holo || true
+  local dir
+  for dir in "$(nix_default_profile)/bin" "${HOME}/.nix-profile/bin"; do
+    if [[ -d "$dir" && ":${PATH}:" != *":${dir}:"* ]]; then
+      PATH="${dir}:${PATH}"
     fi
-
-    sudo pacman -Syu --noconfirm
-    sudo pacman -S --needed --noconfirm "$@"
-  ' -- "${pacman_packages[@]}"
+  done
+  export PATH
 }
 
-ensure_prereqs_debian() {
-  log "Ensuring Debian-based prerequisites…"
-  require_cmd sudo
-
-  if need_cmd apt-get; then
-    sudo apt-get update -y
-    sudo apt-get install -y --no-install-recommends \
-      ca-certificates curl git build-essential file procps pkg-config
-  elif need_cmd apt; then
-    sudo apt update -y
-    sudo apt install -y ca-certificates curl git build-essential file procps pkg-config
-  else
-    die "apt/apt-get not found; cannot install Debian prerequisites."
+ensure_nix() {
+  # Usage: ensure_nix
+  # Installs Nix with the Determinate installer when the default profile has no nix. Needs curl.
+  if [[ -x "$(nix_default_profile)/bin/nix" ]]; then
+    return 0
   fi
+
+  need_cmd curl || die "install curl first, then run the installer again."
+
+  local planner installer
+  planner="$(nix_installer_planner)"
+  installer="$(mktemp)"
+  log "nix: installing with the Determinate installer (${planner} planner)…"
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$installer" https://install.determinate.systems/nix
+  sh "$installer" install "$planner" --no-confirm
+  rm -f "$installer"
+
+  nix_profile_on_path
+  [[ -x "$(nix_default_profile)/bin/nix" ]] || die "Nix installed but nix is still not available."
+}
+
+nix_daemon_ready() {
+  # Usage: nix_daemon_ready
+  if ! { need_cmd systemctl && systemctl is-active --quiet nix-daemon.socket; }; then
+    die "the Nix daemon is not running. Run: sudo systemctl enable --now nix-daemon.socket"
+  fi
+}
+
+ensure_prereqs_linux() {
+  # Usage: ensure_prereqs_linux
+  # SteamOS and Debian: Nix only. Writes nothing to the root partition.
+  log "Ensuring Linux prerequisites (Nix)…"
+
+  if [[ "${OS:-Unknown}" == "Debian" ]]; then
+    if ! { need_cmd zsh && need_cmd curl; }; then
+      die "install zsh and curl first (sudo apt-get install zsh curl)."
+    fi
+  fi
+
+  ensure_nix
+  nix_daemon_ready
 }
 
 ensure_prereqs() {
   case "${OS:-Unknown}" in
     macOS)  ensure_prereqs_macos ;;
-    SteamOS) ensure_prereqs_steamos ;;
-    Debian) ensure_prereqs_debian ;;
+    SteamOS|Debian) ensure_prereqs_linux ;;
     *) die "Unsupported OS for prerequisites: ${OS:-Unknown}" ;;
   esac
 }
@@ -300,114 +308,67 @@ install_brew_packages() {
 
     log "brew: installing: $pkg"
     if ! brew_install_one "$pkg"; then
-      die "brew could not install '$pkg' (consider moving it to AUR/APT or OS-specific lists)"
+      die "brew could not install '$pkg' (consider moving it to BREW_MACOS)"
     fi
   done
 }
 
 ###############################################################################
-# Native package managers (explicit lists only)
+# Nix packages (Linux)
 ###############################################################################
 #
-# - SteamOS/Arch: AUR via yay (AUR list)
-# - Debian: APT via apt/apt-get (APT list)
-# - Linux (SteamOS/Debian): Flatpak via flatpak (FLATPAK list)
+# One flake at the repository root holds every Linux package; `nix profile` installs it as the
+# element "dotfiles". Flatpak (FLATPAK list) covers the GUI apps.
 
-ensure_yay_installed() {
-  if need_cmd yay; then
-    return 0
-  fi
-
-  # Install yay from AUR
-  require_cmd sudo pacman git makepkg
-
-  with_steamos_readonly_disabled bash -c '
-    set -euo pipefail
-    tmp="$(mktemp -d)"
-    trap "rm -rf \"$tmp\"" EXIT
-    cd "$tmp"
-    git clone https://aur.archlinux.org/yay.git
-    cd yay
-    makepkg -si --noconfirm
-  '
+nix_flake_tracked() {
+  # Usage: nix_flake_tracked <repo root>
+  # A flake sees only files git tracks, so an untracked flake file would be missing from the build.
+  git -C "$1" ls-files --error-unmatch flake.nix flake.lock nix/packages.json nix/rv.nix >/dev/null 2>&1 ||
+    die "flake.nix, flake.lock, nix/packages.json or nix/rv.nix is not tracked by git. Run: git -C $1 add flake.nix flake.lock nix"
 }
 
-aur_is_installed() {
-  # Works for both repo and AUR packages when yay is installed.
-  yay -Qi "$1" &>/dev/null
+nix_profile_element_source() {
+  # Usage: nix_profile_element_source <name>
+  # Prints the checkout the profile element came from (its originalUrl, without git+file:// or a query),
+  # or nothing when the profile has no such element. Without an element no JSON parser is needed.
+  local name="$1" listing url
+  listing="$(nix profile list --json)"
+  grep -q "\"${name}\"" <<<"$listing" || return 0
+
+  url="$(printf '%s' "$listing" | jq -r --arg name "$name" '.elements[$name].originalUrl // empty')"
+  url="${url#git+}"
+  url="${url#file://}"
+  printf '%s\n' "${url%%\?*}"
 }
 
-install_aur_packages() {
-  # Usage: install_aur_packages "${AUR[@]}"
-  [[ "${OS:-Unknown}" == "SteamOS" ]] || return 0
+nix_profile_sync() {
+  # Usage: nix_profile_sync <repo root>
+  # Adds the flake's "dotfiles" package environment to the profile, or upgrades it. Dies on an element
+  # that came from another checkout (such as a removed worktree), leaving the profile unchanged.
+  local root="$1" source
+  source="$(nix_profile_element_source dotfiles)"
 
-  local pkgs=("$@")
-  if (( ${#pkgs[@]} == 0 )); then
-    return 0
-  fi
-
-  ensure_yay_installed
-
-  local pkg
-  for pkg in "${pkgs[@]}"; do
-    [[ -z "$pkg" ]] && continue
-    if aur_is_installed "$pkg"; then
-      log "aur: already installed: $pkg"
-      continue
-    fi
-
-    log "aur: installing: $pkg"
-    with_steamos_readonly_disabled yay -S --needed --noconfirm "$pkg"
-  done
-}
-
-apt_is_installed() {
-  dpkg -s "$1" >/dev/null 2>&1
-}
-
-install_apt_packages() {
-  # Usage: install_apt_packages "${APT[@]}"
-  [[ "${OS:-Unknown}" == "Debian" ]] || return 0
-
-  local pkgs=("$@")
-  if (( ${#pkgs[@]} == 0 )); then
-    return 0
-  fi
-
-  require_cmd sudo
-  if need_cmd apt-get; then
-    sudo apt-get update -y
-    local pkg
-    for pkg in "${pkgs[@]}"; do
-      [[ -z "$pkg" ]] && continue
-      if apt_is_installed "$pkg"; then
-        log "apt: already installed: $pkg"
-      else
-        log "apt: installing: $pkg"
-        sudo apt-get install -y --no-install-recommends "$pkg"
-      fi
-    done
-  elif need_cmd apt; then
-    sudo apt update -y
-    local pkg
-    for pkg in "${pkgs[@]}"; do
-      [[ -z "$pkg" ]] && continue
-      if apt_is_installed "$pkg"; then
-        log "apt: already installed: $pkg"
-      else
-        log "apt: installing: $pkg"
-        sudo apt install -y "$pkg"
-      fi
-    done
+  if [[ -z "$source" ]]; then
+    log "nix: adding the dotfiles package environment"
+    nix profile add "${root}#dotfiles"
+  elif [[ "$source" == "$root" ]]; then
+    log "nix: upgrading the dotfiles package environment"
+    nix profile upgrade dotfiles
   else
-    die "apt/apt-get not found; cannot install APT packages."
+    die "the profile element dotfiles came from ${source}, not ${root}. Run: nix profile remove dotfiles, then run the installer again."
   fi
+}
+
+npm_global_prefix() {
+  # Usage: npm_global_prefix
+  # The Nix store is read-only, so global npm packages install under $HOME. paths.zsh uses the same path.
+  printf '%s\n' "${HOME}/.local/share/npm"
 }
 
 flatpak_is_installed() {
   # Usage: flatpak_is_installed <app-id>
-  # Checks user installation to align with the brew “user-space” philosophy.
-  flatpak info --user "$1" >/dev/null 2>&1
+  # True for an app installed for the user or system-wide.
+  flatpak info --user "$1" >/dev/null 2>&1 || flatpak info --system "$1" >/dev/null 2>&1
 }
 
 ensure_flathub_remote() {
@@ -564,9 +525,41 @@ install_node_runtime() {
   log "node: installed: ${version} (${prefix})"
 }
 
+ensure_node_runtime() {
+  # Usage: ensure_node_runtime <version file>
+  # macOS: links brew's node. Linux: node comes from the Nix profile, so only check its major version.
+  local version_file="${1:-node/.node-version}"
+
+  if [[ "${OS:-Unknown}" == "macOS" ]]; then
+    install_node_runtime "$version_file"
+    return 0
+  fi
+
+  local wanted actual
+  wanted="$(read_version_file "$version_file")"
+  wanted="${wanted#v}"
+  need_cmd node || die "node: not found. The Nix profile provides it; run ./install/tasks/21_install_nix_packages.sh."
+  actual="$(node --version)"
+  actual="${actual#v}"
+
+  if [[ "${wanted%%.*}" != "${actual%%.*}" ]]; then
+    die "node: ${version_file} asks for ${wanted}, but the Nix profile provides ${actual}. Change nodejs_26 in nix/packages.json."
+  fi
+  log "node: provided by the Nix profile: v${actual}"
+}
+
 ###############################################################################
 # Language packages (Ruby gems + npm globals)
 ###############################################################################
+
+rv_ruby_on_path() {
+  # Usage: rv_ruby_on_path
+  # A fresh run from bash has no zsh parent to put rv's Ruby on PATH. When gem is missing, ask rv for
+  # its default Ruby's environment.
+  need_cmd gem && return 0
+  need_cmd rv || return 0
+  eval "$(rv shell env bash)"
+}
 
 install_ruby_gems() {
   # Installs into whatever `gem` is on PATH (the active Ruby).

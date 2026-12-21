@@ -18,7 +18,7 @@
 # - Installs as the current user (`--user`) and ensures the `flathub` remote exists.
 #
 # Idempotency:
-# - Skips apps already installed according to `flatpak info --user <app-id>`.
+# - Skips apps already installed for the user or system-wide (`flatpak info --user` or `--system`).
 
 set -euo pipefail
 
