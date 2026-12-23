@@ -4,7 +4,7 @@ herdr-app shows one herdr-core session per window: the `default` core, this comp
 
 ## The layout
 
-The `right` layout puts the sidebar on the right. It comes from `eirvandelden/herdr-right-sidebar-layout` (see "Pinned mods and layouts"), with the `space-folders` list and its own `tabs-right` and `pane-right` clones. The window shows it after `herdr-app do layout.switch --name right`. Run that once per machine. The `portrait` layout, for a tall and narrow panes area, comes from `eirvandelden/herdr-portrait-layout` with `folder-bar`, `pane-header` and `tabs-bottom`. Switch to it with `herdr-app do layout.switch --name portrait`. In `portrait`, `f13 f`, `f13 g`, `f13 i` and every `herdr-app-pane` split open down (the `layout:portrait` section of `keys.json`, and `Panes::DOWNWARD_LAYOUTS`). Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start; the repositories ignore them.
+Two layouts come from `eirvandelden/herdr-portrait-layout` (see "Pinned mods and layouts"), with the `folder-bar`, `pane-header` and `tabs-bottom` mods: `landscape` for the laptop and `portrait` for a tall and narrow panes area at the desk. The window shows one after `herdr-app do layout.switch --name landscape` (laptop) or `--name portrait` (desk). Run that once per machine. `f13 l` toggles between them (the `layout:portrait` and `layout:landscape` sections of `keys.json`). In `portrait`, `f13 f`, `f13 g`, `f13 i` and every `herdr-app-pane` split open down (the `layout:portrait` section of `keys.json`, and `Panes::DOWNWARD_LAYOUTS`). Herdr rewrites `jsconfig.json` and the `.d.ts` files in a mod folder on every start; the repositories ignore them.
 
 ## Change spaces
 
@@ -20,15 +20,15 @@ When herdr-app refuses `space.new`, or the new space is not listed in time, `her
 
 `HERDR_APP_MODS` in `packages.conf` lists mods as `<name>=<owner>/<repo>[@X.Y.Z]:<path in repo>`. `HERDR_APP_LAYOUTS` lists layouts as `<name>=<owner>/<repo>[@X.Y.Z]`. Task `install/tasks/55_install_herdr_app_mods.sh` clones each repository into `~/.local/share/herdr-app-mods/<owner>/<repo>` or fast-forwards it. It links each mod folder as `~/.config/herdr-app/mods/<name>`, and a layout's `layouts/<name>.json` and every `mods/*` folder into `~/.config/herdr-app`. It runs `herdr-app check` on every mod link. The task refuses to replace a path at a link that is not a link into that folder.
 
-An entry with `@X.Y.Z` is a Pin: the clone stays detached at that tag and is never pulled. Updating is editing the tag in `packages.conf`; going back is setting an older tag; dropping the pin returns the clone to its default branch. One repository has one pin across both arrays. Etienne's herdr repositories are pinned: herdr-space-finder, herdr-golden-ratio and herdr-right-sidebar-layout. `space-folders` is not his and stays unpinned. herdr-portrait-layout is unpinned too, until a release tag exists; every install run then pulls its main branch.
+An entry with `@X.Y.Z` is a Pin: the clone stays detached at that tag and is never pulled. Updating is editing the tag in `packages.conf`; going back is setting an older tag; dropping the pin returns the clone to its default branch. One repository has one pin across both arrays. Etienne's herdr repositories are pinned: herdr-space-finder and herdr-golden-ratio. `space-folders` is not his and stays unpinned. herdr-portrait-layout is unpinned too, until a release tag exists; every install run then pulls its main branch.
 
-Old stow folders block the links. On a machine that had the stowed mods, move them away once with `trash` before the first install: `~/.config/herdr-app/mods/{tabs-right,pane-right,golden-ratio,agents-done,agents-blocked}` and `~/.config/herdr-app/layouts/right.json`.
+Old stow folders block the links. On a machine that had the stowed mods, move them away once with `trash` before the first install: `~/.config/herdr-app/mods/{golden-ratio,agents-done,agents-blocked}`. A machine that still has the retired `right` layout also trashes its old links and clone once: `~/.config/herdr-app/layouts/right.json`, `~/.config/herdr-app/mods/{tabs-right,pane-right}` and `~/.local/share/herdr-app-mods/eirvandelden/herdr-right-sidebar-layout`, after no window shows `right`.
 
 herdr-app does not reload a symlinked mod folder. After an update, restart herdr-app from a plain terminal. If the layout breaks, `ctrl-shift-l` switches back to another layout.
 
 ## Folders
 
-The package neither stows nor seeds `~/.config/herdr-space-folders.json`; the mod writes it. On a new machine, create four folders in herdr-app by hand: `work`, `personal-apps`, `homelab` and `D&D`. A folder holds app spaces, not changes. `f13 ]`, `f13 [`, `cmd-alt-]`, `cmd-alt-[`, `ctrl-alt-cmd-]` and `ctrl-alt-cmd-[` step through the list as drawn, folders included (the `layout:right` section of `keys.json`).
+The package neither stows nor seeds `~/.config/herdr-space-folders.json`; the mod writes it. On a new machine, create four folders in herdr-app by hand: `work`, `personal-apps`, `homelab` and `D&D`. A folder holds app spaces, not changes. `f13 ]`, `f13 [`, `cmd-alt-]`, `cmd-alt-[`, `ctrl-alt-cmd-]` and `ctrl-alt-cmd-[` step spaces with the stock `space.next` and `space.prev` in every layout, in Herdr's own order, not the drawn folder order.
 
 ## After a core restart
 
