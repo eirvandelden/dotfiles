@@ -22,7 +22,7 @@ Compliance:
 
 ## Round 2 — 2026-12-23T14:18Z — e475d6d9
 
-Checks run: `env -u FPATH bin/test -j 4` (131 files, 0 failed); `lefthook run pre-commit --all-files` (11 passed, 5 skipped with no matching files); the plan's step 5 `rg --hidden` check (only the trash line in `herdr-app-cores.md`, the unrelated Stimulus key list and the two negative assertions in the install test); `git diff origin/main...HEAD | grep -iE 'nedap|caren'` (no match). The branch sits on the current `origin/main` (a20571f5). No `REVIEW.md` in the repository: default passes.
+Checks run: `env -u FPATH bin/test -j 4` (131 files, 0 failed); `lefthook run pre-commit --all-files` (11 passed, 5 skipped with no matching files); the plan's step 5 `rg --hidden` check (only the trash line in `herdr-app-cores.md`, the unrelated Stimulus key list and the two negative assertions in the install test); the work-reference grep of the diff (no match). The branch sits on the current `origin/main` (a20571f5). No `REVIEW.md` in the repository: default passes.
 
 Both round 1 nits hold. `layout_switch_target` reads the string form and the object form `{"command": "layout.switch", "args": {"name": ...}}`; `Hash#dig` returns nil for a missing `args`, so `filter_map` drops it and the test cannot raise. Its inline RBS is `(untyped) -> String?`. The step 5 command in `plan.md` now carries `--hidden --glob '!.git/**'`, and that run passes.
 
