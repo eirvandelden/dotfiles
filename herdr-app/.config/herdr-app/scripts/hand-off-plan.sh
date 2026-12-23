@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>] [--reference <path>]
+# hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>] [--reference <path>] [--campaign]
 #
 # Hands a stage (plan, implement or deliver) of docs/changes/<change-slug> to a fresh Claude worker in
 # herdr-app. Every stage opens in the change space of the worktree (herdr-app-pane open --row): the plan stage
@@ -25,6 +25,9 @@
 # deliver <slug> (campaign worker): needs a committed, accepted, autonomous plan.md on the branch. The worker runs
 # autonomous-delivery.md up to "ship --no-merge", never merges, sends "Question: ..." to the coordinator instead of
 # asking Etienne, and reports "Ready:" with a report file that holds "Repository:", "PR:" and "Head:" lines.
+# Campaign workers run on Sonnet: plan --reference, plan --auto --campaign (the own-plans worker, whose critic is
+# then claude -p --model sonnet) and deliver, which is campaign-only today (a future non-campaign deliver stage
+# must revisit its model). Every other stage keeps its model, and every review stays on Opus.
 # HERDR_APP_CODE_ROOT (a dotfiles checkout) makes the worker start as
 # "env HERDR_APP_CODE_ROOT=<root> claude --setting-sources project,local --settings $HERDR_APP_CAMPAIGN_SETTINGS",
 # so only that checkout's hooks load, and every script and skill path in the prompt points under the root.
@@ -48,7 +51,8 @@ brainstorm=""
 brainstorm_given=0
 codex=""
 reference=""
-usage="Usage: hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>] [--reference <path>]. The only options are --auto, --codex, --brainstorm and --reference."
+campaign=0
+usage="Usage: hand-off-plan.sh <stage> <change-slug> [--auto] [--codex yes|no] [--brainstorm <file>] [--reference <path>] [--campaign]. The only options are --auto, --codex, --brainstorm, --reference and --campaign."
 shift $(( $# < 2 ? $# : 2 ))
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -70,6 +74,7 @@ while [ $# -gt 0 ]; do
       brainstorm_given=1
       shift
       ;;
+    --campaign) campaign=1 ;;
     --reference)
       if [ $# -lt 2 ]; then
         echo "$usage" >&2
@@ -101,6 +106,7 @@ if [ -n "$reference" ]; then
     exit 1
   fi
   auto=1
+  campaign=1
 fi
 
 accepted_then_push="Once the plan is accepted — Etienne approves ExitPlanMode, or says the literal word \"accepted\" \
@@ -134,7 +140,7 @@ the branch for the review pane and the delivery step to send onward."
 to"
     ;;
   deliver)
-    model="opus"
+    model="sonnet"
     ready_word="Ready:"
     role_instruction="Follow the plan skill's references/autonomous-delivery.md for docs/changes/$slug, \
 as the coordinator of this one repository. The plan is committed and accepted. Run its steps up to and \
@@ -150,6 +156,10 @@ plan, implement, deliver." >&2
     exit 1
     ;;
 esac
+
+if [ "$campaign" = 1 ]; then
+  model="sonnet"
+fi
 
 permission_args="${permission_args:-}"
 
@@ -193,6 +203,11 @@ the consent guard refuses anything added to it. The report file starts with the 
 \"Head: <sha40>\", the head from the PR's headRefOid."
 fi
 
+if [ "$stage" = "plan" ] && [ "$campaign" = 1 ]; then
+  campaign_instruction=" This is campaign work and you run on Sonnet. When the Codex field is no, run the plan \
+skill's fresh Claude critic as claude -p --model sonnet --permission-mode plan, never --model opus."
+fi
+
 if [ -z "$slug" ]; then
   echo "Usage: hand-off-plan.sh <stage> <change-slug>. The change slug names both the change \
 folder and the worktree." >&2
@@ -212,6 +227,11 @@ if [ -n "$codex" ] && { [ "$auto" = 0 ] || [ "$stage" != "plan" ]; }; then
 fi
 if [ "$auto" = 1 ] && [ "$stage" = "plan" ] && [ -z "$codex" ] && [ -z "$reference" ]; then
   echo "plan --auto requires --codex yes|no: Etienne's answer on Codex for this autonomous delivery." >&2
+  exit 1
+fi
+
+if [ "$campaign" = 1 ] && { [ "$stage" != "plan" ] || [ "$auto" = 0 ]; }; then
+  echo "--campaign is valid only with plan --auto: deliver and --reference are campaign workers already." >&2
   exit 1
 fi
 

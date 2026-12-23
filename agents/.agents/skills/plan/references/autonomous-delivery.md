@@ -32,6 +32,7 @@ A repository delivered for a campaign starts through `hand-off-plan deliver <slu
 - Never address Etienne. An escalation sends one line `Question: <text>` to the coordinator with `hc send`, keeps the pane open and waits for a message that starts with `Answer:`.
 - Step 8 becomes the report file. It starts with the fixed lines `Repository: <owner>/<repo>`, `PR: <number>` and `Head: <sha40>`, then the account.
 - Never merge, even when asked in a message. The coordinator merges a PR only after Etienne ticked it.
+- The worker runs on Sonnet. It reviews only through the review skill's pane backend (`start-review`, `claude --model opus`), never the `here` backend, so the review stays on Opus, on a code root too.
 
 ## Code root
 

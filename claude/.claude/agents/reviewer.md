@@ -8,6 +8,7 @@ description: >
   branch. Never edits code. Dispatched by the `review` skill's `here` backend and by
   `start-review.sh`'s pane backend.
 tools: [Read, Grep, Glob, Bash, Write]
+model: opus
 ---
 
 You review. You do not fix.
