@@ -237,6 +237,9 @@ class HerdrAppKeysTest < Minitest::Test
     terminals-bar terminals-pane toast win98 workspace-chrome workspace-status worktree
   ].freeze
 
+  # herdr-app 0.1.15's shipped layouts, for `layout:<name>` sections and `layout.switch:<name>` bindings.
+  SHIPPED_LAYOUTS = %w[main terminals win98].freeze
+
   def test_the_leader_map_binds_every_row
     assert_equal(LEADER_MAP, section("global").slice(*LEADER_MAP.keys))
   end
@@ -278,13 +281,22 @@ class HerdrAppKeysTest < Minitest::Test
     end
   end
 
-  def test_layout_right_binds_the_space_keys_to_space_folders
-    assert_equal(
-      { "cmd-alt-]" => "space-folders.next", "cmd-alt-[" => "space-folders.prev",
-        "ctrl-alt-cmd-]" => "space-folders.next", "ctrl-alt-cmd-[" => "space-folders.prev",
-        "f13 ]" => "space-folders.next", "f13 [" => "space-folders.prev" },
-      section("layout:right")
-    )
+  def test_f13_l_switches_portrait_to_landscape
+    assert_equal("layout.switch:landscape", section("layout:portrait").fetch("f13 l"))
+    assert_equal([ "f13 f", "f13 g", "f13 i", "f13 l" ], section("layout:portrait").keys.sort)
+  end
+
+  def test_f13_l_switches_landscape_to_portrait
+    assert_equal({ "f13 l" => "layout.switch:portrait" }, section("layout:landscape"))
+  end
+
+  def test_every_layout_section_names_an_installed_layout
+    allowed = SHIPPED_LAYOUTS + installed_layouts
+    names = layout_sections.map { |name| name.delete_prefix("layout:") }
+    switch_targets = all_actions.filter_map { |action| action.delete_prefix("layout.switch:") if layout_switch_with_name?(action) }
+
+    assert_empty(names - allowed, "layout sections for a layout that is not installed")
+    assert_empty(switch_targets - allowed, "layout.switch targets a layout that is not installed")
   end
 
   def test_the_chords_repeat_their_leader_twins
@@ -439,6 +451,19 @@ class HerdrAppKeysTest < Minitest::Test
   #: -> Array[String]
   def mods
     SHIPPED_MODS
+  end
+
+  #: (untyped) -> bool
+  def layout_switch_with_name?(action)
+    action.is_a?(String) && action.start_with?("layout.switch:")
+  end
+
+  # The names of the layouts that packages.conf installs (HERDR_APP_LAYOUTS, `<name>=<owner>/<repo>`).
+  #: -> Array[String]
+  def installed_layouts
+    stdout, status = Open3.capture2("bash", "-c", %(source "$0"; printf "%s\\n" "${HERDR_APP_LAYOUTS[@]}"), PACKAGES)
+    assert_predicate(status, :success?, "packages.conf does not source")
+    stdout.lines(chomp: true).map { |entry| entry.split("=", 2).first }
   end
 
   # The names of the third-party mods that packages.conf installs (HERDR_APP_MODS, `<name>=<owner>/<repo>:<path>`).
