@@ -293,7 +293,7 @@ class HerdrAppKeysTest < Minitest::Test
   def test_every_layout_section_names_an_installed_layout
     allowed = SHIPPED_LAYOUTS + installed_layouts
     names = layout_sections.map { |name| name.delete_prefix("layout:") }
-    switch_targets = all_actions.filter_map { |action| action.delete_prefix("layout.switch:") if layout_switch_with_name?(action) }
+    switch_targets = all_actions.filter_map { |action| layout_switch_target(action) }
 
     assert_empty(names - allowed, "layout sections for a layout that is not installed")
     assert_empty(switch_targets - allowed, "layout.switch targets a layout that is not installed")
@@ -453,9 +453,13 @@ class HerdrAppKeysTest < Minitest::Test
     SHIPPED_MODS
   end
 
-  #: (untyped) -> bool
-  def layout_switch_with_name?(action)
-    action.is_a?(String) && action.start_with?("layout.switch:")
+  # The layout a binding switches to, in the string form `layout.switch:<name>` or the object form
+  # `{"command": "layout.switch", "args": {"name": <name>}}`; nil for any other binding.
+  #: (untyped) -> String?
+  def layout_switch_target(action)
+    return action.delete_prefix("layout.switch:") if action.is_a?(String) && action.start_with?("layout.switch:")
+
+    action.dig("args", "name") if action.is_a?(Hash) && action["command"] == "layout.switch"
   end
 
   # The names of the layouts that packages.conf installs (HERDR_APP_LAYOUTS, `<name>=<owner>/<repo>`).
