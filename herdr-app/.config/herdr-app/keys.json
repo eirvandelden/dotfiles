@@ -219,14 +219,6 @@
     "ctrl-shift-l": "layout.switch",
     "ctrl-shift-k": "mod.open:picker"
   },
-  "layout:right": {
-    "cmd-alt-]": "space-folders.next",
-    "cmd-alt-[": "space-folders.prev",
-    "ctrl-alt-cmd-]": "space-folders.next",
-    "ctrl-alt-cmd-[": "space-folders.prev",
-    "f13 ]": "space-folders.next",
-    "f13 [": "space-folders.prev"
-  },
   "layout:portrait": {
     "f13 f": {
       "command": "pane.split",
@@ -256,7 +248,11 @@
           "herdr-app-issues"
         ]
       }
-    }
+    },
+    "f13 l": "layout.switch:landscape"
+  },
+  "layout:landscape": {
+    "f13 l": "layout.switch:portrait"
   },
   "terminal": {
     "cmd-f": "terminal.search",

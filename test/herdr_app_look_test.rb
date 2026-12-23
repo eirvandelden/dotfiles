@@ -3,8 +3,8 @@ require "minitest/autorun"
 require "json"
 require_relative "isolated_git"
 
-# The herdr-app themes: the Solunized blue pair this package owns. The right layout and its mods live in
-# eirvandelden/herdr-right-sidebar-layout.
+# The herdr-app themes: the Solunized blue pair this package owns. The portrait and landscape layouts and their mods live in
+# eirvandelden/herdr-portrait-layout.
 class HerdrAppLookTest < Minitest::Test
   REPO_ROOT = File.expand_path("..", __dir__)
   PACKAGE = File.join(REPO_ROOT, "herdr-app/.config/herdr-app")

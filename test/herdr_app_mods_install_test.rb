@@ -16,7 +16,6 @@ class HerdrAppModsInstallTest < Minitest::Test
   ENTRY = "space-folders=jankeesvw/herdr-space-folders:mods/space-folders".freeze
   FINDER_PIN = "space-finder=eirvandelden/herdr-space-finder@%s:mods/space-finder".freeze
   FINDER = "eirvandelden/herdr-space-finder".freeze
-  LAYOUT = "eirvandelden/herdr-right-sidebar-layout".freeze
   PORTRAIT = "eirvandelden/herdr-portrait-layout".freeze
   GOLDEN = "eirvandelden/herdr-golden-ratio".freeze
   UTILS = File.join(REPO_ROOT, "install/utils.sh")
@@ -42,8 +41,8 @@ class HerdrAppModsInstallTest < Minitest::Test
     assert_path_exists(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders/mod.json"))
     assert_equal(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders"), File.readlink(link))
     assert_equal(File.join(mods_dir, "eirvandelden/herdr-space-finder/mods/space-finder"), File.readlink(finder_link))
-    expected = [ finder_link, link, golden_link, mod_link("tabs-right"), mod_link("pane-right"), mod_link("folder-bar"),
-                 mod_link("pane-header"), mod_link("tabs-bottom") ].map { |path| "check #{path}" }
+    portrait_mods = [ mod_link("folder-bar"), mod_link("pane-header"), mod_link("tabs-bottom") ]
+    expected = ([ finder_link, link, golden_link ] + portrait_mods * 2).map { |path| "check #{path}" }
     assert_equal(expected.sort, stub_calls.sort)
     assert_match(/restart/, stdout + stderr)
   end
@@ -122,44 +121,47 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def test_packages_conf_defines_herdr_app_layouts
-    assert_equal([ "right=eirvandelden/herdr-right-sidebar-layout@0.1.0", "portrait=eirvandelden/herdr-portrait-layout" ],
+    assert_equal([ "portrait=eirvandelden/herdr-portrait-layout", "landscape=eirvandelden/herdr-portrait-layout" ],
                  bash_array("HERDR_APP_LAYOUTS"))
   end
 
-  def test_a_layout_links_its_json_and_each_mod_folder
-    _stdout, stderr, status = run_task
-
-    assert_predicate(status, :success?, stderr)
-    clone = File.join(mods_dir, LAYOUT)
-    assert_equal(File.join(clone, "layouts/right.json"), File.readlink(layout_link))
-    assert_equal(File.join(clone, "mods/tabs-right"), File.readlink(mod_link("tabs-right")))
-    assert_equal(File.join(clone, "mods/pane-right"), File.readlink(mod_link("pane-right")))
-    assert_equal(File.join(mods_dir, GOLDEN, "mods/golden-ratio"), File.readlink(golden_link))
-  end
-
-  def test_a_fresh_install_links_the_portrait_layout
+  def test_a_fresh_install_links_the_portrait_and_landscape_layouts
     _stdout, stderr, status = run_task
 
     assert_predicate(status, :success?, stderr)
     clone = File.join(mods_dir, PORTRAIT)
-    assert_equal(File.join(clone, "layouts/portrait.json"), File.readlink(File.join(@home, ".config/herdr-app/layouts/portrait.json")))
+    %w[portrait landscape].each do |name|
+      assert_equal(File.join(clone, "layouts/#{name}.json"), File.readlink(layout_link(name)), name)
+    end
     %w[folder-bar pane-header tabs-bottom].each do |name|
       assert_equal(File.join(clone, "mods", name), File.readlink(mod_link(name)))
     end
+    assert_equal(File.join(mods_dir, GOLDEN, "mods/golden-ratio"), File.readlink(golden_link))
+    refute_path_exists(File.join(@home, ".config/herdr-app/layouts/right.json"))
+    %w[tabs-right pane-right].each { |name| refute(File.symlink?(mod_link(name)), name) }
   end
 
   def test_a_layout_runs_the_check_on_each_mod_link
     run_task
 
-    assert_includes(stub_calls, "check #{mod_link('tabs-right')}")
-    assert_includes(stub_calls, "check #{mod_link('pane-right')}")
+    %w[folder-bar pane-header tabs-bottom].each do |name|
+      assert_equal(2, stub_calls.count("check #{mod_link(name)}"), name)
+    end
+  end
+
+  def test_a_pinned_layout_checks_out_its_tag_detached
+    _out, err, status = install_layouts("landscape=#{PORTRAIT}@0.1.0")
+
+    assert_predicate(status, :success?, err)
+    assert_equal("0.1.0", describe(PORTRAIT))
+    refute(attached?(PORTRAIT), "a pinned clone must stay detached")
+    assert_equal(File.join(mods_dir, PORTRAIT, "layouts/landscape.json"), File.readlink(layout_link("landscape")))
   end
 
   def test_a_pinned_mod_checks_out_its_tag_detached
     run_task
 
     assert_equal("0.1.0", describe(GOLDEN))
-    assert_equal("0.1.0", describe(LAYOUT))
     assert_equal(pins_for(FINDER).first, describe(FINDER))
     refute(attached?(GOLDEN), "a pinned clone must stay detached")
   end
@@ -214,7 +216,7 @@ class HerdrAppModsInstallTest < Minitest::Test
 
   def test_one_repo_with_two_pins_fails_before_any_clone
     _out, err, status = run_functions(
-      "herdr_app_pins_agree #{Shellwords.escape(FINDER_PIN % '0.1.0')} right=#{FINDER}@0.2.0; install_herdr_app_mods x"
+      "herdr_app_pins_agree #{Shellwords.escape(FINDER_PIN % '0.1.0')} landscape=#{FINDER}@0.2.0; install_herdr_app_mods x"
     )
 
     refute_predicate(status, :success?)
@@ -311,25 +313,25 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def test_a_layout_refuses_a_foreign_file_at_the_layout_link
-    FileUtils.mkdir_p(File.dirname(layout_link))
-    File.write(layout_link, "{}")
+    FileUtils.mkdir_p(File.dirname(layout_link("landscape")))
+    File.write(layout_link("landscape"), "{}")
 
     _stdout, stderr, status = run_task
 
     refute_predicate(status, :success?)
-    assert_match(/right\.json/, stderr)
-    refute(File.symlink?(layout_link), "the foreign file was replaced")
+    assert_match(/landscape\.json/, stderr)
+    refute(File.symlink?(layout_link("landscape")), "the foreign file was replaced")
   end
 
   def test_a_layout_refuses_a_foreign_folder_at_a_mod_link
-    FileUtils.mkdir_p(mod_link("tabs-right"))
+    FileUtils.mkdir_p(mod_link("folder-bar"))
 
     _stdout, stderr, status = run_task
 
     refute_predicate(status, :success?)
-    assert_match(/tabs-right/, stderr)
-    refute(File.symlink?(mod_link("tabs-right")), "the foreign folder was replaced")
-    refute(File.symlink?(layout_link), "the layout link came before the refusal")
+    assert_match(/folder-bar/, stderr)
+    refute(File.symlink?(mod_link("folder-bar")), "the foreign folder was replaced")
+    refute(File.symlink?(layout_link("portrait")), "the layout link came before the refusal")
   end
 
   def test_a_second_pinned_run_changes_nothing
@@ -343,11 +345,11 @@ class HerdrAppModsInstallTest < Minitest::Test
 
   def test_a_second_layout_run_changes_nothing
     run_task
-    before = snapshot([ LAYOUT ])
+    before = snapshot([ PORTRAIT ])
 
     run_task
 
-    assert_equal(before, snapshot([ LAYOUT ]))
+    assert_equal(before, snapshot([ PORTRAIT ]))
   end
 
   def test_install_sh_runs_the_task_after_stow
@@ -371,7 +373,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   def finder_link = mod_link("space-finder")
   def golden_link = mod_link("golden-ratio")
   def mod_link(name) = File.join(@home, ".config/herdr-app/mods", name)
-  def layout_link = File.join(@home, ".config/herdr-app/layouts/right.json")
+  def layout_link(name) = File.join(@home, ".config/herdr-app/layouts/#{name}.json")
 
   def clone(repository) = File.join(mods_dir, repository)
   def head(repository) = capture(clone(repository), "rev-parse", "HEAD")
@@ -429,9 +431,8 @@ class HerdrAppModsInstallTest < Minitest::Test
     make_bare("jankeesvw/herdr-space-folders", [ "mods/space-folders/mod.json" ], work: "upstream_work")
     make_bare(FINDER, [ "mods/space-finder/mod.json" ], work: "finder_work", tags: %w[0.1.0 0.2.0])
     make_bare(GOLDEN, [ "mods/golden-ratio/mod.json" ], work: "golden_work")
-    make_bare(LAYOUT, %w[layouts/right.json mods/tabs-right/mod.json mods/pane-right/mod.json], work: "layout_work")
-    make_bare(PORTRAIT, %w[layouts/portrait.json mods/folder-bar/mod.json mods/pane-header/mod.json mods/tabs-bottom/mod.json],
-              work: "portrait_work")
+    make_bare(PORTRAIT, %w[layouts/portrait.json layouts/landscape.json mods/folder-bar/mod.json mods/pane-header/mod.json
+                           mods/tabs-bottom/mod.json], work: "portrait_work", tags: %w[0.1.0])
   end
 
   # Every pin that packages.conf names for a repository becomes a tag, so editing a pin never turns the suite red.
