@@ -114,7 +114,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def test_packages_conf_lists_space_finder
-    assert_includes(bash_array("HERDR_APP_MODS"), "space-finder=eirvandelden/herdr-space-finder@0.8.0:mods/space-finder")
+    assert_includes(bash_array("HERDR_APP_MODS"), "space-finder=eirvandelden/herdr-space-finder@0.10.0:mods/space-finder")
   end
 
   def test_packages_conf_lists_golden_ratio
