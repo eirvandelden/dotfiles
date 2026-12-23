@@ -42,6 +42,17 @@ class AutonomyContractTest < Minitest::Test
     assert_match(/linter config/i, section)
   end
 
+  def test_a_campaign_plan_runs_a_sonnet_critic
+    critic = "claude -p --model sonnet --permission-mode plan"
+    plan = File.read(File.join(SKILLS, "plan/SKILL.md"))
+
+    assert_includes(plan[/^## Auto mode.*?(?=^## Critique)/m], critic)
+    assert_includes(plan[/^## Auto mode.*?(?=^## Critique)/m], "This is campaign work")
+    assert_includes(plan[/^## Critique.*?(?=^## )/m], critic)
+    assert_includes(plan[/^## Critique.*?(?=^## )/m], "This is campaign work")
+    assert_includes(PLAYBOOK, "in a campaign plan the fresh Claude runs `--model sonnet`")
+  end
+
   def test_playbook_lists_the_four_escalation_triggers
     section = autonomy_section
 

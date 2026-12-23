@@ -1,9 +1,9 @@
 ---
 name: review
-description: Reviews this branch — a fresh reviewer in a herdr-app terminal by default, or the reviewer agent forked in-session with "here". The reviewer stays report-only; a clean review the user started hands over to the deliver skill, which opens the draft PR.
+description: Reviews this branch — a fresh reviewer in a herdr-app terminal by default, or the reviewer agent dispatched in-session with "here". The reviewer stays report-only; a clean review the user started hands over to the deliver skill, which opens the draft PR.
 arguments:
   - name: backend
-    description: "(default) a fresh reviewer in a herdr-app terminal via start-review; \"here\": the reviewer agent forked in-session instead."
+    description: "(default) a fresh reviewer in a herdr-app terminal via start-review; \"here\": the reviewer agent dispatched in-session instead."
 ---
 
 # Review
@@ -13,7 +13,7 @@ Get this branch reviewed. The reviewer is report-only: it reads `REVIEW.md` (or 
 ## Choosing a backend
 
 - No argument, `HC_TERMINAL_ID` set: pane backend. A fresh agent with an empty context is the reason to review in a pane rather than this session, which has been steering the implementation and cannot see it fresh.
-- `here`, or `HC_TERMINAL_ID` unset: fork the `reviewer` agent in this session (Agent tool, `subagent_type: reviewer`). Outside herdr-app this is the only option — say so in one line before running it, so the terminal behaviour isn't silently missed.
+- `here`, or `HC_TERMINAL_ID` unset: dispatch the `reviewer` agent in this session (Agent tool, `subagent_type: reviewer`). Outside herdr-app this is the only option — say so in one line before running it, so the terminal behaviour isn't silently missed.
 
 ## Pane backend
 
@@ -27,7 +27,7 @@ The reviewer writes its round to `docs/changes/<slug>/review.md` and leaves it u
 
 ## `here` backend
 
-Dispatch the `reviewer` agent as a fork of this session. Give it the branch's base (same resolution `start-review` uses: `origin/HEAD`, else local `main`, else `master`) so it knows what to diff against. Read its round back directly; there is no pane message to wait for.
+Dispatch the `reviewer` agent with the Agent tool, `subagent_type: reviewer`, with no `model` parameter, never a `fork`: the agent's `model: opus` pin then holds, and a fork or a `model` parameter would override it. Give it the branch's base (same resolution `start-review` uses: `origin/HEAD`, else local `main`, else `master`) so it knows what to diff against. Read its round back directly; there is no pane message to wait for.
 
 ## After either backend
 

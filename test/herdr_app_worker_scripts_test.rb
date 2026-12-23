@@ -69,6 +69,58 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert_includes(prompt, "critic the plan skill's Auto mode names")
   end
 
+  def test_a_campaign_plan_worker_runs_on_sonnet_with_a_sonnet_critic
+    _, stderr, status = hand_off("plan", SLUG, "--auto", "--codex", "no", "--campaign")
+
+    assert(status.success?, stderr)
+    opening = herdr_app_only_opening
+    assert_equal("sonnet", model_of(opening))
+    assert_includes(prompt_of(opening), "This is campaign work")
+    assert_includes(prompt_of(opening), "claude -p --model sonnet --permission-mode plan")
+  end
+
+  def test_an_autonomous_plan_outside_a_campaign_keeps_opus
+    hand_off("plan", SLUG, "--auto", "--codex", "no")
+
+    opening = herdr_app_only_opening
+    assert_equal("opus", model_of(opening))
+    refute_includes(prompt_of(opening), "--model sonnet")
+  end
+
+  def test_plan_reference_runs_on_sonnet
+    reference = campaign_reference("camp")
+
+    _, stderr, status = hand_off("plan", SLUG, "--reference", reference, env: { "HOME" => @user_home })
+
+    assert(status.success?, stderr)
+    opening = herdr_app_only_opening
+    assert_equal("sonnet", model_of(opening))
+    assert_includes(prompt_of(opening), "claude -p --model sonnet --permission-mode plan")
+  end
+
+  def test_campaign_outside_plan_auto_is_refused
+    [ %w[plan fix-login --campaign], %w[implement fix-login --auto --campaign], %w[deliver fix-ci --campaign] ].each do |arguments|
+      _, stderr, status = hand_off(*arguments)
+
+      assert_equal(1, status.exitstatus)
+      assert_match(/--campaign/, stderr)
+    end
+    assert_empty(herdr_app_calls)
+  end
+
+  def test_campaign_combines_with_reference_and_codex_yes
+    reference = campaign_reference("camp")
+    _, stderr, status = hand_off("plan", SLUG, "--reference", reference, "--campaign", env: { "HOME" => @user_home })
+    assert(status.success?, stderr)
+    assert_equal("sonnet", model_of(herdr_app_only_opening))
+  end
+
+  def test_campaign_with_codex_yes_is_accepted_on_sonnet
+    _, stderr, status = hand_off("plan", SLUG, "--auto", "--codex", "yes", "--campaign")
+    assert(status.success?, stderr)
+    assert_equal("sonnet", model_of(herdr_app_only_opening))
+  end
+
   def test_an_auto_plan_worker_records_the_codex_value
     hand_off("plan", SLUG, "--auto", "--codex", "yes")
 
@@ -339,7 +391,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert(status.success?, stderr)
     opening = herdr_app_only_opening
     prompt = prompt_of(opening)
-    refute_includes(opening["argv"].join(" "), "--permission-mode")
+    refute_includes(opening["argv"][0...-1], "--permission-mode")
     assert_includes(prompt, "with the auto argument")
     assert_includes(prompt, "Plan committed:")
     assert_includes(prompt, "Reference: ~/.agents/campaigns/camp/reference-plan.md @ #{Digest::SHA256.hexdigest(File.read(reference))[0, 12]}")
@@ -402,7 +454,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     assert(status.success?, stderr)
     opening = herdr_app_only_opening
     assert_equal("new space", opening["direction"])
-    assert_equal("opus", model_of(opening))
+    assert_equal("sonnet", model_of(opening))
   end
 
   def test_deliver_joins_the_row_when_the_change_has_one
@@ -454,6 +506,7 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
     start = argv.index("env")
     assert_equal([ "env", "HERDR_APP_CODE_ROOT=#{REPO_ROOT}", "claude", "--setting-sources", "project,local", "--settings", settings ], argv[start, 7])
     assert_includes(argv.last, "Use the code root #{REPO_ROOT}")
+    assert_equal("sonnet", model_of(herdr_app_only_opening))
   end
 
   def test_code_root_without_campaign_settings_is_refused
