@@ -110,15 +110,12 @@ class HerdrAppWorkerScriptsTest < Minitest::Test
 
   def test_campaign_combines_with_reference_and_codex_yes
     reference = campaign_reference("camp")
-    _, stderr, status = hand_off("plan", SLUG, "--reference", reference, "--campaign", env: { "HOME" => @user_home })
-    assert(status.success?, stderr)
-    assert_equal("sonnet", model_of(herdr_app_only_opening))
-  end
+    [ [ "--reference", reference, "--campaign" ], [ "--auto", "--codex", "yes", "--campaign" ] ].each do |options|
+      _, stderr, status = hand_off("plan", SLUG, *options, env: { "HOME" => @user_home })
+      assert(status.success?, stderr)
+    end
 
-  def test_campaign_with_codex_yes_is_accepted_on_sonnet
-    _, stderr, status = hand_off("plan", SLUG, "--auto", "--codex", "yes", "--campaign")
-    assert(status.success?, stderr)
-    assert_equal("sonnet", model_of(herdr_app_only_opening))
+    assert_equal(%w[sonnet sonnet], herdr_app_openings.map { |request| model_of(request) })
   end
 
   def test_an_auto_plan_worker_records_the_codex_value
