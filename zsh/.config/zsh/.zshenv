@@ -24,7 +24,6 @@ typeset -gU cdpath fpath mailpath path
 # existing directories, then add the function directory of the first zsh on PATH.
 # That works for Homebrew zsh (<prefix>/share/zsh/functions). Other layouts, such
 # as /bin/zsh or Arch, are not covered: their stale-FPATH shells stay broken.
-typeset -U fpath
 fpath=(${^fpath}(N-/) ${commands[zsh]:A:h:h}/share/zsh/functions(N-/))
 
 # Centralised PATH construction (Homebrew, extras, rv)
