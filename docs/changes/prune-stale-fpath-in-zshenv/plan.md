@@ -20,7 +20,7 @@ Playbook rule 12: edit the source `zsh/.zshenv`, never the symlink. No `stow` ru
 
 ## In scope
 
-Two lines in `zsh/.zshenv`, at the top: `typeset -U fpath` and `fpath=(${^fpath}(N-/) ${commands[zsh]:A:h:h}/share/zsh/functions(N-/))`. The first keeps only existing directories. The second restores zsh's own function directory, which a stale `FPATH` also replaces.
+Two lines in `zsh/.zshenv`, at the top: `typeset -U fpath` and `fpath=(${^fpath}(N-/) ${commands[zsh]:A:h:h}/share/zsh/functions(N-/))`. The first keeps only existing directories. The second adds the function directory of the first `zsh` on `PATH`, which a stale `FPATH` also replaces. It assumes the Homebrew layout `<prefix>/share/zsh/functions`.
 
 ## Out of scope
 
@@ -62,7 +62,7 @@ One glob over about four entries per shell start.
 
 ### Invariants
 
-After `.zshenv` runs, every `fpath` entry is an existing directory, and zsh's own functions directory is in it when `zsh` is on `PATH`.
+After `.zshenv` runs, every `fpath` entry is an existing directory, and the Homebrew zsh functions directory is in it when that `zsh` is first on `PATH`.
 
 ### Alternatives
 
@@ -83,11 +83,11 @@ The herdr-app core's inherited environment, see memory hc-core-inherits-starter-
 ## Order of work
 
 1. Add the lines to `zsh/.zshenv`.
-2. Run the check below, then `shellcheck-zsh` and `yamllint` through lefthook.
+2. Run the checks below. No linter covers `zsh/.zshenv`: `shellcheck-zsh` globs `*.zsh` only, so the PR body lists no lint result for it.
 
 ## Risks
 
-A dir on a slow mount costs one `stat`. If `zsh` is not on `PATH` when `.zshenv` runs, the functions directory is not restored (the old behaviour). Linux zsh has the same syntax.
+A dir on a slow mount costs one `stat`. If `zsh` is not on `PATH` when `.zshenv` runs, the functions directory is not restored (the old behaviour). The layout is Homebrew's: under `/bin/zsh` (`/usr/share/zsh/5.9/functions`) with `PATH=/usr/bin:/bin`, or on Arch and SteamOS (functions in subdirectories), nothing useful is added and a stale `FPATH` stays broken. A Homebrew zsh first on `PATH` adds its directory to the system zsh.
 
 ## Proof
 
