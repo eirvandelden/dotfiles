@@ -97,7 +97,7 @@ None new. The guard now runs after the `ZDOTDIR` bootstrap, which does not touch
 ## Proof
 
 - Normal `ZDOTDIR` → check: `env ZDOTDIR=$PWD/zsh/.config/zsh FPATH=/opt/homebrew/Cellar/zsh/5.9.2/share/zsh/functions:/opt/homebrew/share/zsh/site-functions zsh -c 'autoload -Uz add-zsh-hook; add-zsh-hook precmd _probe && echo ok' 2>&1` prints `ok` and no "function definition file not found". It starts a real shell and reads `.zshenv` through `ZDOTDIR`.
-- `ZDOTDIR` unset → check: the same command through a throwaway `HOME` whose `.zshenv` links to `zsh/.zshenv`, with `ZDOTDIR` unset, prints `ok`.
+- `ZDOTDIR` unset → check: the same command through a throwaway `HOME` with `.zshenv` linked to `zsh/.zshenv` and `.config/zsh` linked to `zsh/.config/zsh`, with `ZDOTDIR` and `ZDOTDIR_LOADED` unset, prints `ok`. The bootstrap runs `launchctl setenv ZDOTDIR`, so the check restores launchd's real `ZDOTDIR` afterwards.
 
 ---
 Domain skills applied: None.
