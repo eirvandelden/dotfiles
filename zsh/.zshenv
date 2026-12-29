@@ -1,3 +1,12 @@
+# A long-running parent (the herdr-app core) can export an FPATH that names a
+# directory a zsh upgrade removed. That FPATH also replaces zsh's own function
+# directory, so add-zsh-hook, compinit and is-at-least fail to load. Keep only
+# existing directories, then add the function directory of the first zsh on PATH.
+# That works for Homebrew zsh (<prefix>/share/zsh/functions). Other layouts, such
+# as /bin/zsh or Arch, are not covered: their stale-FPATH shells stay broken.
+typeset -U fpath
+fpath=(${^fpath}(N-/) ${commands[zsh]:A:h:h}/share/zsh/functions(N-/))
+
 # Point Zsh to ~/.config/zsh folder
 export ZDOTDIR="$HOME/.config/zsh"
 
