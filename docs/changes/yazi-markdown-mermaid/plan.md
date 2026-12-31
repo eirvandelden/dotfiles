@@ -49,7 +49,7 @@ Etienne, in yazi (`; f`, `; shift-f`) on macOS and on SteamOS.
 ### Signatures
 
 - `markdown-read <file>` (sh): exit status of glow.
-- `markdown-browse <file>` (Ruby): `MarkdownBrowse.new(argv, opener:, dir:).run -> Integer`; `#page(markdown, path) -> String`.
+- `markdown-browse <file>` (Ruby): `MarkdownBrowse.new(argv, opener:, tmp:).run -> Integer`; `#page(markdown, path) -> String`.
 
 ### Invariants
 
