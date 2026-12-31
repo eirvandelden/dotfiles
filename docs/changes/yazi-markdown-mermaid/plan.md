@@ -53,7 +53,8 @@ Etienne, in yazi (`; f`, `; shift-f`) on macOS and on SteamOS.
 
 ### Invariants
 
-- The markdown source reaches the page as a JSON string with `</` escaped, so no file content can close the script tag.
+- The markdown source reaches the page as a JSON string with every `<` escaped as `\u003c`, so neither `</script` nor `<!--` in the file can change how the script tag parses.
+- Each page goes in a new folder that only its owner can open.
 - `markdown-read` never shows `mermaid-show`'s error text in place of the file.
 
 ### Alternatives
