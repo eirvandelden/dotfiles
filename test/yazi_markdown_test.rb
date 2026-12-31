@@ -77,10 +77,17 @@ class YaziMarkdownTest < Minitest::Test
   end
 
   #: () -> void
-  def test_the_page_holds_the_source_as_an_escaped_string
+  def test_the_page_holds_the_source_with_every_angle_bracket_escaped
     html = MarkdownBrowse.new([]).page("a </script> b", @file)
 
-    assert_includes(html, 'marked.parse("a <\/script> b")')
+    assert_includes(html, 'marked.parse("a \u003c/script> b")')
+  end
+
+  #: () -> void
+  def test_an_open_html_comment_in_the_source_cannot_reach_the_script_body
+    html = MarkdownBrowse.new([]).page("<!-- then <script> and no close", @file)
+
+    refute_includes(html, "<!--")
   end
 
   #: () -> void

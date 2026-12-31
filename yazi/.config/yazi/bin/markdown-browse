@@ -58,11 +58,12 @@ class MarkdownBrowse
     system(@opener, write_page(File.expand_path(path))) ? 0 : 1
   end
 
-  # Builds the page; the source goes in as a JSON string with "</" escaped, so it cannot close the script tag.
+  # Builds the page; the source goes in as a JSON string with every "<" escaped,
+  # so neither "</script" nor "<!--" in the file can change how the script tag parses.
   #: (String markdown, String path) -> String
   def page(markdown, path)
     format(TEMPLATE, title: ERB::Util.html_escape(File.basename(path)), base: base_href(path),
-                     source: JSON.generate(markdown).gsub("</", "<\\/"))
+                     source: JSON.generate(markdown).gsub("<", '\u003c'))
   end
 
   private
