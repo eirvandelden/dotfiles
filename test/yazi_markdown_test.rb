@@ -70,6 +70,29 @@ class YaziMarkdownTest < Minitest::Test
   end
 
   #: () -> void
+  def test_browse_writes_each_page_in_a_new_private_folder
+    browse([ @file ])
+    first = File.dirname(opened_page)
+    browse([ @file ])
+
+    refute_equal(first, File.dirname(opened_page))
+    assert_equal(0o700, File.stat(first).mode & 0o777)
+  end
+
+  #: () -> void
+  def test_browse_opens_a_file_that_is_not_utf8
+    File.binwrite(@file, "# Caf\xE9\n")
+
+    assert_equal(0, browse([ @file ]))
+    assert_includes(File.read(opened_page), "Caf\uFFFD")
+  end
+
+  #: () -> void
+  def test_browse_fails_when_the_opener_fails
+    assert_equal(1, browse([ @file ], opener_status: 1))
+  end
+
+  #: () -> void
   def test_browse_refuses_a_missing_file
     _, err = capture_io { assert_equal(2, browse([ File.join(@dir, "gone.md") ])) }
 
@@ -122,10 +145,10 @@ class YaziMarkdownTest < Minitest::Test
     assert(status.success?, "markdown-read failed")
   end
 
-  #: (Array[String] argv) -> Integer
-  def browse(argv)
-    opener = stub("opener", "#!/bin/sh\nprintf '%s' \"$1\" > \"#{@dir}/opened\"\n")
-    MarkdownBrowse.new(argv, opener: opener, dir: File.join(@dir, "pages")).run
+  #: (Array[String] argv, ?opener_status: Integer) -> Integer
+  def browse(argv, opener_status: 0)
+    opener = stub("opener", "#!/bin/sh\nprintf '%s' \"$1\" > \"#{@dir}/opened\"\nexit #{opener_status}\n")
+    MarkdownBrowse.new(argv, opener: opener, tmp: @dir).run
   end
 
   #: () -> String

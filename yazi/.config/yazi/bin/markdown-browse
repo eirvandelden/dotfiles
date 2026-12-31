@@ -4,8 +4,8 @@
 #   markdown-browse <file>
 #
 # The page loads marked, mermaid and github-markdown-css from jsDelivr.
+# Raw HTML in the markdown runs as it is, script included: open only files you trust.
 require "erb"
-require "fileutils"
 require "json"
 require "tmpdir"
 
@@ -43,11 +43,11 @@ class MarkdownBrowse
     </html>
   HTML
 
-  #: (Array[String] argv, ?opener: String, ?dir: String) -> void
-  def initialize(argv, opener: default_opener, dir: File.join(Dir.tmpdir, "markdown-browse"))
+  #: (Array[String] argv, ?opener: String, ?tmp: String) -> void
+  def initialize(argv, opener: default_opener, tmp: Dir.tmpdir)
     @argv = argv
     @opener = opener
-    @dir = dir
+    @tmp = tmp
   end
 
   #: () -> Integer
@@ -74,11 +74,11 @@ class MarkdownBrowse
     2
   end
 
+  # Writes the page in a new folder only this user can open; a byte that is not UTF-8 becomes U+FFFD.
   #: (String path) -> String
   def write_page(path)
-    FileUtils.mkdir_p(@dir)
-    html = File.join(@dir, "#{File.basename(path, '.*')}.html")
-    File.write(html, page(File.read(path), path))
+    html = File.join(Dir.mktmpdir("markdown-browse", @tmp), "#{File.basename(path, '.*')}.html")
+    File.write(html, page(File.read(path, encoding: "UTF-8").scrub, path))
     html
   end
 
