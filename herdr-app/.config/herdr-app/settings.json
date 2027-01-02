@@ -27,7 +27,9 @@
     },
     "landscape": {
       "pane_gaps": "4",
-      "sheet_margin": "0"
+      "sidebar_button": "rail",
+      "space_marks": "color",
+      "helpers": "show"
     },
     "portrait": {
       "window_strip": "off"

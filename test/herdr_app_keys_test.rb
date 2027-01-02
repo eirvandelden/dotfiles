@@ -286,8 +286,17 @@ class HerdrAppKeysTest < Minitest::Test
     assert_equal([ "f13 f", "f13 g", "f13 i", "f13 l" ], section("layout:portrait").keys.sort)
   end
 
-  def test_f13_l_switches_landscape_to_portrait
-    assert_equal({ "f13 l" => "layout.switch:portrait" }, section("layout:landscape"))
+  def test_landscape_steps_spaces_in_folder_order_and_switches_to_portrait
+    expected = {
+      "alt-down" => "space-folders.next", "ctrl-shift-pagedown" => "space-folders.next", "f13 ]" => "space-folders.next",
+      "cmd-alt-]" => "space-folders.next", "ctrl-alt-cmd-]" => "space-folders.next",
+      "alt-up" => "space-folders.prev", "ctrl-shift-pageup" => "space-folders.prev", "f13 [" => "space-folders.prev",
+      "cmd-alt-[" => "space-folders.prev", "ctrl-alt-cmd-[" => "space-folders.prev",
+      "f13 l" => "layout.switch:portrait"
+    }
+
+    assert_equal(expected, section("layout:landscape"))
+    refute(section("layout:landscape").keys.any? { |key| key.start_with?("ctrl-space") })
   end
 
   def test_every_layout_section_names_an_installed_layout
@@ -462,7 +471,7 @@ class HerdrAppKeysTest < Minitest::Test
     action.dig("args", "name") if action.is_a?(Hash) && action["command"] == "layout.switch"
   end
 
-  # The names of the layouts that packages.conf installs (HERDR_APP_LAYOUTS, `<name>=<owner>/<repo>`).
+  # The names of the layouts that packages.conf installs (HERDR_APP_LAYOUTS, `<name>=<owner>/<repo>[@X.Y.Z][:<file>]`).
   #: -> Array[String]
   def installed_layouts
     stdout, status = Open3.capture2("bash", "-c", %(source "$0"; printf "%s\\n" "${HERDR_APP_LAYOUTS[@]}"), PACKAGES)
