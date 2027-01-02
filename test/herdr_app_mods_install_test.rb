@@ -17,6 +17,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   FINDER_PIN = "space-finder=eirvandelden/herdr-space-finder@%s:mods/space-finder".freeze
   FINDER = "eirvandelden/herdr-space-finder".freeze
   PORTRAIT = "eirvandelden/herdr-portrait-layout".freeze
+  FOLDERS = "jankeesvw/herdr-space-folders".freeze
   GOLDEN = "eirvandelden/herdr-golden-ratio".freeze
   UTILS = File.join(REPO_ROOT, "install/utils.sh")
 
@@ -42,7 +43,7 @@ class HerdrAppModsInstallTest < Minitest::Test
     assert_equal(File.join(mods_dir, "jankeesvw/herdr-space-folders/mods/space-folders"), File.readlink(link))
     assert_equal(File.join(mods_dir, "eirvandelden/herdr-space-finder/mods/space-finder"), File.readlink(finder_link))
     portrait_mods = [ mod_link("folder-bar"), mod_link("pane-header"), mod_link("tabs-bottom") ]
-    expected = ([ finder_link, link, golden_link ] + portrait_mods * 2).map { |path| "check #{path}" }
+    expected = ([ finder_link, link, link, golden_link ] + portrait_mods).map { |path| "check #{path}" }
     assert_equal(expected.sort, stub_calls.sort)
     assert_match(/restart/, stdout + stderr)
   end
@@ -121,7 +122,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def test_packages_conf_defines_herdr_app_layouts
-    assert_equal([ "portrait=eirvandelden/herdr-portrait-layout", "landscape=eirvandelden/herdr-portrait-layout" ],
+    assert_equal([ "portrait=eirvandelden/herdr-portrait-layout", "landscape=jankeesvw/herdr-space-folders:main-folders" ],
                  bash_array("HERDR_APP_LAYOUTS"))
   end
 
@@ -130,9 +131,8 @@ class HerdrAppModsInstallTest < Minitest::Test
 
     assert_predicate(status, :success?, stderr)
     clone = File.join(mods_dir, PORTRAIT)
-    %w[portrait landscape].each do |name|
-      assert_equal(File.join(clone, "layouts/#{name}.json"), File.readlink(layout_link(name)), name)
-    end
+    assert_equal(File.join(clone, "layouts/portrait.json"), File.readlink(layout_link("portrait")))
+    assert_equal(File.join(mods_dir, FOLDERS, "layouts/main-folders.json"), File.readlink(layout_link("landscape")))
     %w[folder-bar pane-header tabs-bottom].each do |name|
       assert_equal(File.join(clone, "mods", name), File.readlink(mod_link(name)))
     end
@@ -145,8 +145,58 @@ class HerdrAppModsInstallTest < Minitest::Test
     run_task
 
     %w[folder-bar pane-header tabs-bottom].each do |name|
-      assert_equal(2, stub_calls.count("check #{mod_link(name)}"), name)
+      assert_equal(1, stub_calls.count("check #{mod_link(name)}"), name)
     end
+  end
+
+  def test_a_layout_entry_with_a_file_links_that_file_under_the_layout_name
+    _out, err, status = install_layouts("side=#{FOLDERS}:main-folders")
+
+    assert_predicate(status, :success?, err)
+    assert_equal(File.join(mods_dir, FOLDERS, "layouts/main-folders.json"), File.readlink(layout_link("side")))
+  end
+
+  def test_a_layout_entry_with_a_file_repoints_an_old_link
+    FileUtils.mkdir_p(File.dirname(layout_link("landscape")))
+    old = File.join(mods_dir, PORTRAIT, "layouts/landscape.json")
+    FileUtils.mkdir_p(File.dirname(old))
+    File.write(old, "{}")
+    File.symlink(old, layout_link("landscape"))
+
+    _out, err, status = install_layouts("landscape=#{FOLDERS}:main-folders")
+
+    assert_predicate(status, :success?, err)
+    assert_equal(File.join(mods_dir, FOLDERS, "layouts/main-folders.json"), File.readlink(layout_link("landscape")))
+  end
+
+  def test_a_layout_entry_with_a_missing_file_fails
+    _out, err, status = install_layouts("landscape=#{FOLDERS}:absent")
+
+    refute_predicate(status, :success?)
+    assert_match(%r{#{FOLDERS}.*layouts/absent\.json}, err)
+    refute(File.symlink?(layout_link("landscape")))
+  end
+
+  def test_a_layout_entry_with_a_bad_file_fails
+    [ "landscape=#{FOLDERS}:", "landscape=#{FOLDERS}:a/b" ].each do |entry|
+      _out, err, status = install_layouts(entry)
+
+      refute_predicate(status, :success?, entry)
+      assert_match(/expected <name>=<owner>\/<repo>/, err, entry)
+    end
+  end
+
+  def test_a_pinned_layout_entry_with_a_file_clashes_with_an_unpinned_mod
+    _out, err, status = run_functions("herdr_app_pins_agree #{Shellwords.escape(ENTRY)} landscape=#{FOLDERS}@0.1.0:main-folders")
+
+    refute_predicate(status, :success?)
+    assert_match(%r{#{FOLDERS}.*none.*0\.1\.0}, err)
+  end
+
+  def test_an_unpinned_layout_entry_with_a_file_agrees_with_an_unpinned_mod
+    _out, err, status = run_functions("herdr_app_pins_agree #{Shellwords.escape(ENTRY)} landscape=#{FOLDERS}:main-folders")
+
+    assert_predicate(status, :success?, err)
   end
 
   def test_a_pinned_layout_checks_out_its_tag_detached
@@ -345,11 +395,11 @@ class HerdrAppModsInstallTest < Minitest::Test
 
   def test_a_second_layout_run_changes_nothing
     run_task
-    before = snapshot([ PORTRAIT ])
+    before = snapshot([ PORTRAIT, FOLDERS ])
 
     run_task
 
-    assert_equal(before, snapshot([ PORTRAIT ]))
+    assert_equal(before, snapshot([ PORTRAIT, FOLDERS ]))
   end
 
   def test_install_sh_runs_the_task_after_stow
@@ -428,7 +478,7 @@ class HerdrAppModsInstallTest < Minitest::Test
   end
 
   def make_upstream
-    make_bare("jankeesvw/herdr-space-folders", [ "mods/space-folders/mod.json" ], work: "upstream_work")
+    make_bare(FOLDERS, %w[mods/space-folders/mod.json layouts/main-folders.json], work: "upstream_work")
     make_bare(FINDER, [ "mods/space-finder/mod.json" ], work: "finder_work", tags: %w[0.1.0 0.2.0])
     make_bare(GOLDEN, [ "mods/golden-ratio/mod.json" ], work: "golden_work")
     make_bare(PORTRAIT, %w[layouts/portrait.json layouts/landscape.json mods/folder-bar/mod.json mods/pane-header/mod.json
