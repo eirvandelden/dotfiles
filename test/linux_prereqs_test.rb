@@ -132,6 +132,17 @@ class LinuxPrereqsTest < Minitest::Test
     assert_empty(calls)
   end
 
+  def test_other_pacman_distro_update_names_pacman_not_the_steamos_updater
+    # Without apt-get, determine_os puts an unknown pacman distro in the SteamOS group.
+    FileUtils.rm_f(File.join(@bin, "apt-get"))
+    status, out, = run_task("10_update_os.sh", distro: "manjaro")
+
+    assert_predicate(status, :success?)
+    assert_includes(out, "sudo pacman -Syu")
+    refute_includes(out, "SteamOS updater")
+    assert_empty(calls)
+  end
+
   def test_linux_brew_task_calls_no_brew
     status, out, = run_task("20_install_brew_packages.sh")
 

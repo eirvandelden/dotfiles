@@ -17,7 +17,7 @@
 #
 # Supported OS:
 # - macOS
-# - SteamOS (Arch); no pacman: the SteamOS updater does the update. Plain Arch gets a pacman hint.
+# - SteamOS (Arch); no pacman: the SteamOS updater does the update. Other pacman distros get a pacman hint.
 # - Debian-based Linux
 
 set -euo pipefail
@@ -35,13 +35,16 @@ update_os__macos() {
 }
 
 update_os__steamos() {
-  # determine_os groups plain Arch with SteamOS; only SteamOS has the A/B updater.
-  if [[ "${OS_DISTRO_ID:-}" == "arch" ]]; then
-    log "os: update: Arch: update it yourself with: sudo pacman -Syu"
-  else
-    # SteamOS replaces its read-only root partition on each update; a pacman update fights that.
-    log "os: update: SteamOS: update it through the SteamOS updater (Settings > System > Check for updates)."
-  fi
+  # determine_os groups every pacman distro with SteamOS; only SteamOS has the A/B updater.
+  case "${OS_DISTRO_ID:-}" in
+    steamos|holo)
+      # SteamOS replaces its read-only root partition on each update; a pacman update fights that.
+      log "os: update: SteamOS: update it through the SteamOS updater (Settings > System > Check for updates)."
+      ;;
+    *)
+      log "os: update: ${OS_DISTRO_ID:-pacman distro}: update it yourself with: sudo pacman -Syu"
+      ;;
+  esac
   log "os: update: packages come from Nix; update them with: nix flake update, then nix profile upgrade dotfiles."
 }
 
