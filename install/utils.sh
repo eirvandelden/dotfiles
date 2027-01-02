@@ -814,20 +814,28 @@ install_herdr_app_mods() {
 }
 
 install_herdr_app_layouts() {
-  # Usage: install_herdr_app_layouts "${HERDR_APP_LAYOUTS[@]}"   (items are <name>=<owner>/<repo>[@X.Y.Z])
-  # Links layouts/<name>.json and every mods/* folder of the repository into the herdr-app home. The
-  # clones folder and the git base are the same as for install_herdr_app_mods.
+  # Usage: install_herdr_app_layouts "${HERDR_APP_LAYOUTS[@]}"   (items are <name>=<owner>/<repo>[@X.Y.Z][:<file>])
+  # Links layouts/<name>.json to the clone's layouts/<file>.json (<file> defaults to <name>), and every mods/*
+  # folder of the repository, into the herdr-app home. The clones folder and the git base are the same as for
+  # install_herdr_app_mods.
   require_cmd git
 
   local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
   local mods_dir="${HERDR_APP_MODS_DIR:-$HOME/.local/share/herdr-app-mods}"
   local home_dir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
-  local entry name repo tag clone layout_link folder mod was detached state
+  local entry name repo tag file clone layout_link folder mod was detached state
   for entry in "$@"; do
     [[ -z "$entry" ]] && continue
-    [[ "$entry" == *=*/* && "$entry" != *:* ]] || die "herdr-app layout: expected <name>=<owner>/<repo>[@X.Y.Z], got: $entry"
+    [[ "$entry" == *=*/* ]] || die "herdr-app layout: expected <name>=<owner>/<repo>[@X.Y.Z][:<file>], got: $entry"
     name="${entry%%=*}"
     repo="${entry#*=}"
+    file="$name"
+    if [[ "$repo" == *:* ]]; then
+      file="${repo#*:}"
+      repo="${repo%%:*}"
+    fi
+    [[ -n "$file" && "$file" != */* && "$file" != *:* ]] ||
+      die "herdr-app layout: expected <name>=<owner>/<repo>[@X.Y.Z][:<file>], got: $entry"
     tag=""
     if [[ "$repo" == *@* ]]; then
       tag="${repo#*@}"
@@ -843,7 +851,7 @@ install_herdr_app_layouts() {
     log "herdr-app layout: syncing $name from $repo${tag:+ at $tag}"
     herdr_app_mod_sync "$clone" "$base/$repo" "$tag"
     state="$(herdr_app_mod_state "$clone" "$was" "$tag" "$detached")"
-    [[ -f "$clone/layouts/$name.json" ]] || die "herdr-app layout: $repo has no file layouts/$name.json"
+    [[ -f "$clone/layouts/$file.json" ]] || die "herdr-app layout: $repo has no file layouts/$file.json"
 
     for folder in "$clone"/mods/*/; do
       [[ -d "$folder" ]] || continue
@@ -853,7 +861,7 @@ install_herdr_app_layouts() {
     done
 
     mkdir -p "$home_dir/layouts" "$home_dir/mods"
-    ln -sfn "$clone/layouts/$name.json" "$layout_link"
+    ln -sfn "$clone/layouts/$file.json" "$layout_link"
     for folder in "$clone"/mods/*/; do
       [[ -d "$folder" ]] || continue
       mod="$(basename "$folder")"
