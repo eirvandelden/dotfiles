@@ -26,7 +26,7 @@ Run `herdr-app check <mod folder>` with `HERDR_APP_HOME` set to a short scratch 
 
 Never send a command or a keystroke to Etienne's own herdr-app window. Never start, stop or restart the `default` core.
 
-1. Make a short home path, or the socket path is too long: `ln -sfn <scratch>/hac4-home /tmp/hac4h`. Copy `main-folders.json` from `jankeesvw/herdr-space-folders` as `layouts/landscape.json`, `layouts/portrait.json` and `mods/` from the portrait repository, its `mods/space-folders`, and the package's `themes/` and `settings.json`, into it.
+1. Make a short home path, or the socket path is too long: `ln -sfn <scratch>/hac4-home /tmp/hac4h`. Copy into it: `layouts/main-folders.json` and `mods/space-folders` from `jankeesvw/herdr-space-folders`, the first as `layouts/landscape.json`; `layouts/portrait.json` and `mods/` from the portrait repository, but not its own `layouts/landscape.json`; and the package's `themes/` and `settings.json`.
 2. Start the sandbox: `HERDR_APP_HOME=/tmp/hac4h HC_SESSION=hac4 /Applications/Herdr.app/Contents/MacOS/Herdr &`. Note the pid. `HC_SESSION=hac4` keeps the sandbox off the real core.
 3. Run `export HERDR_APP_HOME=/tmp/hac4h`, then `herdr-app do layout.switch --name landscape`. `herdr-app status` must show no errors.
 4. herdr-app renders only a visible window. Before each `herdr-app shot`, run `herdr-app do window.maximize` twice.
