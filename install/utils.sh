@@ -815,8 +815,9 @@ install_herdr_app_mods() {
 
 install_herdr_app_layouts() {
   # Usage: install_herdr_app_layouts "${HERDR_APP_LAYOUTS[@]}"   (items are <name>=<owner>/<repo>[@X.Y.Z][:<file>])
-  # Links layouts/<name>.json to the clone's layouts/<file>.json (<file> defaults to <name>) and every mods/* folder of the repository into the herdr-app home. The
-  # clones folder and the git base are the same as for install_herdr_app_mods.
+  # Links layouts/<name>.json to the clone's layouts/<file>.json (<file> defaults to <name>), and every mods/*
+  # folder of the repository, into the herdr-app home. The clones folder and the git base are the same as for
+  # install_herdr_app_mods.
   require_cmd git
 
   local base="${HERDR_APP_MODS_GIT_BASE:-https://github.com}"
