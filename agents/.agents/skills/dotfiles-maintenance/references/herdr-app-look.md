@@ -1,6 +1,6 @@
 # herdr-app look: Solunized themes
 
-The `portrait` and `landscape` layouts live in `eirvandelden/herdr-portrait-layout`, with the `folder-bar`, `pane-header` and `tabs-bottom` mods; `packages.conf` installs both (see `herdr-app-cores.md`, "Pinned mods and layouts"). `landscape` is the laptop look: `settings.json` gives it `pane_gaps` 4 and `sheet_margin` 0. The accent is blue.
+The `portrait` layout lives in `eirvandelden/herdr-portrait-layout`, with the `folder-bar`, `pane-header` and `tabs-bottom` mods. The `landscape` layout is `main-folders` of `jankeesvw/herdr-space-folders`. `packages.conf` installs both (see `herdr-app-cores.md`, "Pinned mods and layouts"). `landscape` is the laptop look: `settings.json` gives it the `main` block's values (`pane_gaps` 4, `sidebar_button` rail, `space_marks` color, `helpers` show). The accent is blue.
 
 ## The themes
 
@@ -26,9 +26,9 @@ Run `herdr-app check <mod folder>` with `HERDR_APP_HOME` set to a short scratch 
 
 Never send a command or a keystroke to Etienne's own herdr-app window. Never start, stop or restart the `default` core.
 
-1. Make a short home path, or the socket path is too long: `ln -sfn <scratch>/hac4-home /tmp/hac4h`. Copy the layout repository's `layouts/landscape.json`, `layouts/portrait.json` and `mods/`, and the package's `themes/` and `settings.json`, into it.
+1. Make a short home path, or the socket path is too long: `ln -sfn <scratch>/hac4-home /tmp/hac4h`. Copy `main-folders.json` from `jankeesvw/herdr-space-folders` as `layouts/landscape.json`, `layouts/portrait.json` and `mods/` from the portrait repository, its `mods/space-folders`, and the package's `themes/` and `settings.json`, into it.
 2. Start the sandbox: `HERDR_APP_HOME=/tmp/hac4h HC_SESSION=hac4 /Applications/Herdr.app/Contents/MacOS/Herdr &`. Note the pid. `HC_SESSION=hac4` keeps the sandbox off the real core.
 3. Run `export HERDR_APP_HOME=/tmp/hac4h`, then `herdr-app do layout.switch --name landscape`. `herdr-app status` must show no errors.
 4. herdr-app renders only a visible window. Before each `herdr-app shot`, run `herdr-app do window.maximize` twice.
-5. Look at the shots. The panes have 4 px gaps and no sheet margin. The first tab is clear of the traffic lights, with the sidebar shown and hidden (`herdr-app do layout.toggle --id sidebar`). The cards stand out from the frame. The focus border is blue.
+5. Look at the shots. The panes have 4 px gaps. The folder sidebar shows its Spaces and Agents lists, with the traffic lights over the sidebar. The focus border is blue. `main-folders` keeps an 8 px margin right and below, so do not check for no margin.
 6. Stop the sandbox window by its pid. Stop a scratch core only with `HC_SESSION=<name> hc server stop`.
