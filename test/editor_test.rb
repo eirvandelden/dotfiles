@@ -110,7 +110,7 @@ class EditorTest < Minitest::Test
     assert_logged(/neovide my file\.txt/)
   end
 
-  # 6. Missing executables produce a useful error and non-zero exit.
+  # 5a. Only Linux puts the Nix profile on PATH.
   def test_linux_finds_nvim_in_the_nix_profile
     FileUtils.mkdir_p(File.join(@tmpdir, ".nix-profile/bin"))
     File.write(File.join(@tmpdir, ".nix-profile/bin/nvim"), "#!/bin/sh\nprintf 'nvim %s\\n' \"$*\" >> \"#{@log}\"\n")
@@ -140,6 +140,7 @@ class EditorTest < Minitest::Test
     assert_not_logged(/nvim/)
   end
 
+  # 6. Missing executables produce a useful error and non-zero exit.
   def test_missing_editor_produces_clear_error
     stub_uname("Linux")
     # No nvim or neovide in PATH
